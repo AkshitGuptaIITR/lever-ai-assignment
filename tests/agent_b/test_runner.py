@@ -1,0 +1,246 @@
+"""The whole run on the stateful fake: decline, finalise, rerun, kill and resume, refusals, exit codes."""
+
+from __future__ import annotations
+
+import io
+import json
+from pathlib import Path
+
+import pytest
+
+from agents.agent_b.runner import Config, run
+from agents.common.transcript import read_transcript
+
+ROOT = Path(__file__).resolve().parents[2]
+ENTITY = "Root > Acme > India > Engineering"
+
+
+class Harness:
+    def __init__(self, tmp_path, glpi_cls, computers, maps):
+        self.tmp = tmp_path
+        self.glpi = glpi_cls(computers, maps=maps)
+        self.connects = 0
+        self.stderr = io.StringIO()
+
+    def cfg(self, **kw) -> Config:
+        base = dict(csv_path=ROOT / "inventory.csv", state_dir=self.tmp / "state", transcripts_dir=self.tmp / "transcripts",
+                    reports_dir=self.tmp / "reports", logs_dir=self.tmp / "logs", entity=ENTITY)
+        base.update(kw)
+        return Config(**base)
+
+    def connect(self, role, entity, *, log_file):
+        self.connects += 1
+        assert role == "inventory" and entity == ENTITY
+        return self.glpi
+
+    def run(self, **kw) -> int:
+        stdin = kw.pop("stdin", None)
+        self.stderr = io.StringIO()
+        return run(self.cfg(**kw), self.connect, stdin=stdin, stdout=io.StringIO(), stderr=self.stderr)
+
+    def transcript(self, run_id=None):
+        files = sorted((self.tmp / "transcripts" / "agent-b").glob("*.jsonl"))
+        path = next(f for f in files if run_id is None or f.stem == run_id)
+        return read_transcript(path).events
+
+    def runs(self):
+        return sorted(p.stem for p in (self.tmp / "state" / "agent-b").glob("*.json"))
+
+    def checkpoint(self, run_id):
+        return json.loads((self.tmp / "state" / "agent-b" / f"{run_id}.json").read_text(encoding="utf-8"))
+
+    def report(self, run_id):
+        return json.loads((self.tmp / "reports" / "agent-b" / f"{run_id}.json").read_text(encoding="utf-8"))
+
+
+@pytest.fixture
+def h(tmp_path, glpi_cls, computers, maps_proves):
+    return Harness(tmp_path, glpi_cls, computers, maps_proves)
+
+
+def count(events, name):
+    return sum(1 for e in events if e["event"] == name)
+
+
+def test_decline_writes_nothing_and_asks_once(h):
+    assert h.run(answer="no") == 2
+    (rid,) = h.runs()
+    ev = h.transcript()
+    assert count(ev, "question") == 1 and count(ev, "answer") == 1
+    assert ev[0]["event"] == "run_start" and ev[-1] == ev[-1] | {"event": "run_end", "exit_code": 2}
+    assert h.checkpoint(rid)["phase"] == "declined" and h.checkpoint(rid)["approval"]["answer"] == "no"
+    rep = h.report(rid)
+    assert rep["writes"] == 0 and rep["planned_update_ops"] == 18 and rep["phase"] == "declined"
+    assert h.glpi.writes == 0 and h.glpi.closed
+    assert not any(t == "update_computer" or t == "ensure_discrepancy_ticket" for t, _ in h.glpi.calls)
+
+
+def test_yes_run_finalises_audits_and_ends_done(h, computers):
+    assert h.run(answer="yes") == 0
+    (rid,) = h.runs()
+    cp = h.checkpoint(rid)
+    assert cp["phase"] == "done" and cp["approval"]["source"] == "flag"
+    ev = h.transcript()
+    assert count(ev, "question") == 1 and count(ev, "op_start") == count(ev, "op_result") == 24
+    assert [e["event"] for e in ev if e["event"] in ("run_start", "report_written", "run_end")] == ["run_start", "report_written", "run_end"]
+    assert ev[-1]["exit_code"] == 0
+    rep = h.report(rid)
+    assert rep["all_match"] is True and rep["writes"] == 24 and len(rep["ops"]) == 24
+    assert (h.tmp / "reports" / "agent-b" / f"{rid}.md").exists()
+    assert all(n == 1 for n in h.glpi.puts.values()) and len(h.glpi.puts) == 18
+
+
+def test_run_start_records_the_server_log_and_args_without_secrets(h):
+    h.run(answer="no")
+    start = h.transcript()[0]
+    assert start["event"] == "run_start" and start["role"] == "inventory" and start["entity"] == ENTITY
+    assert start["server_log"].endswith(".jsonl") and start["args"]["answer"] == "no" and start["resumed"] is False
+    # events made before the run_id was known (session_info) come right after run_start
+    assert [e["event"] for e in h.transcript()[1:3]] == ["tool_call", "tool_result"]
+
+
+def test_rerun_after_done_is_a_new_run_with_no_updates_and_matched_tickets(h):
+    assert h.run(answer="yes") == 0
+    puts_before, posts_before = dict(h.glpi.puts), h.glpi.posts
+    assert h.run(answer="yes") == 0
+    first, second = h.runs()
+    assert second.endswith("-2") and first.endswith("-1")
+    cp = h.checkpoint(second)
+    assert not [o for o in cp["plan"] if o["kind"] == "update_computer"]  # golden 07: 0 update ops
+    assert {s["status"] for s in cp["ops"].values()} == {"matched_existing"}
+    assert h.glpi.puts == puts_before and h.glpi.posts == posts_before
+    assert h.report(second)["writes"] == 0
+    assert count(h.transcript(second), "question") == 1  # its own single question
+
+
+def test_kill_mid_updates_then_restart_resumes_the_same_run_and_never_reasks(h):
+    state = {"n": 0}
+
+    def after_write(tool, args):
+        state["n"] += 1
+        if state["n"] == 6:
+            raise h.glpi.Kill()
+
+    h.glpi.after_write = after_write
+    with pytest.raises(h.glpi.Kill):
+        h.run(answer="yes")
+    (rid,) = h.runs()
+    assert h.checkpoint(rid)["phase"] == "finalising"
+    killed = h.transcript()
+    assert count(killed, "run_end") == 0  # a killed run leaves no run_end
+    assert count(killed, "op_start") == 6 and count(killed, "op_result") == 5  # op_start without op_result
+
+    h.glpi.after_write = None
+    assert h.run() == 0  # no --answer: it must not need one
+    assert h.runs() == [rid]
+    ev = h.transcript()
+    assert count(ev, "question") == 1 and count(ev, "answer") == 1
+    assert count(ev, "run_start") == 2 and ev[-1]["event"] == "run_end"
+    assert [e["resumed"] for e in ev if e["event"] == "run_start"] == [False, True]
+    assert h.checkpoint(rid)["phase"] == "done"
+    assert all(n == 1 for n in h.glpi.puts.values())  # the 6th write was found already applied, not repeated
+    assert all(len(h.glpi.tickets_of(k)) == 1 for k in {t["kind"] for t in h.glpi.tickets})
+    assert h.report(rid)["all_match"] is True
+
+
+def test_kill_while_waiting_for_the_answer_shows_the_same_plan_and_keeps_one_question(h):
+    class Dies:
+        def readline(self):
+            raise h.glpi.Kill()
+
+    with pytest.raises(h.glpi.Kill):
+        h.run(stdin=Dies())
+    (rid,) = h.runs()
+    assert h.checkpoint(rid)["phase"] == "asked" and h.checkpoint(rid)["approval"] is None
+    assert h.run(stdin=io.StringIO("yes\n")) == 0
+    ev = h.transcript()
+    assert count(ev, "question") == 1  # shown twice, recorded once
+    answers = [e for e in ev if e["event"] == "answer"]
+    assert [(a["answer"], a["source"]) for a in answers] == [("yes", "stdin")]
+    assert h.checkpoint(rid)["phase"] == "done" and h.runs() == [rid]
+
+
+def test_stdin_answer_other_than_yes_declines(h):
+    assert h.run(stdin=io.StringIO("y\n")) == 2
+    assert h.glpi.writes == 0
+    assert [e["answer"] for e in h.transcript() if e["event"] == "answer"] == ["no"]
+
+
+def test_declined_plan_can_be_put_again_only_as_a_new_run(h):
+    assert h.run(answer="no") == 2
+    assert h.run(answer="yes") == 0
+    first, second = h.runs()
+    assert (h.checkpoint(first)["phase"], h.checkpoint(second)["phase"]) == ("declined", "done")
+
+
+def test_unknown_ops_left_over_end_with_exit_4_and_a_resumable_run(h):
+    real = h.glpi.call
+
+    def lossy(tool, args):
+        if tool == "ensure_discrepancy_ticket" and args["kind"] == "unmapped_state":
+            h.glpi.calls.append((tool, args))
+            return {"status": "unknown", "reason": "504 injected_timeout", "glpi_id": None, "safe_to_retry": True}
+        return real(tool, args)
+
+    h.glpi.call = lossy
+    assert h.run(answer="yes") == 4
+    (rid,) = h.runs()
+    assert h.checkpoint(rid)["phase"] == "finalising" and h.transcript()[-1]["exit_code"] == 4
+    assert h.report(rid)["all_match"] is False  # the audit shows the missing ticket
+    h.glpi.call = real
+    assert h.run() == 0 and h.checkpoint(rid)["phase"] == "done" and h.runs() == [rid]
+
+
+def test_csv_for_another_entity_is_refused_before_any_connection(h, tmp_path):
+    bad = tmp_path / "other.csv"
+    bad.write_text("# Entity: Root > Acme > Europe\nSerial*,State*\nS1,Certified\n", encoding="utf-8")
+    assert h.run(csv_path=bad, answer="yes") == 3
+    assert "OUT_OF_SCOPE" in h.stderr.getvalue() and h.connects == 0
+
+
+def test_unreadable_csv_is_refused(h, tmp_path):
+    assert h.run(csv_path=tmp_path / "missing.csv") == 3 and h.connects == 0
+    assert "cannot read the CSV" in h.stderr.getvalue()
+
+
+def test_server_entity_mismatch_is_refused_with_no_writes(h):
+    h.glpi.entity_path = "Root > Acme > India"
+    assert h.run(answer="yes") == 3
+    assert h.glpi.writes == 0 and "OUT_OF_SCOPE" in h.stderr.getvalue() and h.glpi.closed
+
+
+def test_read_tool_failure_exits_1_and_still_writes_run_end(h):
+    real = h.glpi.call
+
+    def broken(tool, args):
+        if tool == "list_computers":
+            return {"status": "refused", "code": "UPSTREAM_UNAVAILABLE", "reason": "502 injected_502 x4", "resolve_hint": "retry", "details": {}}
+        return real(tool, args)
+
+    h.glpi.call = broken
+    assert h.run(answer="yes") == 1
+    assert "UPSTREAM_UNAVAILABLE" in h.stderr.getvalue()
+    assert h.transcript()[-1] == h.transcript()[-1] | {"event": "run_end", "exit_code": 1}
+    assert h.glpi.writes == 0 and h.runs() == []  # nothing planned, nothing to resume
+
+
+def test_an_unverified_empty_computer_list_is_not_treated_as_none(h):
+    real = h.glpi.call
+
+    def empty(tool, args):
+        if tool == "list_computers":
+            return {"status": "ok", "result": {"computers": [], "total": 0}}  # no empty_verified
+        return real(tool, args)
+
+    h.glpi.call = empty
+    assert h.run(answer="yes") == 1 and "did not verify" in h.stderr.getvalue()
+    assert h.glpi.writes == 0
+
+
+def test_changed_csv_starts_an_independent_run(h, tmp_path):
+    h.run(answer="no")
+    other = tmp_path / "second.csv"
+    other.write_text((ROOT / "inventory.csv").read_text(encoding="utf-8") + "5CG2307X13,ENG-LT-001,,,Certified,\n", encoding="utf-8")
+    h.run(csv_path=other, answer="no")
+    a, b = h.runs()
+    assert a.split("-")[1] != b.split("-")[1]

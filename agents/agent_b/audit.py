@@ -1,0 +1,99 @@
+"""The audit report (docs/contract.md section 8.3): built from a fresh scoped readback, never from the checkpoint.
+
+Each update op: its target value against GLPI's actual value. Each ticket op: its RECONKEY marker found
+exactly once, and its item-set marker present in the ticket or one of its followups.
+"""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Any
+
+from agents.common.jsonio import atomic_write_json, atomic_write_text
+
+from .planner import Computer
+
+FIELDS = ("states_id", "locations_id", "users_id")
+
+
+def build_audit(
+    *,
+    run_id: str,
+    entity_path: str,
+    phase: str,
+    ops: list[dict[str, Any]],
+    op_status: dict[str, str],
+    computers: list[Computer],
+    tickets: list[dict[str, Any]],
+    writes: int,
+) -> dict[str, Any]:
+    by_id = {c.id: c for c in computers}
+    rows: list[dict[str, Any]] = []
+    for op in ops:
+        row: dict[str, Any] = {"op_id": op["op_id"], "kind": op["kind"], "status": op_status.get(op["op_id"], "pending")}
+        if op["kind"] == "update_computer":
+            c = by_id.get(op["computer_id"])
+            actual = {f: getattr(c, f) for f in op["target"]} if c else None
+            row.update({"computer_id": op["computer_id"], "target": op["target"], "actual": actual,
+                        "match": actual == op["target"]})
+        else:
+            hits = [t for t in tickets if op["marker"] in t["keys"]]
+            carrying = [t for t in hits if op["items_marker"] in t["item_markers"]]
+            row.update({"marker": op["marker"], "items_marker": op["items_marker"],
+                        "tickets_with_marker": len(hits), "ticket_ids": [t["id"] for t in hits],
+                        "items_marker_present": bool(carrying),
+                        "match": len(hits) == 1 and bool(carrying)})
+        rows.append(row)
+    return {
+        "run_id": run_id,
+        "entity_path": entity_path,
+        "phase": phase,
+        "writes": writes,
+        "ops": rows,
+        "all_match": all(r["match"] for r in rows),
+    }
+
+
+def render_markdown(audit: dict[str, Any]) -> str:
+    bad = [r for r in audit["ops"] if not r["match"]]
+    lines = [
+        f"# Agent B audit {audit['run_id']}",
+        "",
+        f"- entity: {audit['entity_path']}",
+        f"- phase: {audit['phase']}",
+        f"- writes this run (forwarded to GLPI): {audit['writes']}",
+        f"- ops: {len(audit['ops'])}, matching GLPI: {len(audit['ops']) - len(bad)}, not matching: {len(bad)}",
+        "",
+        "| op | status | match | detail |",
+        "|---|---|---|---|",
+    ]
+    for r in audit["ops"]:
+        if r["kind"] == "update_computer":
+            detail = f"target {json.dumps(r['target'], sort_keys=True)} actual {json.dumps(r['actual'], sort_keys=True)}"
+        else:
+            detail = f"{r['tickets_with_marker']} ticket(s) with the marker, items marker present: {r['items_marker_present']}"
+        lines.append(f"| {r['op_id']} | {r['status']} | {r['match']} | {detail} |")
+    return "\n".join(lines) + "\n"
+
+
+def write_reports(reports_dir: Path, audit: dict[str, Any]) -> tuple[Path, Path]:
+    d = Path(reports_dir) / "agent-b"
+    jp, mp = d / f"{audit['run_id']}.json", d / f"{audit['run_id']}.md"
+    atomic_write_json(jp, audit)
+    atomic_write_text(mp, render_markdown(audit))
+    return jp, mp
+
+
+def declined_report(*, run_id: str, entity_path: str, ops: list[dict[str, Any]], writes: int) -> dict[str, Any]:
+    """A declined run wrote nothing; its report says so and carries the plan's size, with no readback."""
+    return {
+        "run_id": run_id,
+        "entity_path": entity_path,
+        "phase": "declined",
+        "writes": writes,
+        "ops": [],
+        "planned_update_ops": sum(1 for o in ops if o["kind"] == "update_computer"),
+        "planned_ticket_ops": sum(1 for o in ops if o["kind"] == "ticket"),
+        "all_match": True,
+    }

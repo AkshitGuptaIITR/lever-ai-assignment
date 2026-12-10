@@ -59,8 +59,12 @@ class StatefulGlpi:
     class Kill(BaseException):
         """A simulated hard kill. BaseException, so no `except Exception` in agent code can swallow it."""
 
-    def __init__(self, computers, entity_id: int = 4) -> None:
+    def __init__(self, computers, entity_id: int = 4, maps=None, entity_path: str = "Root > Acme > India > Engineering") -> None:
         self.entity_id = entity_id
+        self.entity_path = entity_path
+        self.maps = maps
+        self.closed = False
+        self.names = {c.id: (c.name, c.serial) for c in computers}
         self.computers = {c.id: {"states_id": c.states_id, "locations_id": c.locations_id, "users_id": c.users_id} for c in computers}
         self.tickets: list[dict] = []  # {id, kind, items_markers}
         self.puts: dict[int, int] = {}
@@ -114,6 +118,43 @@ class StatefulGlpi:
             if replaced is not None:
                 return replaced
         return env
+
+    # --- read tools (shapes are the adapters.py proposals) ---------------------------------------------
+    @property
+    def writes(self) -> int:
+        return sum(self.puts.values()) + self.posts
+
+    def session_info(self, args: dict) -> dict:
+        return {"status": "ok", "result": {"entity_path": self.entity_path, "entity_id": self.entity_id, "writes": self.writes}}
+
+    def list_computers(self, args: dict) -> dict:
+        rows = [{"id": i, "name": self.names[i][0], "serial": self.names[i][1], "entity_path": self.entity_path, **v}
+                for i, v in sorted(self.computers.items())]
+        return {"status": "ok", "result": {"computers": rows, "total": len(rows), "empty_verified": not rows}}
+
+    def resolve_computer_values(self, args: dict) -> dict:
+        m = self.maps
+        return {"status": "ok", "result": {
+            "states": dict(m.states),
+            "locations": {n: {"id": v.id, "scope": v.scope} for n, v in m.locations.items()},
+            "users": dict(m.users)}}
+
+    def list_discrepancy_tickets(self, args: dict) -> dict:
+        from agents.agent_b.planner import ticket_marker
+
+        out = []
+        for t in self.tickets:
+            first, *rest = sorted(t["items_markers"])
+            out.append({"id": t["id"], "name": "x", "content": f"{ticket_marker(self.entity_id, t['kind'])} {first}",
+                        "followups": [{"id": 1, "content": m} for m in rest]})
+        return {"status": "ok", "result": {"tickets": out, "empty_verified": not out}}
+
+    def list_tools(self) -> list[str]:
+        return ["session_info", "list_computers", "resolve_computer_values", "update_computer",
+                "ensure_discrepancy_ticket", "list_discrepancy_tickets"]
+
+    def close(self) -> None:
+        self.closed = True
 
     # --- views used by assertions ---------------------------------------------------------------
     def tickets_of(self, kind: str) -> list[dict]:
