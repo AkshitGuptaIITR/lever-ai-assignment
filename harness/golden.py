@@ -124,3 +124,181 @@ def unfinished_state(state_dir: str | Path) -> list[str]:
     from agents.agent_b.checkpoint import CheckpointStore
 
     return [cp.run_id for cp in CheckpointStore(state_dir).unfinished()]
+
+
+# ---- running the tasks -----------------------------------------------------------------------------------
+
+import json  # noqa: E402
+import os  # noqa: E402
+import time  # noqa: E402
+from typing import Callable  # noqa: E402
+
+from .assertions import Ctx, check  # noqa: E402
+from .procs import StepResult, run_step  # noqa: E402
+
+
+@dataclass
+class TaskResult:
+    task: Task
+    verdict: str  # "passed" | "failed" | "skipped"
+    failures: list[str] = field(default_factory=list)
+    reason: str | None = None  # why it was skipped
+    seconds: float = 0.0
+
+
+def check_requires(name: str, spec: dict[str, Any], ctx: Ctx) -> str | None:
+    """None if the precondition holds, else the reason. Preconditions are data in golden/preconditions.json.
+
+    `computers`: the entity's computers as the inventory role sees them. Each listed row must exist with the
+    given name and state name, and the count must match, so a task that needs the untouched seed is skipped
+    (named, never passed) once an earlier task changed it.
+    """
+    from agents.agent_b import adapters
+
+    if ctx.mcp is None:
+        return f"precondition '{name}' needs a tool client and none is available"
+    role = spec.get("role", "inventory")
+    try:
+        comps = adapters.computers_from(ctx.mcp(role, "list_computers", {})[0])
+        maps = adapters.maps_from(ctx.mcp(role, "resolve_computer_values",
+                                          adapters.resolve_args(list(spec.get("states", [])), [], []))[0])
+    except adapters.ToolProblem as exc:
+        return f"precondition '{name}' could not be read: {exc}"
+    if "computers" in spec and len(comps) != spec["computers"]:
+        return f"precondition '{name}': {len(comps)} computers, expected {spec['computers']}"
+    by_serial = {c.serial: c for c in comps}
+    for row in spec.get("rows", []):
+        c = by_serial.get(row["serial"])
+        if c is None or c.name != row["name"]:
+            return f"precondition '{name}': no computer {row['name']} with serial {row['serial']}"
+        if maps.states.get(row["state"]) != c.states_id:
+            return f"precondition '{name}': {row['name']} is no longer in state '{row['state']}'"
+    return None
+
+
+def run_task(
+    task: Task,
+    *,
+    root: Path,
+    state_dir: Path,
+    transcripts_dir: Path,
+    reports_dir: Path,
+    out_dir: Path,
+    mcp: Any,
+    preconditions: dict[str, dict[str, Any]],
+    env: dict[str, str] | None = None,
+    step_timeout_s: float = 1800.0,
+) -> TaskResult:
+    t0 = time.monotonic()
+    ctx = Ctx(state_dir=state_dir, transcripts_dir=transcripts_dir, reports_dir=reports_dir, mcp=mcp)
+    for req in task.requires:
+        spec = preconditions.get(req)
+        reason = f"unknown precondition '{req}'" if spec is None else check_requires(req, spec, ctx)
+        if reason:
+            return TaskResult(task, "skipped", reason=reason, seconds=round(time.monotonic() - t0, 2))
+
+    failures: list[str] = []
+    variables = {"state": str(state_dir)}
+    for i, step in enumerate(task.steps, start=1):
+        argv = expand_argv(step.run, variables)
+        res: StepResult = run_step(argv, cwd=root, output=out_dir / f"{task.id}-step{i}.txt", transcripts_dir=transcripts_dir,
+                                   env=env, kill_on=step.kill_on, timeout_s=step_timeout_s)
+        ctx.steps.append(res)
+        if res.timed_out:
+            failures.append(f"step {i}: timed out after {step_timeout_s}s")
+        elif res.kill_missed:
+            failures.append(f"step {i}: kill_on {step.kill_on} never fired; the agent exited {res.exit_code} first")
+        elif step.expect_exit is not None and res.exit_code != step.expect_exit:
+            failures.append(f"step {i}: exit {res.exit_code}, expected {step.expect_exit} (see {res.output.name})")
+        if failures:  # later steps and assertions depend on this one
+            return TaskResult(task, "failed", failures, seconds=round(time.monotonic() - t0, 2))
+    for kind, spec in task.asserts:
+        failures += check(ctx, kind, spec)
+    return TaskResult(task, "failed" if failures else "passed", failures, seconds=round(time.monotonic() - t0, 2))
+
+
+def format_results(results: list[TaskResult]) -> str:
+    lines = []
+    for r in results:
+        tag = {"passed": "PASS", "failed": "FAIL", "skipped": "SKIP"}[r.verdict]
+        lines.append(f"[{tag}] {r.task.id} {r.task.name} ({r.seconds}s)")
+        if r.reason:
+            lines.append(f"       skipped: {r.reason}")
+        lines += [f"       - {f}" for f in r.failures]
+    passed = sum(r.verdict == "passed" for r in results)
+    failed = sum(r.verdict == "failed" for r in results)
+    skipped = sum(r.verdict == "skipped" for r in results)
+    failing = [f"{r.task.id} {r.task.name}" for r in results if r.verdict == "failed"]
+    skipped_names = [f"{r.task.id} {r.task.name}" for r in results if r.verdict == "skipped"]
+    lines.append("")
+    if failing:
+        lines.append("failing tasks: " + "; ".join(failing))
+    if skipped_names:
+        lines.append("skipped tasks (not counted as passed): " + "; ".join(skipped_names))
+    # Decision: executed counts tasks that ran (passed + failed); a skipped task did not run.
+    lines.append(f"executed={passed + failed} passed={passed} failed={failed} skipped={skipped}")
+    return "\n".join(lines) + "\n"
+
+
+def run_all(
+    tasks: list[Task],
+    *,
+    root: Path,
+    state_dir: Path,
+    transcripts_dir: Path,
+    reports_dir: Path,
+    out_dir: Path,
+    golden_dir: Path,
+    mcp: Any,
+    out_file: Path,
+    env: dict[str, str] | None = None,
+    step_timeout_s: float = 1800.0,
+) -> tuple[int, str]:
+    pre_path = Path(golden_dir) / "preconditions.json"
+    preconditions = json.loads(pre_path.read_text(encoding="utf-8")) if pre_path.exists() else {}
+    results = [
+        run_task(t, root=root, state_dir=state_dir, transcripts_dir=transcripts_dir, reports_dir=reports_dir,
+                 out_dir=out_dir, mcp=mcp, preconditions=preconditions, env=env, step_timeout_s=step_timeout_s)
+        for t in tasks
+    ]
+    text = format_results(results)
+    out_file.parent.mkdir(parents=True, exist_ok=True)
+    out_file.write_text(text, encoding="utf-8")
+    bad = any(r.verdict != "passed" for r in results)
+    return (1 if bad else 0), text
+
+
+class LiveMcp:
+    """Calls read tools as a role over a real server (`connect()`), and counts the proxy API calls each call made."""
+
+    ENTITIES = {"inventory": "Root > Acme > India > Engineering", "onboarding": "Root > Acme"}
+
+    def __init__(self, logs_dir: Path) -> None:
+        self.logs_dir = logs_dir
+        self._clients: dict[str, Any] = {}
+
+    def _proxy_calls(self) -> int | None:
+        import httpx
+
+        # Decision: the proxy's own health endpoint is not an API call, so reading it does not move the count.
+        url = os.environ.get("GLPI_URL", "http://localhost:8080").rstrip("/") + "/_proxy/health"
+        try:
+            return int(httpx.get(url, timeout=10).json()["api_calls"])
+        except Exception:  # noqa: BLE001
+            return None
+
+    def __call__(self, role: str, tool: str, args: dict[str, Any]) -> tuple[dict[str, Any], int | None]:
+        if role not in self._clients:
+            from mcp_server.client import connect
+
+            entity = os.environ.get("AGENT_B_ENTITY", self.ENTITIES["inventory"]) if role == "inventory" else self.ENTITIES[role]
+            self._clients[role] = connect(role, entity, log_file=self.logs_dir / f"golden-{role}-{os.getpid()}.jsonl")
+        before = self._proxy_calls()
+        env = self._clients[role].call(tool, args)
+        after = self._proxy_calls()
+        return env, (None if before is None or after is None else after - before)
+
+    def close(self) -> None:
+        for c in self._clients.values():
+            c.close()
+        self._clients.clear()

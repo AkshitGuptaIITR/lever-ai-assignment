@@ -122,9 +122,3 @@ def test_golden_refuses_to_start_with_an_unfinished_run(tmp_path, tiny_plan, cap
     assert unfinished_state(state) == [cp.run_id]
     assert main(["golden", "--golden-dir", str(tmp_path), "--state-dir", str(state)]) == 3
     assert cp.run_id in capsys.readouterr().err
-
-
-def test_golden_run_is_honest_about_not_being_built(tmp_path, capsys):
-    write(tmp_path, "01-a.yaml", 'id: "01"\nname: a\nassert:\n  - exit_code: 0\n')
-    assert main(["golden", "--golden-dir", str(tmp_path), "--state-dir", str(tmp_path / "state")]) == 1
-    assert "not implemented" in capsys.readouterr().err

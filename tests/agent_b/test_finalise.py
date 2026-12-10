@@ -101,7 +101,7 @@ def resume_and_check(store, run_id, glpi, plan, computers):
     return events
 
 
-N_OPS_PICKS = [0, 1, 8, 17, 18, 19, 22]  # first update, mid updates, last update, first ticket, mid tickets, last
+N_OPS_PICKS = [0, 1, 8, 17, 18, 19, 22, 23]  # first and second update, mid updates, last update, first ticket, two mid tickets, last ticket
 
 
 @pytest.mark.parametrize("nth", N_OPS_PICKS)
