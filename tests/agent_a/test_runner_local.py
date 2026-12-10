@@ -1,6 +1,6 @@
 """Runner logic that needs no tool envelopes: the right check, fail-closed, and the unique run_id.
 
-Envelope-driven runner tests come after merge M1, on mcp_server.testing.fake_client.
+Envelope-driven runner tests are in test_runner.py, on mcp_server.testing.fake_client.
 """
 
 from datetime import datetime, timedelta, timezone

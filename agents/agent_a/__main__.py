@@ -36,7 +36,11 @@ def main(argv: list[str] | None = None) -> int:
 
     from mcp_server.client import connect  # imported late: offline tests never start a server
 
-    client = connect(runner.ROLE, entity, log_file=log_file)
+    try:
+        client = connect(runner.ROLE, entity, log_file=log_file)
+    except Exception as exc:  # Decision: one sanitised line; the server log holds the detail.
+        print(f"agent-a: cannot start the MCP server: {type(exc).__name__}", file=sys.stderr)
+        return runner.EXIT_INTERNAL
     try:
         return runner.run(
             client, args.workbook, entity=entity, server_log=str(log_file),

@@ -299,3 +299,181 @@ def test_writes_is_null_not_zero_when_session_info_cannot_be_read_at_the_end(tmp
     )
     _, report = do_run(client, tmp_path, one_location_workbook(tmp_path))
     assert report["writes"] is None
+
+
+# --- audit follow-ups: branches the seed workbook never reaches -------------------------------------
+
+
+def make_workbook(tmp_path, **sheets):
+    """workbook.xlsx with every data row removed, then the given rows appended per sheet."""
+    wb = openpyxl.load_workbook(WORKBOOK)
+    for name in wb.sheetnames:
+        wb[name].delete_rows(2, wb[name].max_row)
+    for name, rows in sheets.items():
+        for r in rows:
+            wb[name].append(r)
+    path = tmp_path / "w.xlsx"
+    wb.save(path)
+    return path
+
+
+ENG = "Root > Acme > India > Engineering"
+
+
+def test_a_child_listed_before_its_parent_is_created_after_it(glpi, tmp_path):
+    path = make_workbook(
+        tmp_path,
+        Locations=[[ENG, "Server Room", "Floor 5 Lab", "No"], [ENG, "Floor 5 Lab", None, "No"]],
+    )
+    client = glpi.client()
+    _, report = do_run(client, tmp_path, path)
+    assert [a["name"] for a in client.calls_to("ensure_location")] == ["Floor 5 Lab", "Server Room"]
+    assert [r["status"] for r in report["rows"]] == ["created", "created"]  # still reported in workbook order
+    assert [r["row"] for r in report["rows"]] == [2, 3]
+
+
+def test_a_child_of_a_skipped_parent_row_is_not_found_and_names_the_parent_row(glpi, tmp_path):
+    path = make_workbook(
+        tmp_path,
+        Locations=[[ENG, "Floor 5 Lab", None, None], [ENG, "Server Room", "Floor 5 Lab", "No"]],  # parent lacks Visible*
+    )
+    client = glpi.client()
+    _, report = do_run(client, tmp_path, path)
+    child = report["rows"][1]
+    assert (child["status"], child["code"]) == ("skipped_with_reason", "NOT_FOUND")
+    assert "Locations row 2" in child["reason"] and "Locations row 2" in child["resolve_hint"]
+    assert client.calls_to("ensure_location") == []
+
+
+def test_two_workbook_rows_that_could_be_the_parent_are_not_guessed_between(glpi, tmp_path):
+    path = make_workbook(
+        tmp_path,
+        Locations=[
+            [ENG, "Lab", "Mumbai Office", "No"],
+            [ENG, "Lab", "Chennai Lab", "No"],
+            [ENG, "Bench", "Lab", "No"],
+        ],
+    )
+    client = glpi.client()
+    do_run(client, tmp_path, path)
+    # The dependency check does not pick one of the two "Lab" rows; the tool is asked and decides.
+    assert "Bench" in [a["name"] for a in client.calls_to("ensure_location")]
+
+
+def test_a_visible_value_that_is_not_yes_or_no_is_invalid_and_never_sent(glpi, tmp_path):
+    path = make_workbook(tmp_path, Groups=[["Root > Acme", "Ops Two", "Maybe"]])
+    client = glpi.client()
+    _, report = do_run(client, tmp_path, path)
+    assert report["rows"][0]["code"] == "INVALID_VALUE" and "Yes or No" in report["rows"][0]["resolve_hint"]
+    assert client.calls_to("ensure_group") == []
+
+
+def test_an_entity_outside_the_session_subtree_is_refused_before_any_tool_call(glpi, tmp_path):
+    path = make_workbook(tmp_path, Groups=[["Root > Other", "Ops Two", "Yes"]])
+    client = glpi.client()
+    _, report = do_run(client, tmp_path, path)
+    assert report["rows"][0]["code"] == "OUT_OF_SCOPE"
+    assert client.calls_to("ensure_group") == []
+
+
+def test_a_profile_that_can_create_entities_still_has_no_tool_to_do_it(fake_glpi_class, tmp_path):
+    _, report = do_run(fake_glpi_class(can_create_entity=True).client(), tmp_path)
+    r = rows_by(report)[("Entities", 2)]
+    assert (r["status"], r["code"]) == ("skipped_with_reason", "TOOL_NOT_AVAILABLE")
+
+
+def tree_envelope(*paths):
+    env = fixture("list_entity_tree")
+    env["result"]["entities"] = [{"id": i, "name": p.split(" > ")[-1], "path": p} for i, p in enumerate(paths, start=1)]
+    return env
+
+
+def test_a_path_missing_from_the_tree_is_looked_up_again_once_before_it_is_refused(glpi, tmp_path):
+    path = make_workbook(tmp_path, Groups=[[ENG, "Ops Two", "Yes"]])
+    client = glpi.client()
+    client.handlers["list_entity_tree"] = [tree_envelope("Root > Acme"), tree_envelope("Root > Acme", ENG)]
+    _, report = do_run(client, tmp_path, path)
+    assert len(client.calls_to("list_entity_tree")) == 2
+    assert report["rows"][0]["status"] == "created"
+
+
+def test_a_path_that_is_still_missing_after_the_refresh_is_not_found(glpi, tmp_path):
+    path = make_workbook(tmp_path, Groups=[[ENG, "Ops Two", "Yes"]])
+    client = glpi.client()
+    client.handlers["list_entity_tree"] = [tree_envelope("Root > Acme")]
+    _, report = do_run(client, tmp_path, path)
+    assert len(client.calls_to("list_entity_tree")) == 2
+    assert report["rows"][0]["code"] == "NOT_FOUND"
+
+
+def test_a_failed_tree_refresh_is_not_reported_as_does_not_exist(glpi, tmp_path):
+    path = make_workbook(tmp_path, Groups=[[ENG, "Ops Two", "Yes"]])
+    client = glpi.client()
+    client.handlers["list_entity_tree"] = [tree_envelope("Root > Acme"), refused("UPSTREAM_UNAVAILABLE", "502s", "retry")]
+    _, report = do_run(client, tmp_path, path)
+    row = report["rows"][0]
+    assert row["code"] == "UPSTREAM_UNAVAILABLE" and "not a decision" in row["notes"][0]
+    assert client.calls_to("ensure_group") == []
+
+
+def test_unknown_then_refused_on_the_retry_is_a_skip(tmp_path):
+    client = session_client([fixture("ensure_location", "unknown"), fixture("ensure_location", "refused_not_found")])
+    code, report = do_run(client, tmp_path, one_location_workbook(tmp_path))
+    assert code == 0 and report["rows"][0]["code"] == "NOT_FOUND"
+
+
+def test_the_id_seen_on_the_first_unknown_is_kept_when_the_retry_has_none(tmp_path):
+    client = session_client([unknown("504 injected_timeout", 55), unknown("504 again", None)])
+    code, report = do_run(client, tmp_path, one_location_workbook(tmp_path))
+    assert code == 4 and report["rows"][0]["glpi_id"] == 55
+
+
+def test_a_transient_refusal_says_it_is_not_a_decision_about_the_row(tmp_path):
+    client = session_client(refused("UPSTREAM_UNAVAILABLE", "502s", "retry"))
+    _, report = do_run(client, tmp_path, one_location_workbook(tmp_path))
+    assert report["rows"][0]["notes"] == ["Transient failure, not a decision about this row; run again."]
+
+
+def test_the_closing_session_info_is_retried_so_writes_is_still_measured(tmp_path):
+    def with_writes(n):
+        env = fixture("session_info")
+        env["result"]["writes"] = n
+        return env
+
+    client = FakeClient(
+        {
+            "session_info": [with_writes(4), refused("UPSTREAM_UNAVAILABLE", "down", "retry"), with_writes(5)],
+            "list_entity_tree": fixture("list_entity_tree"),
+            "ensure_location": fixture("ensure_location", "ok"),
+        }
+    )
+    _, report = do_run(client, tmp_path, one_location_workbook(tmp_path))
+    assert report["writes"] == 1
+
+
+def test_a_call_that_raises_mid_run_still_leaves_a_partial_report_with_the_row_in_flight_unknown(glpi, tmp_path):
+    client = glpi.client()
+    inner = client.handlers["ensure_location"]
+    calls = []
+
+    def flaky(args):
+        calls.append(args["name"])
+        if len(calls) == 2:
+            raise RuntimeError("transport died")
+        return inner(args)
+
+    client.handlers["ensure_location"] = flaky
+    code, report = do_run(client, tmp_path)
+    assert code == 1
+    assert report["complete"] is False and report["exit_code"] == 1
+    by = rows_by(report)
+    in_flight = next(r for r in report["rows"] if r["status"] == "unknown")
+    assert "in flight" in in_flight["reason"] and "a write may have happened" in in_flight["reason"]
+    assert all(s in ("Entities", "Locations") for s, _ in by)  # later sheets were never tried
+    assert ("Users", 2) not in by
+    md = next((tmp_path / "reports").glob("*.md")).read_text(encoding="utf-8")
+    assert "INCOMPLETE" in md
+
+
+def test_a_complete_run_says_so(first):
+    assert first[1]["complete"] is True

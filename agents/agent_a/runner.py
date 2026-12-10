@@ -25,6 +25,8 @@ from agents.common.transcript import TranscriptWriter
 AGENT = "agent-a"
 ROLE = "onboarding"
 DEFAULT_ENTITY = "Root > Acme"
+# Contract section 9.1: 0 done, 1 internal, 3 refused at start, 4 `unknown` rows remain (2 is Agent B's).
+TRANSIENT_CODES = frozenset({"UPSTREAM_UNAVAILABLE", "SESSION_FAILED", "INTERNAL"})
 EXIT_DONE, EXIT_INTERNAL, EXIT_REFUSED_AT_START, EXIT_UNKNOWN_OPS = 0, 1, 3, 4
 
 # Contract 5.5: sheet -> tool, and sheet -> key in session_info.result.can_create.
@@ -144,6 +146,7 @@ def _yes_no(row: Row) -> bool | None:
     if "Visible to child entities" not in row.cells:
         return None
     v = row.cells["Visible to child entities"]
+    # Decision: exactly "Yes" or "No" (case-sensitive); anything else is refused, never read as a boolean.
     if v == "Yes":
         return True
     if v == "No":
@@ -183,6 +186,7 @@ class Run:
         self.tree: dict[str, Any] = {}
         self.tree_refreshed = False
         self.can_create: dict = {}
+        self.current: Row | None = None  # the row being decided; if a call raises, its outcome is unknown
 
     # -- entity tree -------------------------------------------------------------------------
 
@@ -202,9 +206,16 @@ class Run:
                 f"Use a path under {self.entity!r}; this agent's scope is set by its configuration, not by the workbook.",
             )
         if path not in self.tree and not self.tree_refreshed:
-            # Section 07: refresh the tree once before refusing a path.
+            # Contract section 2: refresh the tree once before refusing a path.
             self.tree_refreshed = True
-            self.load_tree()
+            if not self.load_tree():
+                # Decision: a tree we could not refresh says nothing about the path, so never "does not exist".
+                raise _Refused(
+                    "UPSTREAM_UNAVAILABLE",
+                    f"Entity path {path!r} is not in the tree and the tree could not be refreshed.",
+                    "Run again; this is not a decision about the path.",
+                    ["Transient failure, not a decision about this row; run again."],
+                )
         if path in self.tree:
             return
         creator = self._entities_row_for(path)
@@ -231,7 +242,9 @@ class Run:
     def process_all(self) -> None:
         for name, sheet in self.wb.sheets.items():
             for row in self._parents_first(sheet.rows):
+                self.current = row
                 self.results[(name, row.row_no)] = self._row(row)
+        self.current = None
 
     def _parents_first(self, rows: list[Row]) -> list[Row]:
         """Section 7: parents first. Row order otherwise; a cycle is left in row order (and refused later)."""
@@ -251,10 +264,10 @@ class Run:
         parent = row.cells.get(col) if col else None
         if parent is None:
             return None
-        for o in rows:
-            if o is not row and o.cells["Entity path"] == row.cells["Entity path"] and o.cells["Name"] == parent:
-                return o
-        return None
+        found = [o for o in rows if o is not row and o.cells["Entity path"] == row.cells["Entity path"] and o.cells["Name"] == parent]
+        # Decision: two workbook rows could be the parent, so do not guess between them: the tool
+        # resolves the parent by name and refuses on ambiguity.
+        return found[0] if len(found) == 1 else None
 
     def _row(self, row: Row) -> rep.RowResult:
         key = display_key(row)
@@ -290,6 +303,8 @@ class Run:
             return rep.RowResult(row.sheet, row.row_no, key, "matched_existing", glpi_id=self.tree[full])
         if parent not in self.tree:
             self.resolve_entity(parent)  # raises NOT_FOUND naming candidates
+            if full in self.tree:  # the refresh inside resolve_entity may have found it
+                return rep.RowResult(row.sheet, row.row_no, key, "matched_existing", glpi_id=self.tree[full])
         missing = self._right_missing("entity")
         if missing is not None:
             raise _Refused(
@@ -332,35 +347,52 @@ class Run:
 
     def _ensure(self, row: Row, key: str | None, tool: str, args: dict) -> rep.RowResult:
         env = self.client.call(tool, args)
-        retried = False
+        retried, first_id = False, None
         if isinstance(env, dict) and env.get("status") == "unknown":
             # Safe: the tool looks the record up before it creates (contract section 4.2).
-            retried = True
+            retried, first_id = True, env.get("glpi_id")
             env = self.client.call(tool, args)
         s, n = row.sheet, row.row_no
         if _ok(env):
             result = env.get("result") or {}
             outcome = result.get("outcome")
             notes = list(result.get("notes") or [])
+            # Decision: an ok envelope with any other outcome is a tool bug; never report it as a success.
             if outcome not in ("created", "matched_existing"):
                 return rep.RowResult(s, n, key, "unknown", reason=f"tool answered ok with outcome {outcome!r}", notes=notes)
             if retried and outcome == "matched_existing":
                 # Decision (contract section 7): the first attempt's lookup found nothing, so this run created it.
                 outcome = "created"
-                notes.append("Found on the in-run retry after an unknown first attempt; the first attempt's lookup had found nothing, so this run created it.")
+                notes.append(
+                    "Found on the in-run retry after an unknown first attempt; the first attempt's lookup had "
+                    "found nothing, so this run is taken to have created it (contract section 7)."
+                )
             return rep.RowResult(s, n, key, outcome, glpi_id=result.get("id"), notes=notes)
         if isinstance(env, dict) and env.get("status") == "refused":
             # Decision (contract 3.1): a readback mismatch is CONFLICT with details.written true, i.e.
             # the record exists although the row is skipped; keep the details in the notes so it shows.
             details = env.get("details")
             notes = [f"details: {canonical_json(details)}"] if details else []
+            if env.get("code") in TRANSIENT_CODES:
+                # A transient failure is not a decision about the row, but §7 maps every refusal to a skip.
+                notes.append("Transient failure, not a decision about this row; run again.")
             return rep.RowResult(s, n, key, "skipped_with_reason", env.get("code"), env.get("reason"), env.get("resolve_hint"), None, notes)
         if isinstance(env, dict) and env.get("status") == "unknown":
-            return rep.RowResult(s, n, key, "unknown", reason=env.get("reason"), glpi_id=env.get("glpi_id"))
+            return rep.RowResult(s, n, key, "unknown", reason=env.get("reason"), glpi_id=env.get("glpi_id") or first_id)
         return rep.RowResult(s, n, key, "unknown", reason=f"malformed envelope from {tool}: {type(env).__name__}")
 
     def ordered_results(self) -> list[rep.RowResult]:
-        return [self.results[(name, r.row_no)] for name, sh in self.wb.sheets.items() for r in sh.rows]
+        """The decided rows in workbook order (all of them after a complete run)."""
+        return [self.results[(n, r.row_no)] for n, sh in self.wb.sheets.items() for r in sh.rows if (n, r.row_no) in self.results]
+
+    def abort(self, exc: Exception) -> None:
+        """A call raised: the row in flight may have written, so it is `unknown`; later rows were not tried."""
+        if self.current is not None and (self.current.sheet, self.current.row_no) not in self.results:
+            r = self.current
+            self.results[(r.sheet, r.row_no)] = rep.RowResult(
+                r.sheet, r.row_no, display_key(r), "unknown",
+                reason=f"the run stopped with {type(exc).__name__} while this row was in flight; a write may have happened",
+            )
 
 
 def run(
@@ -411,19 +443,35 @@ def _run(client: _Traced, transcript: TranscriptWriter, path, entity, run_id, st
     if not state.load_tree():
         print("agent-a: list_entity_tree failed", file=sys.stderr)
         return EXIT_INTERNAL
-    state.process_all()
+    try:
+        state.process_all()
+    except Exception as exc:
+        # Decision: the report is the only audit of what this run wrote, so an aborted run still
+        # writes one, with the rows decided so far, `complete: false` and exit code 1.
+        state.abort(exc)
+        _write(transcript, wb, state, run_id, entity, path, started, reports_dir, None, EXIT_INTERNAL, complete=False)
+        raise
 
-    end = client.call("session_info", {})
-    writes_end = _session(end)[2] if _ok(end) else None
+    # Decision: the closing session_info is tried up to 3 times; one transient refusal would
+    # otherwise turn `writes` into null and fail the "second run: writes == 0" gate for no reason.
+    writes_end = None
+    for _ in range(3):
+        end = client.call("session_info", {})
+        if _ok(end):
+            writes_end = _session(end)[2]
+            break
     # None, never a guessed 0, when either end could not be read.
     writes = writes_end - writes_start if writes_start is not None and writes_end is not None else None
 
-    rows = state.ordered_results()
-    code = EXIT_UNKNOWN_OPS if any(r.status == "unknown" for r in rows) else EXIT_DONE
+    code = EXIT_UNKNOWN_OPS if any(r.status == "unknown" for r in state.ordered_results()) else EXIT_DONE
+    _write(transcript, wb, state, run_id, entity, path, started, reports_dir, writes, code, complete=True)
+    return code
+
+
+def _write(transcript, wb, state, run_id, entity, path, started, reports_dir, writes, code, *, complete) -> None:
     report = rep.build_report(
-        run_id=run_id, entity=entity, workbook=str(path), workbook_sha256=wb.sha256, rows=rows,
-        writes=writes, started_at=started, finished_at=_utc(), exit_code=code,
+        run_id=run_id, entity=entity, workbook=str(path), workbook_sha256=wb.sha256, rows=state.ordered_results(),
+        writes=writes, started_at=started, finished_at=_utc(), exit_code=code, complete=complete,
     )
     json_path, md_path = rep.write_report(report, reports_dir)
     transcript.emit("report_written", json=str(json_path), md=str(md_path))
-    return code

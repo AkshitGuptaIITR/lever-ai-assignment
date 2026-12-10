@@ -50,6 +50,7 @@ def build_report(
     started_at: str,
     finished_at: str,
     exit_code: int | None = None,
+    complete: bool = True,
 ) -> dict[str, Any]:
     """The report as a JSON-ready dict. `rows` must already be in workbook order."""
     counts = Counter(r.status for r in rows)
@@ -65,6 +66,8 @@ def build_report(
         "started_at": started_at,
         "finished_at": finished_at,
         "exit_code": exit_code,
+        # False when the run aborted: `rows` then holds only the rows decided before it stopped.
+        "complete": complete,
         # None means the run could not read session_info.writes at one end; never a guessed 0.
         "writes": writes,
         "counts": {s: counts.get(s, 0) for s in STATUSES} | {"rows": len(rows)},
@@ -88,6 +91,7 @@ def render_markdown(report: dict[str, Any]) -> str:
         f"- Writes forwarded to GLPI: {report['writes'] if report['writes'] is not None else 'not measured'}",
         f"- Exit code: {report['exit_code'] if report['exit_code'] is not None else 'not recorded'}",
         "",
+        *(["**INCOMPLETE: the run aborted; only the rows decided before it stopped are listed.**", ""] if not report.get("complete", True) else []),
         f"**{c['rows']} rows:** {c['created']} created, {c['matched_existing']} matched existing, "
         f"{c['skipped_with_reason']} skipped with reason, {c['unknown']} unknown.",
         "",

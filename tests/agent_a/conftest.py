@@ -145,3 +145,8 @@ class FakeGlpi:
 @pytest.fixture()
 def glpi():
     return FakeGlpi()
+
+
+@pytest.fixture()
+def fake_glpi_class():
+    return FakeGlpi
