@@ -19,6 +19,7 @@ from typing import Any, Callable, Protocol
 from agents.agent_a import report as rep
 from agents.agent_a.rules import check_workbook, display_key
 from agents.agent_a.workbook import Row, Workbook, WorkbookError, load_workbook
+from agents.common.jsonio import canonical_json
 from agents.common.transcript import TranscriptWriter
 
 AGENT = "agent-a"
@@ -349,7 +350,11 @@ class Run:
                 notes.append("Found on the in-run retry after an unknown first attempt; the first attempt's lookup had found nothing, so this run created it.")
             return rep.RowResult(s, n, key, outcome, glpi_id=result.get("id"), notes=notes)
         if isinstance(env, dict) and env.get("status") == "refused":
-            return rep.RowResult(s, n, key, "skipped_with_reason", env.get("code"), env.get("reason"), env.get("resolve_hint"))
+            # Decision (contract 3.1): a readback mismatch is CONFLICT with details.written true, i.e.
+            # the record exists although the row is skipped; keep the details in the notes so it shows.
+            details = env.get("details")
+            notes = [f"details: {canonical_json(details)}"] if details else []
+            return rep.RowResult(s, n, key, "skipped_with_reason", env.get("code"), env.get("reason"), env.get("resolve_hint"), None, notes)
         if isinstance(env, dict) and env.get("status") == "unknown":
             return rep.RowResult(s, n, key, "unknown", reason=env.get("reason"), glpi_id=env.get("glpi_id"))
         return rep.RowResult(s, n, key, "unknown", reason=f"malformed envelope from {tool}: {type(env).__name__}")
