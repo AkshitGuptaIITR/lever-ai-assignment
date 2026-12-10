@@ -6,13 +6,13 @@ Facts that every area (MCP server, Agent A, Agent B) builds on.
 - two read-only `glpi-explorer` runs on 2026-12-10;
 - checks of the seed dump;
 - live checks by the user;
-- the review in `docs/findings-review.md`, whose fixes are applied here.
+- a review of an earlier version of this file, whose fixes are all applied here. The review file itself was never committed.
 
 **Unverified** marks claims taken from GLPI source or documentation that were not exercised live.
 
 ## Decisions (made by the user, locked 2026-12-10)
 
-These are binding on every area. `docs/contract.md` turns them into interfaces.
+These are binding on every area. `docs/contract.md` turns them into interfaces. D8, Stack and Golden reset were added the same day, while resolving `review/contract-review.md`.
 
 | # | Decision |
 |---|---|
@@ -26,6 +26,9 @@ These are binding on every area. `docs/contract.md` turns them into interfaces.
 | D5 | `jonas.weber` (Users r9) is skipped with reason: profile conflict (GLPI Self-Service vs workbook Technician at Berlin), which is what would resolve it. |
 | D6 | Hyderabad Hub (Locations r4) is skipped first for the missing required Visible* (not matched existing), with a note that id 5 exists in India. |
 | D7 | Sheets without a Visible column copy the seed's convention: Categories `is_recursive=1`, Suppliers `is_recursive=0`, with a `# Decision:` comment. |
+| D8 | Extends D1. If a discrepancy ticket already exists but its items differ from the current plan, add **one** followup to it with the current item list, keyed by a hash of the item set, so a rerun or restart never adds it twice. Never match a stale ticket silently. |
+| Stack | Python 3.11 with the official `mcp` SDK. |
+| Golden reset | One `docker compose down -v` reset, approved by the user, runs before the full golden suite; it is never automated. Tasks run in order against the state the earlier tasks leave, and each task removes the scratch records it creates. |
 
 ## Seed (`seed/10-glpi-seed.sql.gz`)
 
@@ -235,7 +238,7 @@ Groups r7 "IT Operations" in `Root > Acme` is **not** dependent; it only shares 
 - **Workbook blank, seed has a value:** Redington and Bechtle have a blank Phone in the workbook but a phone in the seed. **Decided:** the GLPI value stays, and the report notes the difference.
 - **No placeholders** (`same as above`, `none`, `0`) and no case or whitespace variants inside the workbook.
 
-### Expected outcome per row (from `findings-review.md` Appendix A; not re-derived)
+### Expected outcome per row (derived from the seed and the workbook in the Phase 2 review)
 
 | Sheet | Created | Matched existing | Skipped with reason |
 |---|---|---|---|
@@ -279,7 +282,7 @@ Groups r7 "IT Operations" in `Root > Acme` is **not** dependent; it only shares 
 | 29 | `9ZZ7782QQQ` | no computer with this serial. User `kiran.naidu` exists only after Agent A has run, so look it up live and never hard-code its absence |
 | 37 | `5CG2566X09` | ENG-LT-038: GLPI has Retired; the CSV says `Missing`, which GLPI has no state for. **Decided:** no state change; report it in a discrepancy ticket that names the missing state as what would resolve it |
 
-### Differences, seed against CSV (from `findings-review.md` Appendix B)
+### Differences, seed against CSV (derived from the seed and the CSV in the Phase 2 review)
 
 | CSV line(s) | Computer | Seed → CSV | Notes |
 |---|---|---|---|
