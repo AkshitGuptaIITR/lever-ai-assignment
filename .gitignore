@@ -10,6 +10,9 @@ __pycache__/
 # Proxy development logs
 proxy/logs/
 
+# Agent B runtime checkpoints (docs/contract.md §8.3)
+state/
+
 # OS / editor
 .DS_Store
 Thumbs.db
