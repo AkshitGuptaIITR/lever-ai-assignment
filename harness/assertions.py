@@ -253,12 +253,88 @@ def server_log(ctx: Ctx, spec: dict[str, Any]) -> list[str]:
     return fails
 
 
+SKIP = "SKIP: "  # a failure message with this prefix makes the whole task `skipped` (named, never passed)
+
+
+def _lists_empty(result: dict[str, Any]) -> bool:
+    lists = [v for v in result.values() if isinstance(v, list)]
+    return bool(lists) and all(not v for v in lists)
+
+
+def _reinit_count(log_path: Path) -> int:
+    return sum(1 for e in read_transcript(log_path).events if e.get("event") == "reinit")
+
+
+def expiry_probe(ctx: Ctx, spec: dict[str, Any]) -> list[str]:
+    """Golden 09: repeat an empty scoped listing until the server log shows a re-init in the middle of a call.
+
+    The empty listing is discovered at run time from `candidates` (the seed is not assumed). If none is
+    empty the task is skipped with a reason. The call during which the server re-initialised must end
+    `empty_verified: true`; no call may return an empty list without that flag.
+    """
+    mcp_obj = ctx.mcp
+    if mcp_obj is None or not hasattr(mcp_obj, "log_path"):
+        return ["mcp expiry_probe: needs a live tool client"]
+    chosen = None
+    for cand in spec["candidates"]:
+        env, _ = mcp_obj(cand["role"], cand["tool"], cand.get("args") or {})
+        if env.get("status") == "ok" and _lists_empty(env.get("result") or {}):
+            if not env["result"].get("empty_verified"):
+                return [f"mcp {cand['tool']}: an empty list came back without empty_verified"]
+            chosen = cand
+            break
+    if chosen is None:
+        return [SKIP + "none of the candidate listings is empty in this GLPI, so an empty read cannot be probed"]
+    log = mcp_obj.log_path(chosen["role"])
+    for n in range(1, int(spec.get("max", 300)) + 1):
+        before = _reinit_count(log)
+        env, _ = mcp_obj(chosen["role"], chosen["tool"], chosen.get("args") or {})
+        res = env.get("result") or {}
+        if env.get("status") == "ok" and _lists_empty(res) and not res.get("empty_verified"):
+            return [f"mcp {chosen['tool']}: call {n} returned an empty list that was not verified"]
+        if _reinit_count(log) > before:  # the session expired in the middle of this call
+            if env.get("status") == "ok" and _lists_empty(res) and res.get("empty_verified") is True:
+                return []
+            return [f"mcp {chosen['tool']}: call {n} re-initialised the session and ended {env.get('status')} "
+                    f"{env.get('code') or ''}, expected an ok empty list with empty_verified true"]
+    return [f"mcp {chosen['tool']}: no session expiry was logged in {spec.get('max', 300)} calls"]
+
+
+def _git_head() -> str:
+    import subprocess
+
+    return subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True, check=True).stdout.strip()
+
+
+def _server_version(url: str) -> dict[str, Any]:
+    import urllib.request
+
+    with urllib.request.urlopen(url.rstrip("/") + "/version", timeout=10) as r:
+        return json.loads(r.read().decode("utf-8"))
+
+
 def mcp(ctx: Ctx, spec: dict[str, Any]) -> list[str]:
     if ctx.mcp is None:
         return ["mcp: no tool client available in this run"]
+    if "expiry_probe" in spec:
+        return expiry_probe(ctx, spec["expiry_probe"])
+    fails: list[str] = []
+    if "list_tools" in spec:
+        got = sorted(ctx.mcp.list_tools(spec["role"]))
+        if got != sorted(spec["list_tools"]):
+            fails.append(f"mcp {spec['role']}: lists {got}, expected {sorted(spec['list_tools'])}")
+    if spec.get("version_equals_git_head"):
+        url = ctx.mcp.server_url(spec["role"])
+        if not url:
+            fails.append(f"mcp {spec['role']}: the client has no server URL, so /version cannot be read")
+        else:
+            commit = _server_version(url).get("commit")
+            if commit != _git_head():
+                fails.append(f"mcp {spec['role']}: /version says {commit}, git rev-parse HEAD says {_git_head()}")
+    if "tool" not in spec:
+        return fails
     env, calls = ctx.mcp(spec["role"], spec["tool"], spec.get("args") or {})
     ctx.last_mcp_proxy_calls = calls
-    fails: list[str] = []
     for k, v in (spec.get("expect") or {}).items():
         if env.get(k) != v:
             fails.append(f"mcp {spec['tool']}: {k} is {env.get(k)!r}, expected {v!r}")
@@ -268,7 +344,7 @@ def mcp(ctx: Ctx, spec: dict[str, Any]) -> list[str]:
         try:
             tickets = tickets_from(env)
         except ToolProblem as exc:
-            return [f"mcp {spec['tool']}: {exc}"]
+            return fails + [f"mcp {spec['tool']}: {exc}"]
         counts: dict[str, int] = {}
         for t in tickets:
             for k in t["keys"] + t["item_markers"]:  # RECONKEY and RECONITEMS (contract section 11)
@@ -299,7 +375,7 @@ SPEC_KEYS: dict[str, frozenset[str]] = {
                              "ticket_status_all_in", "has_ops_for", "no_ops_for", "ticket_serials", "serial_only_in_tickets"}),
     "report": frozenset({"file", "agent", "run", "writes", "all", "fields", "counts", "rows", "expected_file", "rerun_of"}),
     "server_log": frozenset({"rule", "run"}),
-    "mcp": frozenset({"role", "tool", "args", "expect", "each_marker_count"}),
+    "mcp": frozenset({"role", "tool", "args", "expect", "each_marker_count", "list_tools", "version_equals_git_head", "expiry_probe"}),
     "proxy_calls_delta": frozenset({"equals"}),
 }
 

@@ -244,3 +244,93 @@ def test_a_malformed_spec_is_a_failure_not_a_crash(ctx):
     msgs = check(ctx, "report", {"all": "nonsense"})
     assert len(msgs) == 1 and "unsupported expression" in msgs[0]
     assert check(ctx, "transcript", {"count": 1}) [0].startswith("transcript: could not evaluate")  # no 'event' key
+
+
+# ---- golden 09 / 10 assertions: expiry probe, role tool lists, /version -------------------------------
+
+class FakeLive:
+    """A stand-in for harness.golden.LiveMcp: scripted answers, and a server log the test appends `reinit` events to."""
+
+    def __init__(self, tmp_path, answers, reinit_on=(), tools=None, url=None):
+        self.answers, self.calls, self.reinit_on = list(answers), 0, set(reinit_on)
+        self.log = tmp_path / "server.jsonl"
+        self.log.write_text("", encoding="utf-8")
+        self._tools, self._url = tools or {}, url
+
+    def __call__(self, role, tool, args):
+        self.calls += 1
+        if self.calls in self.reinit_on:
+            with open(self.log, "a", encoding="utf-8") as f:
+                f.write(json.dumps({"event": "reinit", "reason": "expired"}) + "\n")
+        i = min(self.calls - 1, len(self.answers) - 1)
+        return self.answers[i], 0
+
+    def list_tools(self, role):
+        return self._tools[role]
+
+    def server_url(self, role):
+        return self._url
+
+    def log_path(self, role):
+        return self.log
+
+
+EMPTY_OK = {"status": "ok", "result": {"groups": [], "total": 0, "empty_verified": True}}
+EMPTY_UNVERIFIED = {"status": "ok", "result": {"groups": [], "total": 0, "empty_verified": False}}
+NOT_EMPTY = {"status": "ok", "result": {"groups": [{"id": 1}], "total": 1, "empty_verified": False}}
+PROBE = {"expiry_probe": {"max": 5, "candidates": [{"role": "onboarding", "tool": "list_groups", "args": {}}]}}
+
+
+def test_expiry_probe_passes_when_the_reinit_call_still_answers_a_verified_empty(ctx, tmp_path):
+    ctx.mcp = FakeLive(tmp_path, [EMPTY_OK], reinit_on={3})  # call 1 discovers, calls 2.. probe; the reinit is in call 3
+    assert check(ctx, "mcp", PROBE) == []
+
+
+def test_expiry_probe_fails_when_the_reinit_call_lost_the_verification(ctx, tmp_path):
+    live = FakeLive(tmp_path, [EMPTY_OK, EMPTY_OK, {"status": "ok", "result": {"groups": [], "empty_verified": False}}], reinit_on={3})
+    ctx.mcp = live
+    (msg,) = check(ctx, "mcp", PROBE)
+    assert "not verified" in msg
+
+
+def test_expiry_probe_fails_when_the_reinit_call_ended_in_a_refusal(ctx, tmp_path):
+    refusal = {"status": "refused", "code": "UPSTREAM_UNAVAILABLE", "reason": "x", "resolve_hint": "", "details": {}}
+    ctx.mcp = FakeLive(tmp_path, [EMPTY_OK, EMPTY_OK, refusal], reinit_on={3})
+    (msg,) = check(ctx, "mcp", PROBE)
+    assert "re-initialised" in msg and "UPSTREAM_UNAVAILABLE" in msg
+
+
+def test_expiry_probe_fails_when_no_expiry_is_ever_logged(ctx, tmp_path):
+    ctx.mcp = FakeLive(tmp_path, [EMPTY_OK])
+    assert "no session expiry was logged in 5 calls" in check(ctx, "mcp", PROBE)[0]
+
+
+def test_expiry_probe_skips_when_no_candidate_is_empty(ctx, tmp_path):
+    ctx.mcp = FakeLive(tmp_path, [NOT_EMPTY])
+    (msg,) = check(ctx, "mcp", PROBE)
+    assert msg.startswith("SKIP: ") and "none of the candidate listings is empty" in msg
+
+
+def test_expiry_probe_rejects_an_unverified_empty_at_discovery(ctx, tmp_path):
+    ctx.mcp = FakeLive(tmp_path, [EMPTY_UNVERIFIED])
+    assert "without empty_verified" in check(ctx, "mcp", PROBE)[0]
+
+
+def test_list_tools_must_match_exactly_and_in_any_order(ctx, tmp_path):
+    ctx.mcp = FakeLive(tmp_path, [], tools={"inventory": ["b", "a"]})
+    assert check(ctx, "mcp", {"role": "inventory", "list_tools": ["a", "b"]}) == []
+    assert "lists ['a', 'b'], expected ['a', 'b', 'c']" in check(ctx, "mcp", {"role": "inventory", "list_tools": ["a", "b", "c"]})[0]
+
+
+def test_version_must_equal_git_head(ctx, tmp_path, monkeypatch):
+    import harness.assertions as A
+
+    monkeypatch.setattr(A, "_git_head", lambda: "abc123")
+    monkeypatch.setattr(A, "_server_version", lambda url: {"commit": "abc123"})
+    ctx.mcp = FakeLive(tmp_path, [], url="http://127.0.0.1:1")
+    spec = {"role": "inventory", "version_equals_git_head": True}
+    assert check(ctx, "mcp", spec) == []
+    monkeypatch.setattr(A, "_server_version", lambda url: {"commit": "def456"})
+    assert "/version says def456" in check(ctx, "mcp", spec)[0]
+    ctx.mcp = FakeLive(tmp_path, [], url=None)  # a client without a URL cannot prove it, and must not pass
+    assert "no server URL" in check(ctx, "mcp", spec)[0]

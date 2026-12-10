@@ -147,3 +147,18 @@ def test_the_shipped_golden_dir_loads():
     if d.exists():
         tasks = load_tasks(d)
         assert len(tasks) >= 8  # the assignment asks for at least 8 golden tasks
+
+
+def test_a_probe_that_finds_nothing_to_probe_is_skipped_not_passed(world):
+    class NoEmpty:
+        def __call__(self, role, tool, args):
+            return {"status": "ok", "result": {"groups": [{"id": 1}], "empty_verified": False}}, 0
+
+        def log_path(self, role):
+            return world / "none.jsonl"
+
+    t = task(world, "09", "probe", [], [("mcp", {"expiry_probe": {"max": 3, "candidates": [{"role": "onboarding", "tool": "list_groups"}]}})])
+    code, text = go(world, t, mcp=NoEmpty())
+    assert code == 1  # a skipped task is not a pass
+    assert "[SKIP] 09 probe" in text and "none of the candidate listings is empty" in text
+    assert text.strip().splitlines()[-1] == "executed=0 passed=0 failed=0 skipped=1"

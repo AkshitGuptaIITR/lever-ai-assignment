@@ -99,7 +99,11 @@ def tickets_from(env: dict[str, Any]) -> list[dict[str, Any]]:
     r = _result("list_discrepancy_tickets", env)
     out = []
     for t in r.get("tickets", []):
-        blob = "\n".join(str(f.get("content") if isinstance(f, dict) else f) for f in t.get("followups") or [])
+        # A followup is {id, items_marker} in the shared fixtures; its text field is accepted too.
+        blob = "\n".join(
+            " ".join(str(f.get(k) or "") for k in ("items_marker", "content")) if isinstance(f, dict) else str(f)
+            for f in t.get("followups") or []
+        )
         keys = set(_RECONKEY.findall(str(t.get("marker") or "")))
         items = {m for m in (t.get("items_markers") or []) if isinstance(m, str)} | set(_RECONITEMS.findall(blob))
         out.append({"id": t.get("id"), "kind": t.get("kind"), "keys": sorted(keys), "item_markers": sorted(items)})

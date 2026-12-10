@@ -63,7 +63,6 @@ class StatefulGlpi:
         self.entity_id = entity_id
         self.entity_path = entity_path
         self.maps = maps
-        self.closed = False
         self.names = {c.id: (c.name, c.serial) for c in computers}
         self.computers = {c.id: {"states_id": c.states_id, "locations_id": c.locations_id, "users_id": c.users_id} for c in computers}
         self.tickets: list[dict] = []  # {id, kind, items_markers}
@@ -121,6 +120,16 @@ class StatefulGlpi:
         return {"outcome": outcome, "ticket_id": t["id"], "followup_id": followup_id,
                 "marker": ticket_marker(self.entity_id, kind), "items_marker": im}
 
+    def client(self):
+        """The shared FakeClient (mcp_server.testing.fake_client) answering from this state. The client keeps the
+        call log and checks every envelope against contract section 3; only the state lives here."""
+        from mcp_server.testing.fake_client import FakeClient
+
+        names = ["session_info", "list_entity_tree", "list_computers", "resolve_computer_values", "update_computer",
+                 "ensure_discrepancy_ticket", "list_discrepancy_tickets"]
+        # `self.call` is looked up at call time, so a test can replace it to inject a fault.
+        return FakeClient({n: (lambda args, n=n: self.call(n, args)) for n in names}, tools=names)
+
     def _after(self, tool: str, args: dict, env: dict) -> dict:
         if self.after_write is not None:
             replaced = self.after_write(tool, args)
@@ -160,16 +169,12 @@ class StatefulGlpi:
     def list_discrepancy_tickets(self, args: dict) -> dict:
         from agents.agent_b.planner import ticket_marker
 
-        out = [{"id": t["id"], "title": "x", "marker": ticket_marker(self.entity_id, t["kind"]), "kind": t["kind"],
-                "items_markers": sorted(t["items_markers"]), "followups": []} for t in self.tickets]
+        out = []
+        for t in self.tickets:
+            first, *rest = sorted(t["items_markers"])  # like the shared fixture: the first marker is in the content
+            out.append({"id": t["id"], "title": "x", "marker": ticket_marker(self.entity_id, t["kind"]), "kind": t["kind"],
+                        "items_markers": [first], "followups": [{"id": 500 + i, "items_marker": m} for i, m in enumerate(rest)]})
         return {"status": "ok", "result": {"tickets": out, "total": len(out), "empty_verified": not out}}
-
-    def list_tools(self) -> list[str]:
-        return ["session_info", "list_entity_tree", "list_computers", "resolve_computer_values", "update_computer",
-                "ensure_discrepancy_ticket", "list_discrepancy_tickets"]
-
-    def close(self) -> None:
-        self.closed = True
 
     # --- views used by assertions ---------------------------------------------------------------
     def tickets_of(self, kind: str) -> list[dict]:

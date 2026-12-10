@@ -66,7 +66,7 @@ def test_happy_path(plan, computers, approved, glpi_cls):
     store, cp = approved
     glpi = glpi_cls(computers)
     events, emit = new_events()
-    res = finalise(cp, glpi.call, emit)
+    res = finalise(cp, glpi.client().call, emit)
     assert res.done and res.exit_code == 0
     assert_converged(glpi, plan, computers, cp)
     # Every op has op_start then op_result, in plan order, updates before tickets.
@@ -87,7 +87,7 @@ def test_op_start_is_written_before_the_call_and_op_result_after_the_checkpoint(
         if f.get("op_id") == first:
             seen.append((event, len(glpi.calls), cp.status(first)))
 
-    finalise(cp, glpi.call, emit)
+    finalise(cp, glpi.client().call, emit)
     assert seen == [("op_start", 0, "pending"), ("op_result", 1, "applied")]
 
 
@@ -96,7 +96,7 @@ def test_op_start_is_written_before_the_call_and_op_result_after_the_checkpoint(
 def resume_and_check(store, run_id, glpi, plan, computers):
     cp = store.load(run_id)
     events, emit = new_events()
-    res = finalise(cp, glpi.call, emit)
+    res = finalise(cp, glpi.client().call, emit)
     assert res.done
     assert_converged(glpi, plan, computers, store.load(run_id))
     return events
@@ -119,7 +119,7 @@ def test_kill_window_1_before_op_start(nth, plan, computers, approved, glpi_cls)
             count["n"] += 1
 
     with pytest.raises(glpi_cls.Kill):
-        finalise(cp, glpi.call, emit)
+        finalise(cp, glpi.client().call, emit)
     reloaded = store.load(cp.run_id)
     victim = plan.ops[nth]["op_id"]
     assert reloaded.status(victim) == "pending" and reloaded.phase == "finalising"
@@ -141,7 +141,7 @@ def test_kill_window_2_after_the_write_before_the_checkpoint(nth, plan, computer
 
     glpi.after_write = after_write
     with pytest.raises(glpi_cls.Kill):
-        finalise(cp, glpi.call, lambda *a, **k: None)
+        finalise(cp, glpi.client().call, lambda *a, **k: None)
     victim = plan.ops[nth]["op_id"]
     assert store.load(cp.run_id).status(victim) == "pending"  # written in GLPI, unknown to the checkpoint
     glpi.after_write = None
@@ -164,7 +164,7 @@ def test_kill_window_3_after_the_checkpoint(nth, plan, computers, approved, glpi
             count["n"] += 1
 
     with pytest.raises(glpi_cls.Kill):
-        finalise(cp, glpi.call, emit)
+        finalise(cp, glpi.client().call, emit)
     victim = plan.ops[nth]["op_id"]
     assert store.load(cp.run_id).status(victim) in ("applied", "matched_existing")
     calls_before = len(glpi.calls)
@@ -189,7 +189,7 @@ def test_repeated_kills_still_converge(plan, computers, approved, glpi_cls):
     for _ in range(50):
         cp = store.load(run_id)
         try:
-            finalise(cp, glpi.call, lambda *a, **k: None)
+            finalise(cp, glpi.client().call, lambda *a, **k: None)
             break
         except glpi_cls.Kill:
             continue
@@ -212,7 +212,7 @@ def test_lost_response_is_unknown_then_resolved_by_the_end_of_the_run(plan, comp
 
     glpi.after_write = after_write
     events, emit = new_events()
-    res = finalise(cp, glpi.call, emit)
+    res = finalise(cp, glpi.client().call, emit)
     assert res.done
     assert_converged(glpi, plan, computers, cp)
     results = [f for e, f in events if e == "op_result"]
@@ -263,7 +263,7 @@ def test_a_conflict_does_not_stop_the_other_ops(plan, computers, approved, glpi_
     glpi = glpi_cls(computers)
     victim = plan.ops[2]["computer_id"]
     glpi.computers[victim]["states_id"] = 4  # someone changed it: neither expected nor target
-    res = finalise(cp, glpi.call, lambda *a, **k: None)
+    res = finalise(cp, glpi.client().call, lambda *a, **k: None)
     assert res.done  # conflict is final: reported in the audit, not retried
     assert cp.status(plan.ops[2]["op_id"]) == "conflict"
     assert cp.counts()["applied"] == len(plan.ops) - 1
@@ -274,7 +274,7 @@ def test_stale_ticket_gets_one_followup_and_a_rerun_adds_none(plan, computers, a
     glpi = glpi_cls(computers)
     # A ticket for one kind already exists from an earlier run with a different item set (D8).
     glpi.tickets.append({"id": 50, "kind": "unknown_serial", "items_markers": {"RECONITEMS-old"}})
-    finalise(cp, glpi.call, lambda *a, **k: None)
+    finalise(cp, glpi.client().call, lambda *a, **k: None)
     assert cp.status("ticket-unknown_serial") == "followup_added"
     assert len(glpi.tickets_of("unknown_serial")) == 1 and len(glpi.tickets[0]["items_markers"]) == 2
     # The same plan again (a new run) matches that followup and adds nothing.

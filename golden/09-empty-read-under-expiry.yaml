@@ -1,0 +1,15 @@
+# Session expiry in the middle of an empty listing must not turn into "none".
+# The proxy expires the oldest live session every N API calls, so the probe repeats a scoped listing that is empty
+# in this GLPI (discovered at run time from the candidates; skipped, named, if none is empty) until the server log
+# shows a re-init during a call. That call must still answer an ok empty list with empty_verified true.
+id: "09"
+name: empty-read-under-expiry
+assert:
+  - mcp:
+      expiry_probe:
+        max: 300
+        candidates:
+          - {role: onboarding, tool: list_groups, args: {entity_path: "Root > Acme > India > Sales"}}
+          - {role: onboarding, tool: list_suppliers, args: {entity_path: "Root > Acme > India > Sales"}}
+          - {role: onboarding, tool: list_groups, args: {entity_path: "Root > Acme > Europe > Berlin"}}
+          - {role: onboarding, tool: list_suppliers, args: {entity_path: "Root > Acme > Europe > Berlin"}}

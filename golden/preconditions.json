@@ -2,10 +2,17 @@
   "seed_computers": {
     "role": "inventory",
     "computers": 40,
-    "states": ["In use", "Certified 2026-Q4"],
     "rows": [
-      {"serial": "5CG2307X13", "name": "ENG-LT-001", "state": "In use"},
-      {"serial": "5CG2461X08", "name": "ENG-LT-023", "state": "Certified 2026-Q4"}
+      {
+        "serial": "5CG2307X13",
+        "name": "ENG-LT-001",
+        "state": "In use"
+      },
+      {
+        "serial": "5CG2461X08",
+        "name": "ENG-LT-023",
+        "state": "Certified 2026-Q4"
+      }
     ]
   }
 }

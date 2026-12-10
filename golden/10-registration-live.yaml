@@ -1,0 +1,20 @@
+# Each role's real server lists exactly the contract section 5 tools, a tool outside the role's map is
+# TOOL_NOT_AVAILABLE, and /version answers the commit of this checkout.
+id: "10"
+name: registration-live
+assert:
+  - mcp:
+      role: onboarding
+      list_tools: [session_info, list_entity_tree, ensure_location, list_locations, ensure_group, list_groups,
+                   ensure_user, list_users, ensure_supplier, list_suppliers, ensure_category, list_categories]
+      version_equals_git_head: true
+  - mcp:
+      role: inventory
+      list_tools: [session_info, list_entity_tree, list_users, list_computers, find_computers_by_serial,
+                   resolve_computer_values, update_computer, ensure_discrepancy_ticket, list_discrepancy_tickets]
+      version_equals_git_head: true
+  - mcp:
+      role: inventory
+      tool: ensure_user
+      args: {login: golden.never.created, profile: Self-Service, recursive: false}
+      expect: {status: refused, code: TOOL_NOT_AVAILABLE}

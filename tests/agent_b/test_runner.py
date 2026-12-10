@@ -19,6 +19,7 @@ class Harness:
     def __init__(self, tmp_path, glpi_cls, computers, maps):
         self.tmp = tmp_path
         self.glpi = glpi_cls(computers, maps=maps)
+        self.client = self.glpi.client()  # the shared FakeClient over the stateful fake
         self.connects = 0
         self.stderr = io.StringIO()
 
@@ -31,7 +32,7 @@ class Harness:
     def connect(self, role, entity, *, log_file):
         self.connects += 1
         assert role == "inventory" and entity == ENTITY
-        return self.glpi
+        return self.client
 
     def run(self, **kw) -> int:
         stdin = kw.pop("stdin", None)
@@ -72,7 +73,7 @@ def test_decline_writes_nothing_and_asks_once(h):
     assert h.checkpoint(rid)["phase"] == "declined" and h.checkpoint(rid)["approval"]["answer"] == "no"
     rep = h.report(rid)
     assert rep["writes"] == 0 and rep["planned_update_ops"] == 16 and rep["phase"] == "declined"
-    assert h.glpi.writes == 0 and h.glpi.closed
+    assert h.glpi.writes == 0 and h.client.closed
     assert not any(t == "update_computer" or t == "ensure_discrepancy_ticket" for t, _ in h.glpi.calls)
 
 
@@ -207,7 +208,7 @@ def test_unreadable_csv_is_refused(h, tmp_path):
 def test_server_entity_mismatch_is_refused_with_no_writes(h):
     h.glpi.entity_path = "Root > Acme > India"
     assert h.run(answer="yes") == 3
-    assert h.glpi.writes == 0 and "OUT_OF_SCOPE" in h.stderr.getvalue() and h.glpi.closed
+    assert h.glpi.writes == 0 and "OUT_OF_SCOPE" in h.stderr.getvalue() and h.client.closed
 
 
 def test_read_tool_failure_exits_1_and_still_writes_run_end(h):

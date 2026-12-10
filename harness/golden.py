@@ -139,7 +139,7 @@ import os  # noqa: E402
 import time  # noqa: E402
 from typing import Callable  # noqa: E402
 
-from .assertions import Ctx, check  # noqa: E402
+from .assertions import SKIP, Ctx, check  # noqa: E402
 from .procs import StepResult, run_step  # noqa: E402
 
 
@@ -219,6 +219,10 @@ def run_task(
             return TaskResult(task, "failed", failures, seconds=round(time.monotonic() - t0, 2))
     for kind, spec in task.asserts:
         failures += check(ctx, kind, spec)
+    skips = [f[len(SKIP):] for f in failures if f.startswith(SKIP)]
+    if skips and len(skips) == len(failures):  # only skips: the task could not run here, which is not a pass
+        return TaskResult(task, "skipped", reason="; ".join(skips), seconds=round(time.monotonic() - t0, 2))
+    failures = [f for f in failures if not f.startswith(SKIP)] if skips else failures
     return TaskResult(task, "failed" if failures else "passed", failures, seconds=round(time.monotonic() - t0, 2))
 
 
@@ -274,13 +278,14 @@ def run_all(
 
 
 class LiveMcp:
-    """Calls read tools as a role over a real server (`connect()`), and counts the proxy API calls each call made."""
+    """Calls tools as a role over a real server (`connect()`), and counts the proxy API calls each call made."""
 
     ENTITIES = {"inventory": "Root > Acme > India > Engineering", "onboarding": "Root > Acme"}
 
     def __init__(self, logs_dir: Path) -> None:
         self.logs_dir = logs_dir
         self._clients: dict[str, Any] = {}
+        self._logs: dict[str, Path] = {}
 
     def _proxy_calls(self) -> int | None:
         import httpx
@@ -292,16 +297,33 @@ class LiveMcp:
         except Exception:  # noqa: BLE001
             return None
 
-    def __call__(self, role: str, tool: str, args: dict[str, Any]) -> tuple[dict[str, Any], int | None]:
+    def _client(self, role: str) -> Any:
         if role not in self._clients:
             from mcp_server.client import connect
 
             entity = os.environ.get("AGENT_B_ENTITY", self.ENTITIES["inventory"]) if role == "inventory" else self.ENTITIES[role]
-            self._clients[role] = connect(role, entity, log_file=self.logs_dir / f"golden-{role}-{os.getpid()}.jsonl")
+            self._logs[role] = self.logs_dir / f"golden-{role}-{os.getpid()}.jsonl"
+            self._clients[role] = connect(role, entity, log_file=self._logs[role])
+        return self._clients[role]
+
+    def __call__(self, role: str, tool: str, args: dict[str, Any]) -> tuple[dict[str, Any], int | None]:
+        client = self._client(role)
         before = self._proxy_calls()
-        env = self._clients[role].call(tool, args)
+        env = client.call(tool, args)
         after = self._proxy_calls()
         return env, (None if before is None or after is None else after - before)
+
+    def list_tools(self, role: str) -> list[str]:
+        return self._client(role).list_tools()
+
+    def server_url(self, role: str) -> str | None:
+        c = self._client(role)
+        # The contract names the attribute `server_url`; the launched client calls it `url` (reported as a BUG).
+        return getattr(c, "server_url", None) or getattr(c, "url", None)
+
+    def log_path(self, role: str) -> Path:
+        self._client(role)
+        return self._logs[role]
 
     def close(self) -> None:
         for c in self._clients.values():
