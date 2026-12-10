@@ -1,0 +1,24 @@
+[project]
+name = "assignment-pack"
+version = "0.1.0"
+description = "GLPI MCP server, Agent A, Agent B and the golden-task harness"
+requires-python = ">=3.11"
+dependencies = [
+    "httpx>=0.29.0",
+    "mcp>=2.3,<3",
+    "openpyxl>=3.1.5",
+    "pyyaml>=6.0.4",
+]
+
+[tool.uv]
+# Decision: the repo is run from its root (python -m mcp_server, agents.*, harness),
+# never installed as a package, so uv only manages the environment.
+package = false
+# Decision: the uv cache is on C: and the repo and worktrees are on D:, where hardlinks
+# are impossible. Copying says so once instead of warning on every sync.
+link-mode = "copy"
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+]

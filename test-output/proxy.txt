@@ -1,0 +1,60 @@
+test_default_seed_golden_sequence (test_proxy.DecisionTests.test_default_seed_golden_sequence) ... ok
+test_different_seeds_differ (test_proxy.DecisionTests.test_different_seeds_differ) ... ok
+test_draws_follow_a_fixed_order (test_proxy.DecisionTests.test_draws_follow_a_fixed_order) ... ok
+test_path_classification (test_proxy.DecisionTests.test_path_classification) ... ok
+test_session_token_parsing_handles_encodings_and_junk (test_proxy.DecisionTests.test_session_token_parsing_handles_encodings_and_junk) ... ok
+test_concurrent_calls_are_counted_and_logged_exactly_once (test_proxy.FaultInjectionTests.test_concurrent_calls_are_counted_and_logged_exactly_once) ... ok
+test_delay_applies_and_list_reads_use_their_own_rate (test_proxy.FaultInjectionTests.test_delay_applies_and_list_reads_use_their_own_rate) ... ok
+test_dropped_write_is_committed_upstream_then_504 (test_proxy.FaultInjectionTests.test_dropped_write_is_committed_upstream_then_504) ... ok
+test_injected_502_is_not_forwarded_but_sessions_are (test_proxy.FaultInjectionTests.test_injected_502_is_not_forwarded_but_sessions_are) ... ok
+test_same_seed_same_sequence_across_instances_and_matches_decide (test_proxy.FaultInjectionTests.test_same_seed_same_sequence_across_instances_and_matches_decide) ... ok
+test_config_defaults (test_proxy.LoggingAndConfigTests.test_config_defaults) ... ok
+test_config_file_loads_with_partial_keys_and_the_shipped_file_matches_the_brief (test_proxy.LoggingAndConfigTests.test_config_file_loads_with_partial_keys_and_the_shipped_file_matches_the_brief) ... ok
+test_config_validation_fails_fast_with_a_message (test_proxy.LoggingAndConfigTests.test_config_validation_fails_fast_with_a_message) ... ok
+test_log_directory_is_created_and_startup_line_has_rates (test_proxy.LoggingAndConfigTests.test_log_directory_is_created_and_startup_line_has_rates) ... ok
+test_log_off_writes_nothing (test_proxy.LoggingAndConfigTests.test_log_off_writes_nothing) ... ok
+test_nothing_secret_reaches_the_log (test_proxy.LoggingAndConfigTests.test_nothing_secret_reaches_the_log) ... ok
+test_unwritable_log_falls_back_to_stderr_and_keeps_serving (test_proxy.LoggingAndConfigTests.test_unwritable_log_falls_back_to_stderr_and_keeps_serving) ... ok
+test_chunked_upstream_reply_gets_a_content_length (test_proxy.PassThroughTests.test_chunked_upstream_reply_gets_a_content_length) ... ok
+test_gzip_and_binary_bodies_survive_byte_for_byte (test_proxy.PassThroughTests.test_gzip_and_binary_bodies_survive_byte_for_byte) ... ok
+test_head_and_204_replies_have_no_body (test_proxy.PassThroughTests.test_head_and_204_replies_have_no_body) ... ok
+test_redirect_is_relayed_not_followed (test_proxy.PassThroughTests.test_redirect_is_relayed_not_followed) ... ok
+test_request_bodies_reach_upstream_with_a_length (test_proxy.PassThroughTests.test_request_bodies_reach_upstream_with_a_length) ... ok
+test_ui_request_passes_through_untouched (test_proxy.PassThroughTests.test_ui_request_passes_through_untouched) ... ok
+test_x_forwarded_for_appends_to_an_existing_chain (test_proxy.PassThroughTests.test_x_forwarded_for_appends_to_an_existing_chain) ... ok
+test_bad_upstream_url_is_refused (test_proxy.ProxyEndpointTests.test_bad_upstream_url_is_refused) ... ok
+test_health_reports_fingerprint_and_count_not_the_seed (test_proxy.ProxyEndpointTests.test_health_reports_fingerprint_and_count_not_the_seed) ... ok
+test_other_proxy_paths_are_404_and_never_forwarded (test_proxy.ProxyEndpointTests.test_other_proxy_paths_are_404_and_never_forwarded) ... ok
+test_unreachable_upstream_is_a_502 (test_proxy.ProxyEndpointTests.test_unreachable_upstream_is_a_502) ... ok
+test_upstream_timeout_is_a_504 (test_proxy.ProxyEndpointTests.test_upstream_timeout_is_a_504) ... ok
+test_expired_answer_wins_over_random_faults (test_proxy.SessionExpiryTests.test_expired_answer_wins_over_random_faults) ... ok
+test_killsession_forgets_a_live_token_before_the_expiry_picks (test_proxy.SessionExpiryTests.test_killsession_forgets_a_live_token_before_the_expiry_picks) ... ok
+test_oldest_session_expires_every_n_calls (test_proxy.SessionExpiryTests.test_oldest_session_expires_every_n_calls) ... ok
+test_token_in_the_query_string_counts_too (test_proxy.SessionExpiryTests.test_token_in_the_query_string_counts_too) ... ----------------------------------------
+Exception occurred during processing of request from ('127.0.0.1', 51533)
+Traceback (most recent call last):
+  File "C:\Users\Asus\AppData\Local\Programs\Python\Python311\Lib\socketserver.py", line 691, in process_request_thread
+    self.finish_request(request, client_address)
+  File "C:\Users\Asus\AppData\Local\Programs\Python\Python311\Lib\socketserver.py", line 361, in finish_request
+    self.RequestHandlerClass(request, client_address, self)
+  File "C:\Users\Asus\AppData\Local\Programs\Python\Python311\Lib\socketserver.py", line 755, in __init__
+    self.handle()
+  File "D:\Software Development\assignment-pack\proxy\test_proxy.py", line 60, in handle
+    super().handle()
+  File "C:\Users\Asus\AppData\Local\Programs\Python\Python311\Lib\http\server.py", line 438, in handle
+    self.handle_one_request()
+  File "C:\Users\Asus\AppData\Local\Programs\Python\Python311\Lib\http\server.py", line 404, in handle_one_request
+    self.raw_requestline = self.rfile.readline(65537)
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Asus\AppData\Local\Programs\Python\Python311\Lib\socket.py", line 706, in readinto
+    return self._sock.recv_into(b)
+           ^^^^^^^^^^^^^^^^^^^^^^^
+ConnectionAbortedError: [WinError 10053] An established connection was aborted by the software in your host machine
+----------------------------------------
+ok
+test_tokens_unknown_to_the_proxy_pass_through (test_proxy.SessionExpiryTests.test_tokens_unknown_to_the_proxy_pass_through) ... ok
+
+----------------------------------------------------------------------
+Ran 34 tests in 9.007s
+
+OK

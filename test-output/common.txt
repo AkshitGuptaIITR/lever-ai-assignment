@@ -1,0 +1,60 @@
+============================= test session starts =============================
+platform win32 -- Python 3.11.8, pytest-9.2.0, pluggy-1.7.0 -- d:\Software Development\assignment-pack\.venv\Scripts\python.exe
+cachedir: .pytest_cache
+rootdir: D:\Software Development\assignment-pack
+configfile: pytest.ini
+plugins: anyio-4.16.0
+collecting ... collected 24 items
+
+tests/common/test_jsonio.py::test_canonical_json_sorts_keys_and_uses_compact_separators PASSED [  4%]
+tests/common/test_jsonio.py::test_canonical_json_is_independent_of_insertion_order PASSED [  8%]
+tests/common/test_jsonio.py::test_canonical_json_keeps_unicode_as_utf8_not_escapes PASSED [ 12%]
+tests/common/test_jsonio.py::test_sha256_known_vector PASSED             [ 16%]
+tests/common/test_jsonio.py::test_sha256_of_json_matches_hash_of_canonical_text PASSED [ 20%]
+tests/common/test_jsonio.py::test_sha256_file PASSED                     [ 25%]
+tests/common/test_jsonio.py::test_atomic_write_creates_parent_folders_and_leaves_no_temp_file PASSED [ 29%]
+tests/common/test_jsonio.py::test_atomic_write_replaces_existing_content PASSED [ 33%]
+tests/common/test_jsonio.py::test_atomic_write_of_unserialisable_object_leaves_the_old_file_untouched PASSED [ 37%]
+tests/common/test_jsonio.py::test_atomic_write_removes_its_temp_file_when_the_replace_is_interrupted PASSED [ 41%]
+tests/common/test_transcript.py::test_line_shape_and_sequence PASSED     [ 45%]
+tests/common/test_transcript.py::test_each_line_is_on_disk_before_the_writer_is_closed PASSED [ 50%]
+tests/common/test_transcript.py::test_unknown_event_and_reserved_fields_are_rejected PASSED [ 54%]
+tests/common/test_transcript.py::test_secrets_are_masked_in_values_keys_and_nested_containers PASSED [ 58%]
+tests/common/test_transcript.py::test_secret_that_only_appears_after_stringifying_an_object_is_masked PASSED [ 62%]
+tests/common/test_transcript.py::test_very_short_secrets_are_ignored_rather_than_mangling_every_line PASSED [ 66%]
+tests/common/test_transcript.py::test_mask_without_secrets_returns_the_input_unchanged PASSED [ 70%]
+tests/common/test_transcript.py::test_secret_values_reads_the_env_and_the_env_file_but_only_secret_keys PASSED [ 75%]
+tests/common/test_transcript.py::test_secret_values_with_no_env_file_does_not_fail PASSED [ 79%]
+tests/common/test_transcript.py::test_reader_drops_a_torn_last_line_and_says_so PASSED [ 83%]
+tests/common/test_transcript.py::test_reader_reports_a_bad_line_in_the_middle_without_failing PASSED [ 87%]
+tests/common/test_transcript.py::test_reader_on_a_missing_file_is_empty PASSED [ 91%]
+tests/common/test_transcript.py::test_resume_appends_to_the_same_file_and_carries_seq_on PASSED [ 95%]
+tests/common/test_transcript.py::test_resume_after_a_torn_write_cuts_the_fragment_and_records_the_repair PASSED [100%]
+
+=================================== PASSES ====================================
+=========================== short test summary info ===========================
+PASSED tests/common/test_jsonio.py::test_canonical_json_sorts_keys_and_uses_compact_separators
+PASSED tests/common/test_jsonio.py::test_canonical_json_is_independent_of_insertion_order
+PASSED tests/common/test_jsonio.py::test_canonical_json_keeps_unicode_as_utf8_not_escapes
+PASSED tests/common/test_jsonio.py::test_sha256_known_vector
+PASSED tests/common/test_jsonio.py::test_sha256_of_json_matches_hash_of_canonical_text
+PASSED tests/common/test_jsonio.py::test_sha256_file
+PASSED tests/common/test_jsonio.py::test_atomic_write_creates_parent_folders_and_leaves_no_temp_file
+PASSED tests/common/test_jsonio.py::test_atomic_write_replaces_existing_content
+PASSED tests/common/test_jsonio.py::test_atomic_write_of_unserialisable_object_leaves_the_old_file_untouched
+PASSED tests/common/test_jsonio.py::test_atomic_write_removes_its_temp_file_when_the_replace_is_interrupted
+PASSED tests/common/test_transcript.py::test_line_shape_and_sequence
+PASSED tests/common/test_transcript.py::test_each_line_is_on_disk_before_the_writer_is_closed
+PASSED tests/common/test_transcript.py::test_unknown_event_and_reserved_fields_are_rejected
+PASSED tests/common/test_transcript.py::test_secrets_are_masked_in_values_keys_and_nested_containers
+PASSED tests/common/test_transcript.py::test_secret_that_only_appears_after_stringifying_an_object_is_masked
+PASSED tests/common/test_transcript.py::test_very_short_secrets_are_ignored_rather_than_mangling_every_line
+PASSED tests/common/test_transcript.py::test_mask_without_secrets_returns_the_input_unchanged
+PASSED tests/common/test_transcript.py::test_secret_values_reads_the_env_and_the_env_file_but_only_secret_keys
+PASSED tests/common/test_transcript.py::test_secret_values_with_no_env_file_does_not_fail
+PASSED tests/common/test_transcript.py::test_reader_drops_a_torn_last_line_and_says_so
+PASSED tests/common/test_transcript.py::test_reader_reports_a_bad_line_in_the_middle_without_failing
+PASSED tests/common/test_transcript.py::test_reader_on_a_missing_file_is_empty
+PASSED tests/common/test_transcript.py::test_resume_appends_to_the_same_file_and_carries_seq_on
+PASSED tests/common/test_transcript.py::test_resume_after_a_torn_write_cuts_the_fragment_and_records_the_repair
+============================= 24 passed in 0.26s ==============================

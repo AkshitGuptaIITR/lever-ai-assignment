@@ -6,6 +6,11 @@
 # Python
 __pycache__/
 *.py[cod]
+.venv/
+.pytest_cache/
+
+# MCP server logs (docs/phase-3-design.md section 3.7); committed evidence lives in test-output/ and transcripts/
+logs/
 
 # Proxy development logs
 proxy/logs/
