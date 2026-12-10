@@ -1,4 +1,3 @@
-warning: `VIRTUAL_ENV=D:\Software Development\assignment-pack\.venv` does not match the project environment path `.venv` and will be ignored; use `--active` to target the active environment instead
 ============================= test session starts =============================
 platform win32 -- Python 3.11.8, pytest-9.2.0, pluggy-1.7.0 -- D:\wt\mcp\.venv\Scripts\python.exe
 cachedir: .pytest_cache
@@ -185,4 +184,4 @@ PASSED tests/mcp/unit/test_startup.py::test_a_backend_error_inside_a_tool_become
 PASSED tests/mcp/unit/test_startup.py::test_an_out_of_scope_entity_is_refused_with_zero_glpi_calls
 PASSED tests/mcp/unit/test_startup.py::test_a_nonexistent_entity_names_the_likely_fix_in_the_hint_and_does_not_use_it
 PASSED tests/mcp/unit/test_startup.py::test_a_budget_overrun_after_a_dropped_write_is_unknown
-============================= 83 passed in 4.36s ==============================
+============================= 83 passed in 4.73s ==============================

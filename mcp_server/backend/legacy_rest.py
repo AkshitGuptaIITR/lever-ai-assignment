@@ -324,6 +324,22 @@ class LegacyRestBackend:
             return None
         return r.body if isinstance(r.body, dict) else None
 
+    def forget_scope(self) -> None:
+        """Drop the cached scope so the next call sets its own. Used after a raw scope experiment."""
+        self._scope = None
+
+    async def get_json(self, path: str, params: dict[str, Any] | None, scope: Scope) -> Any:
+        """A read that returns an object on a live session (search, listSearchOptions...).
+
+        `[]` from such a read is always an expired session, so it is never returned as data.
+        """
+        r = await self._read(path, params, scope, _Call(), empty_is_expiry=True)
+        return r.body
+
+    async def search(self, itemtype: str, params: dict[str, Any], scope: Scope) -> dict[str, Any]:
+        body = await self.get_json(f"/search/{itemtype}", params, scope)
+        return body if isinstance(body, dict) else {}
+
     async def entity_tree(self, *, refresh: bool = False) -> list[EntityNode]:
         if self._tree is not None and not refresh:
             return self._tree
