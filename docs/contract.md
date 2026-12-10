@@ -30,6 +30,7 @@ Every area builds against this file. Facts and the user's decisions (D1-D8) are 
 | Agents | Both agents are deterministic Python programs, not LLM-driven (§9). | 13 |
 | Agent A report code | `DUPLICATE_ROW` for a row skipped as a duplicate of an earlier row (§7). Added 2026-12-10 on the Agent A teammate's question; not one of the design's 13 deltas. | - |
 | Agent A duplicates | A later row that adds a non-blank cell an earlier same-key row lacks makes the whole group `AMBIGUOUS` (§7). Clarified 2026-12-10, same source. | - |
+| Rights and ordering | `can_create` always has six keys, a missing key reads as `false` (§5); steps 4 and 7 of §7 both happen inside `ensure_*`, so the right check comes first; `<agent>` folders are `agent-a` / `agent-b`, and Agent A never reuses a `run_id` file (§9). Clarified 2026-12-10, same source. | - |
 
 **Still to come in v3.1** (after step 3.2c): the T1-T10 results go into `docs/findings.md`, and this file picks one column of §8.1 for the golden tasks to assert.
 
@@ -277,7 +278,7 @@ A tool is registered only if the process's role has it in `ROLE_TOOLS`. Tools ou
 | `list_discrepancy_tickets` | read (includes followups) | | | ✓ |
 
 **There is no entity-creation tool.** `session_info` reports:
-- the role's GLPI rights, as `can_create: {entity: false, location: true, ...}`, from `getFullSession` (T7);
+- the role's GLPI rights, as `can_create: {entity: false, location: true, ...}`, from `getFullSession` (T7). It **always** holds all six keys: `entity`, `location`, `group`, `user`, `supplier`, `category`. A caller that finds a key missing reads it as `false` (fail closed);
 - `writes`: the count of write requests this process has sent (§4).
 
 **Not every write tool can be undone by its own role:**
@@ -378,6 +379,8 @@ A tool is registered only if the process's role has it in `ROLE_TOOLS`. Tools ou
      - Otherwise the row is skipped with `GLPI_RIGHT_MISSING` when `session_info.can_create.entity` is false.
   6. **The right exists** (`session_info.can_create`) for the other sheets.
   7. `ensure_*`.
+
+  **Steps 4 and 7 both happen inside `ensure_*`**, because the tool resolves references by name (§5.1). Agent A's step 6 check therefore runs before the call. A row with both an unresolvable reference and a missing right is reported `GLPI_RIGHT_MISSING`, and its notes say the reference was not checked. (Clarified 2026-12-10 on the Agent A teammate's report. No seed row has both problems.)
 - **Rows inside an entity that doesn't exist:** skipped with `NOT_FOUND`. The `resolve_hint` names the Entities row that would have created it.
 - **Blank cells:** after stripping the outer whitespace of the whole cell, a blank is `None`. No other normalisation happens, and a value never comes from another row or from a default.
 - **Envelope to row status:**
@@ -522,7 +525,9 @@ A tool is registered only if the process's role has it in `ROLE_TOOLS`. Tools ou
   | Path | What | Committed |
   |---|---|---|
   | `transcripts/<agent>/<run_id>.jsonl` | agent runs | yes |
-  | `reports/` | example reports | yes |
+  | `reports/<agent>/<run_id>.json` and `.md` | example reports | yes |
+
+  `<agent>` is `agent-a` or `agent-b` (hyphen), in both folders. An Agent A `run_id` has one-second resolution, so before it starts, Agent A waits until no `<run_id>` transcript or report already exists; two runs never share a file.
   | `state/` | checkpoints | no (gitignored) |
   | `test-output/<area>.txt` | test output, with counts | yes |
 
