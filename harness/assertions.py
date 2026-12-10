@@ -303,7 +303,11 @@ def expiry_probe(ctx: Ctx, spec: dict[str, Any]) -> list[str]:
 def _git_head() -> str:
     import subprocess
 
-    return subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True, check=True).stdout.strip()
+    # Decision: the commit of the checkout the server child is launched from, not this process's cwd.
+    # connect() starts the child with cwd=mcp_server.version.REPO_ROOT, and the server reads its commit there.
+    from mcp_server.version import REPO_ROOT
+
+    return subprocess.run(["git", "rev-parse", "HEAD"], cwd=REPO_ROOT, capture_output=True, text=True, check=True).stdout.strip()
 
 
 def _server_version(url: str) -> dict[str, Any]:
@@ -330,7 +334,9 @@ def mcp(ctx: Ctx, spec: dict[str, Any]) -> list[str]:
         else:
             commit = _server_version(url).get("commit")
             if commit != _git_head():
-                fails.append(f"mcp {spec['role']}: /version says {commit}, git rev-parse HEAD says {_git_head()}")
+                fails.append(f"mcp {spec['role']}: /version says {commit}, git rev-parse HEAD in the server's launch checkout "
+                         f"(mcp_server.version.REPO_ROOT) says {_git_head()}; this assumes the server was launched by connect() "
+                         f"from that checkout and HEAD has not moved since it started")
     if "tool" not in spec:
         return fails
     env, calls = ctx.mcp(spec["role"], spec["tool"], spec.get("args") or {})

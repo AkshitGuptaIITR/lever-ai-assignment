@@ -331,6 +331,23 @@ def test_version_must_equal_git_head(ctx, tmp_path, monkeypatch):
     spec = {"role": "inventory", "version_equals_git_head": True}
     assert check(ctx, "mcp", spec) == []
     monkeypatch.setattr(A, "_server_version", lambda url: {"commit": "def456"})
-    assert "/version says def456" in check(ctx, "mcp", spec)[0]
+    msg = check(ctx, "mcp", spec)[0]
+    assert "/version says def456" in msg and "launch checkout" in msg and "assumes the server was launched by connect()" in msg
     ctx.mcp = FakeLive(tmp_path, [], url=None)  # a client without a URL cannot prove it, and must not pass
     assert "no server URL" in check(ctx, "mcp", spec)[0]
+
+
+def test_git_head_is_read_in_the_servers_launch_checkout(monkeypatch):
+    import subprocess
+
+    import harness.assertions as A
+    from mcp_server.version import REPO_ROOT
+
+    seen = {}
+
+    def fake_run(cmd, **kw):
+        seen.update(kw)
+        return subprocess.CompletedProcess(cmd, 0, stdout="abc\n", stderr="")
+
+    monkeypatch.setattr(subprocess, "run", fake_run)
+    assert A._git_head() == "abc" and seen["cwd"] == REPO_ROOT
