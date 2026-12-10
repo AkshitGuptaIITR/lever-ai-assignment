@@ -30,6 +30,7 @@ Every area builds against this file. Facts and the user's decisions (D1-D8) are 
 | Agents | Both agents are deterministic Python programs, not LLM-driven (§9). | 13 |
 | Agent A report code | `DUPLICATE_ROW` for a row skipped as a duplicate of an earlier row (§7). Added 2026-12-10 on the Agent A teammate's question; not one of the design's 13 deltas. | - |
 | Agent A duplicates | A later row that adds a non-blank cell an earlier same-key row lacks makes the whole group `AMBIGUOUS` (§7). Clarified 2026-12-10, same source. | - |
+| Agent B results | `update_computer` returns outcome `applied` or `already_applied` with `changed` (§5.2); a transient refusal (`UPSTREAM_UNAVAILABLE`, `SESSION_FAILED`, `INTERNAL`) is stored as op status `unknown`, never `refused` (§8.3). Added 2026-12-10 on the Agent B teammate's questions. | - |
 | Rights and ordering | `can_create` always has six keys, a missing key reads as `false` (§5); steps 4 and 7 of §7 both happen inside `ensure_*`, so the right check comes first; `<agent>` folders are `agent-a` / `agent-b`, and Agent A never reuses a `run_id` file (§9). Clarified 2026-12-10, same source. | - |
 
 **Still to come in v3.1** (after step 3.2c): the T1-T10 results go into `docs/findings.md`, and this file picks one column of §8.1 for the golden tasks to assert.
@@ -317,6 +318,7 @@ A tool is registered only if the process's role has it in `ROLE_TOOLS`. Tools ou
   2. if every field already equals its `target`, return `{"outcome": "already_applied"}` with no write;
   3. if every field equals either its `expected` or its `target` value, write only the fields that differ, then read back (§4.3, `fields_match`);
   4. otherwise refuse with `CONFLICT`.
+- **Result:** `{"outcome": "applied" | "already_applied", "computer_id": N, "changed": [<field names written>]}`. `changed` is empty for `already_applied`. These are the only two outcomes, and they are the op statuses of §8.3. An `applied` result carries the §3 `readback`.
 
 ### 5.3 `resolve_computer_values` (inventory)
 
@@ -377,6 +379,7 @@ A tool is registered only if the process's role has it in `ROLE_TOOLS`. Tools ou
   5. **Entities rows only:** look up `Parent path > Name` in `list_entity_tree`.
      - An exact match is `matched_existing` (Engineering, r4).
      - Otherwise the row is skipped with `GLPI_RIGHT_MISSING` when `session_info.can_create.entity` is false.
+     - If it is true, there is still no tool that creates an entity (§5), so the row is skipped with `TOOL_NOT_AVAILABLE`.
   6. **The right exists** (`session_info.can_create`) for the other sheets.
   7. `ensure_*`.
 
@@ -503,6 +506,7 @@ A tool is registered only if the process's role has it in `ROLE_TOOLS`. Tools ou
   - Ops still `unknown` after the pass are retried **once** more at the end of finalise. This is safe for the same reason as a resume.
   - The phase becomes `done` only when no op is `pending` or `unknown`.
   - Otherwise the run ends with exit code 4 (§9.1), its phase stays `finalising`, and the next start resumes it.
+- **Which refusals are final.** A refusal that retrying cannot fix is final: `CONFLICT` makes the op `conflict`, and any other refusal (`NOT_FOUND`, `OUT_OF_SCOPE`, `INVALID_VALUE`, `GLPI_RIGHT_MISSING`, `AMBIGUOUS`, `TOOL_NOT_AVAILABLE`, …) makes it `refused`. A refusal that leaves the outcome unsettled is **not** final: `UPSTREAM_UNAVAILABLE`, `SESSION_FAILED` and `INTERNAL` are stored as `unknown`, so the op is retried once at the end of finalise and the run ends with exit code 4 and stays resumable. This stops a run from ending `done` with an op unapplied. (Added 2026-12-10 on the Agent B teammate's decision.)
 - **Per-op order of events** (§9.1): for every op that is not already final, the runner writes an `op_start` event, calls the tool, records the status in the checkpoint, and only then writes the `op_result` event. A kill therefore leaves, at worst, an `op_start` with no `op_result`.
 - **Stale state:** if GLPI was reset while a run was unfinished, its ops come back as `conflict` against the current values. The audit report shows this, and the harness's reset step (§9.1) clears `state/` for that reason.
 - **Audit report:** `reports/agent-b/<run_id>.json` and `.md`.
