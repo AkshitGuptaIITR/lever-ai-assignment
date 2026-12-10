@@ -17,6 +17,7 @@ so the caller decides.
 
 from __future__ import annotations
 
+import asyncio
 import enum
 import time
 from dataclasses import dataclass, field
@@ -169,8 +170,17 @@ class GlpiHttp:
             resp = Resp(Kind.NOT_FORWARDED, None, fault="connect_failed")
         except httpx.TimeoutException:
             resp = Resp(Kind.LOST, None, fault="client_timeout")
-        except httpx.TransportError as exc:
+        except httpx.RequestError as exc:
+            # Decision (audit 5): TransportError plus DecodingError and TooManyRedirects. The answer is
+            # missing or untrustworthy, so a write is `unknown`, never "not applied".
             resp = Resp(Kind.LOST, None, fault=f"transport_{type(exc).__name__}")
+        except asyncio.CancelledError:
+            if record_write:
+                # Decision (audit 6): a write cancelled in flight may have left. Count and log it as sent,
+                # so "at most one PUT per op" in the log is honest, and leave budget.write_sent set.
+                self.writes += 1
+                self._log.emit("write_forwarded", method=method, itemtype=_itemtype(path), id=_item_id(path))
+            raise
         forwarded = record_write and resp.kind is not Kind.NOT_FORWARDED and not (
             resp.kind is Kind.EXPIRED and resp.fault == "expired_proxy_401"
         )

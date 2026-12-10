@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import socket
 import subprocess
 import sys
@@ -24,7 +25,8 @@ import anyio
 from anyio.from_thread import start_blocking_portal
 from mcp.client.client import Client
 
-from mcp_server.config import DEFAULT_BUDGET_S
+from agents.common.transcript import mask
+from mcp_server.config import APP_TOKEN_VAR, DEFAULT_BUDGET_S, ROLE_TOKEN_VAR, ConfigError, load_credentials
 from mcp_server.envelope import Envelope, refused, unknown
 from mcp_server.roles import ROLE_TOOLS, WRITE_TOOLS
 from mcp_server.version import REPO_ROOT
@@ -32,11 +34,13 @@ from mcp_server.version import REPO_ROOT
 # Decision: the client waits this long beyond the server's own tool budget before it gives up,
 # so the server's answer (a budget refusal or `unknown`) normally arrives first (contract 4.1).
 CLIENT_MARGIN_S = 60.0
-READY_TIMEOUT_S = 60.0
+READY_TIMEOUT_S = 60.0  # the floor; the real wait is ready_timeout_s() (audit 12)
 SHUTDOWN_WAIT_S = 20.0
 
 
 class ToolClient(Protocol):
+    server_url: str | None  # the launched server's base URL; None on FakeClient (contract section 9)
+
     def list_tools(self) -> list[str]: ...
     def call(self, tool: str, args: dict) -> dict: ...  # always a section 3 envelope
     def close(self) -> None: ...
@@ -52,6 +56,12 @@ def client_timeout_s() -> float:
     except ValueError:
         budget = DEFAULT_BUDGET_S
     return budget + CLIENT_MARGIN_S
+
+
+def ready_timeout_s() -> float:
+    # Decision (audit 12): startup runs health, initSession, the whole entity tree and a scope call, each of
+    # which the proxy may delay or fault, so the wait follows the tool budget instead of a fixed 60 s.
+    return max(READY_TIMEOUT_S, client_timeout_s())
 
 
 def _client_side_envelope(tool: str, why: str) -> Envelope:
@@ -97,6 +107,7 @@ class McpToolClient:
         url: str | None = None,
     ) -> None:
         self.url = url  # the child server's base URL when this client launched one
+        self.server_url = url  # the contract section 9 name for the same value
         self._factory = factory
         self._timeout = client_timeout_s() if timeout_s is None else timeout_s
         self._process = process
@@ -132,7 +143,7 @@ class McpToolClient:
     async def _wait_ready(self) -> None:
         while self._ready is None:
             await anyio.sleep(0.005)
-        with anyio.fail_after(READY_TIMEOUT_S):
+        with anyio.fail_after(ready_timeout_s()):
             await self._ready.wait()
         if self._start_error is not None or self._client is None:
             raise ConnectError(f"could not open the MCP session: {type(self._start_error).__name__}")
@@ -208,13 +219,16 @@ def _free_port() -> int:
         return int(s.getsockname()[1])
 
 
-def _wait_for_version(url: str, process: subprocess.Popen, stderr_path: Path) -> None:
-    deadline = time.monotonic() + READY_TIMEOUT_S
+def _wait_for_version(url: str, process: subprocess.Popen, stderr_path: Path, secrets: list[str] | None = None) -> None:
+    wait = ready_timeout_s()
+    deadline = time.monotonic() + wait
     while time.monotonic() < deadline:
         if process.poll() is not None:
             tail = ""
             try:
-                tail = " ".join(stderr_path.read_text(errors="replace").split())[-300:]
+                # Decision (audit 11): the child's stderr can echo a secret (a traceback with a header), so it
+                # goes through the same masking as the server log before it reaches an exception message.
+                tail = " ".join(str(mask(stderr_path.read_text(errors="replace"), secrets or [])).split())[-300:]
             except OSError:
                 pass
             raise ConnectError(f"the server exited with code {process.returncode} before it was ready: {tail}")
@@ -225,7 +239,27 @@ def _wait_for_version(url: str, process: subprocess.Popen, stderr_path: Path) ->
         except OSError:
             pass
         time.sleep(0.2)
-    raise ConnectError(f"the server did not answer /version within {READY_TIMEOUT_S:g}s")
+    raise ConnectError(f"the server did not answer /version within {wait:g}s")
+
+
+_SECRET_NAME = re.compile(r"TOKEN|PASSWORD|SECRET", re.IGNORECASE)
+
+
+def child_env(role: str) -> dict[str, str]:
+    """The environment for the server child: the parent's, minus every secret except this role's own two.
+
+    Decision (contract section 2): a server for one role never receives the other role's token. Any other
+    variable that looks like a secret is dropped too; the child needs only the app token and its own API token.
+    """
+    keep = {APP_TOKEN_VAR, ROLE_TOKEN_VAR[role]}
+    return {k: v for k, v in os.environ.items() if k in keep or not _SECRET_NAME.search(k)}
+
+
+def _own_secrets(role: str) -> list[str]:
+    try:
+        return load_credentials(role).secrets()  # this role's token and the app token only
+    except ConfigError:
+        return []  # the credentials are in a file only the child reads; nothing to mask here
 
 
 def connect(role: str, entity_path: str, *, log_file: Path) -> ToolClient:
@@ -239,7 +273,7 @@ def connect(role: str, entity_path: str, *, log_file: Path) -> ToolClient:
     port = _free_port()
     log_file = Path(log_file).resolve()
     log_file.parent.mkdir(parents=True, exist_ok=True)
-    env = dict(os.environ)
+    env = child_env(role)
     env.update(
         GLPI_MCP_ROLE=role,
         GLPI_MCP_ENTITY=entity_path,
@@ -263,7 +297,7 @@ def connect(role: str, entity_path: str, *, log_file: Path) -> ToolClient:
         )
     url = f"http://127.0.0.1:{port}"
     try:
-        _wait_for_version(url, process, stderr_path)
+        _wait_for_version(url, process, stderr_path, _own_secrets(role))
         return McpToolClient(lambda: Client(f"{url}/mcp"), process=process, url=url)
     except BaseException:
         _stop_process(process)

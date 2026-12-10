@@ -1,57 +1,21 @@
-"""ToolSpec, the per-call context, and the registry of every tool the server can ever offer.
+"""The registry of every tool the server can ever offer.
 
 Which of these a process actually lists is decided by roles.ROLE_TOOLS (fail closed), not here.
+A tool whose module is not written yet is a stub that refuses with INTERNAL.
 """
 
 from __future__ import annotations
 
-from dataclasses import dataclass
-from typing import Any, Awaitable, Callable
+from typing import Any
 
-from mcp_server.budget import Budget
-from mcp_server.config import Config
 from mcp_server.envelope import Envelope, refused
-from mcp_server.logsetup import JsonlLog
 from mcp_server.roles import TOOL_KINDS
+from mcp_server.tools.spec import ToolContext, ToolSpec, _object_schema
 
-
-@dataclass
-class ToolContext:
-    config: Config
-    log: JsonlLog
-    budget: Budget
-    backend: Any = None  # a GlpiBackend
-    entities: Any = None  # the EntityDirectory (cached tree, scope check)
-    session_entity_id: int | None = None
-
-
-Handler = Callable[[ToolContext, dict[str, Any]], Awaitable[Envelope]]
-
-
-@dataclass(frozen=True)
-class ToolSpec:
-    name: str
-    kind: str  # "read" | "write"
-    description: str
-    input_schema: dict[str, Any]
-    handler: Handler
-
-
-def _object_schema(properties: dict[str, Any] | None = None, required: list[str] | None = None) -> dict[str, Any]:
-    schema: dict[str, Any] = {
-        "type": "object",
-        "properties": properties or {},
-        # Decision: unknown arguments are refused, not ignored. A misspelt `entity_pth` that was
-        # silently dropped would run the tool in the default scope instead of the one asked for.
-        "additionalProperties": False,
-    }
-    if required:
-        schema["required"] = required
-    return schema
+__all__ = ["REGISTRY", "ToolContext", "ToolSpec", "_object_schema"]
 
 
 async def _not_built(ctx: ToolContext, args: dict[str, Any]) -> Envelope:
-    # Walking-skeleton stub (step 3.2a); each is replaced in step 3.3.
     return refused("INTERNAL", "this tool is not implemented yet")
 
 
@@ -65,4 +29,16 @@ def _stub(name: str) -> ToolSpec:
     )
 
 
-REGISTRY: dict[str, ToolSpec] = {name: _stub(name) for name in TOOL_KINDS}
+def _build() -> dict[str, ToolSpec]:
+    registry = {name: _stub(name) for name in TOOL_KINDS}
+    from mcp_server.tools import inventory, onboarding, session, tickets
+
+    for module in (session, onboarding, inventory, tickets):
+        for spec in module.SPECS:
+            if spec.kind != TOOL_KINDS[spec.name]:
+                raise RuntimeError(f"{spec.name}: kind {spec.kind!r} disagrees with roles.TOOL_KINDS")
+            registry[spec.name] = spec
+    return registry
+
+
+REGISTRY: dict[str, ToolSpec] = _build()

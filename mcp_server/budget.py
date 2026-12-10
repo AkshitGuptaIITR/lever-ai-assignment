@@ -19,6 +19,9 @@ class Budget:
     seconds: float
     started: float = field(default_factory=time.monotonic)
     write_sent: bool = False
+    # The id of the record the last forwarded write created or changed, once known. A failure after the
+    # write (a readback that cannot list, the budget running out) is `unknown` and must carry it.
+    glpi_id: int | None = None
 
     def remaining(self) -> float:
         return max(0.0, self.seconds - (time.monotonic() - self.started))
