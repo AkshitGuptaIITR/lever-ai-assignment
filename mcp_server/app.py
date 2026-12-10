@@ -12,8 +12,9 @@ from __future__ import annotations
 import asyncio
 import time
 import uuid
+from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, AsyncIterator
 
 import jsonschema
 from mcp import types
@@ -23,11 +24,14 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse
 from starlette.routing import Route
 
+from mcp_server.backend.base import BackendError
+from mcp_server.backend.entities import EntityDirectory
+from mcp_server.budget import CURRENT_BUDGET, Budget
 from mcp_server.config import Config
 from mcp_server.envelope import Envelope, refused, to_json, unknown
 from mcp_server.logsetup import JsonlLog
 from mcp_server.roles import ROLE_TOOLS
-from mcp_server.tools.registry import REGISTRY, Budget, ToolContext, ToolSpec
+from mcp_server.tools.registry import REGISTRY, ToolContext, ToolSpec
 
 _MAX_REASON = 300
 
@@ -37,7 +41,9 @@ class AppContext:
     config: Config
     log: JsonlLog
     version: dict[str, object]
-    backend: Any = None
+    backend: Any = None  # a GlpiBackend; None only in the skeleton tests
+    entities: EntityDirectory | None = None
+    session_entity_id: int | None = None
     tools: dict[str, ToolSpec] = field(default_factory=dict)
     # Decision: one lock per process, held for a tool's whole sequence (lookup, write, readback),
     # so a readback's scope can never leak into another call (contract section 2).
@@ -51,6 +57,31 @@ class AppContext:
         if missing:
             raise RuntimeError(f"ROLE_TOOLS names tools with no handler: {missing}")
         self.tools = {n: REGISTRY[n] for n in ROLE_TOOLS[self.config.role]}
+
+    async def startup(self) -> None:
+        """Contract section 2: health (inside open), initSession, resolve the entity, set the scope.
+
+        Raises BackendError when the session entity cannot be resolved or the session cannot be
+        opened; the server then does not come up (fail closed).
+        """
+        await self.backend.open()
+        self.entities = EntityDirectory(self.config.entity_path, self.backend.entity_tree)
+        await self.entities.load()
+        session = await self.entities.resolve(self.config.entity_path)
+        self.session_entity_id = session.id
+        await self.backend.set_session_scope(session.id)
+        self.log.emit(
+            "startup",
+            role=self.config.role,
+            entity=self.config.entity_path,
+            entity_id=session.id,
+            seed_fingerprint=self.backend.seed_fingerprint,
+            commit=self.version["commit"],
+        )
+
+    async def shutdown(self) -> None:
+        if self.backend is not None:
+            await self.backend.close()
 
 
 def _one_line(text: str) -> str:
@@ -105,10 +136,14 @@ async def run_tool(app: AppContext, name: str, args: Any) -> Envelope:
     else:
         async with app.lock:
             budget = Budget(app.config.tool_budget_s)
-            ctx = ToolContext(app.config, app.log, budget, app.backend)
+            CURRENT_BUDGET.set(budget)
+            ctx = ToolContext(app.config, app.log, budget, app.backend, app.entities, app.session_entity_id)
             try:
                 async with asyncio.timeout(budget.seconds):
                     env = await spec.handler(ctx, args or {})
+            except BackendError as exc:
+                # A read-side refusal raised inside a helper: already one sanitised line.
+                env = refused(exc.code, exc.reason, exc.resolve_hint, exc.details)
             except TimeoutError:
                 if budget.write_sent:
                     env = unknown(f"tool budget of {budget.seconds:g}s ran out after a write was sent")
@@ -165,6 +200,27 @@ def build_app(app: AppContext, server: Server | None = None) -> Starlette:
     async def version(request: Request) -> JSONResponse:
         return JSONResponse(app.version)
 
-    return (server or build_server(app)).streamable_http_app(
+    starlette_app = (server or build_server(app)).streamable_http_app(
         custom_starlette_routes=[Route("/version", version, methods=["GET"])]
     )
+    sdk_lifespan = starlette_app.router.lifespan_context
+
+    @asynccontextmanager
+    async def lifespan(inner: Starlette) -> AsyncIterator[None]:
+        # Decision: GLPI is opened when the server starts and closed (killSession) when it stops.
+        # A server that cannot open its session or resolve its entity never starts listening
+        # for tool calls: it fails closed and the launcher's /version wait times out.
+        async with sdk_lifespan(inner):
+            if app.backend is not None:
+                try:
+                    await app.startup()
+                except BackendError as exc:
+                    app.log.emit("error", id="startup", line=f"{exc.code}: {exc.reason}")
+                    raise RuntimeError(f"startup failed: {exc.code}: {exc.reason}") from None
+            try:
+                yield
+            finally:
+                await app.shutdown()
+
+    starlette_app.router.lifespan_context = lifespan
+    return starlette_app

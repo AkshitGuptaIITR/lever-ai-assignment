@@ -8,7 +8,8 @@ import threading
 import uvicorn
 
 from mcp_server.app import AppContext, build_app
-from mcp_server.config import Config, ConfigError
+from mcp_server.backend.legacy_rest import LegacyRestBackend
+from mcp_server.config import Config, ConfigError, load_credentials
 from mcp_server.logsetup import JsonlLog, default_log_path
 from mcp_server.version import read_version
 
@@ -33,15 +34,15 @@ def main() -> int:
     except ConfigError as exc:
         print(f"mcp_server: {exc}", file=sys.stderr)
         return 2
+    try:
+        credentials = load_credentials(config.role, env_file=config.env_file)
+    except ConfigError as exc:
+        print(f"mcp_server: {exc}", file=sys.stderr)
+        return 2
+    # Decision: the log masks every credential value visible to this process, as defence in depth.
     log = JsonlLog(config.log_file or default_log_path(config.role))
-    app = AppContext(config=config, log=log, version=read_version())
-    log.emit(
-        "startup",
-        role=config.role,
-        entity=config.entity_path,
-        seed_fingerprint=None,  # filled in once the backend reads /_proxy/health (step 3.2b)
-        commit=app.version["commit"],
-    )
+    backend = LegacyRestBackend(config, credentials, log)
+    app = AppContext(config=config, log=log, version=read_version(), backend=backend)
     # Decision: bind to 127.0.0.1 only. The server has no authentication and holds a bot token.
     server = uvicorn.Server(uvicorn.Config(build_app(app), host="127.0.0.1", port=config.port, log_level="warning"))
     if config.exit_on_stdin_eof:

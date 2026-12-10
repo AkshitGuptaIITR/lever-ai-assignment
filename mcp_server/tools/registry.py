@@ -5,10 +5,10 @@ Which of these a process actually lists is decided by roles.ROLE_TOOLS (fail clo
 
 from __future__ import annotations
 
-import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Any, Awaitable, Callable
 
+from mcp_server.budget import Budget
 from mcp_server.config import Config
 from mcp_server.envelope import Envelope, refused
 from mcp_server.logsetup import JsonlLog
@@ -16,27 +16,13 @@ from mcp_server.roles import TOOL_KINDS
 
 
 @dataclass
-class Budget:
-    """The longest one tool call may take (contract section 4.1).
-
-    `write_sent` is set by the backend the moment a write request leaves the process. It decides
-    what a budget overrun means: UPSTREAM_UNAVAILABLE before it, `unknown` after it.
-    """
-
-    seconds: float
-    started: float = field(default_factory=time.monotonic)
-    write_sent: bool = False
-
-    def remaining(self) -> float:
-        return max(0.0, self.seconds - (time.monotonic() - self.started))
-
-
-@dataclass
 class ToolContext:
     config: Config
     log: JsonlLog
     budget: Budget
-    backend: Any = None  # a GlpiBackend, wired in step 3.2b
+    backend: Any = None  # a GlpiBackend
+    entities: Any = None  # the EntityDirectory (cached tree, scope check)
+    session_entity_id: int | None = None
 
 
 Handler = Callable[[ToolContext, dict[str, Any]], Awaitable[Envelope]]
