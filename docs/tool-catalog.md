@@ -199,4 +199,4 @@ Every tool can also return, from the wrapper and the backend, whatever its input
 | | `unknown` | a lost create or followup answer with nothing found after 3 lookups; the ticket or followup is not listed after the write. |
 | `list_discrepancy_tickets` | none of its own | |
 
-Each row is backed by a test in `tests/mcp/unit/` (`test_tools_onboarding.py`, `test_tools_inventory.py`, `test_readback_and_rejections.py`).
+Most rows have a test in `tests/mcp/unit/` (`test_tools_onboarding.py`, `test_tools_inventory.py`, `test_readback_and_rejections.py`). Not every combination is tested (for example a lost answer with several matches for every ensure tool); the table states what the code does, taken from reading it, not from a test per cell.
