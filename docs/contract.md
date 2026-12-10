@@ -86,7 +86,7 @@ Agent A / Agent B  ──MCP──>  MCP tools  ──>  GlpiBackend (interface)
   | `GLPI_MCP_PORT` | The transport port. The server binds to **`127.0.0.1` only** (`# Decision:` it has no authentication and holds a bot token). |
   | `GLPI_MCP_TOOL_BUDGET_S` | The longest one tool call may take, in seconds. Default 300 (§4.1). |
   | `GLPI_APP_TOKEN` | The API client token. |
-  | `GLPI_API_TOKEN_ONBOARDING` / `GLPI_API_TOKEN_INVENTORY` | The role picks one, and the server never reads the other. Only tests may read both (§11). |
+  | `GLPI_API_TOKEN_ONBOARDING` / `GLPI_API_TOKEN_INVENTORY` | The role picks one, and the server never reads the other: the launcher passes the child only its own role's token (and the app token), and log masking uses only those secrets. Only tests may read both (§11). (Enforced from M2 follow-up, 2026-12-10, after the M2 audit found the code loaded both.) |
   | `GLPI_ENV_FILE` | Optional. The credentials normally come from the environment; if they are absent, the process itself reads this file (default `./.env`). No session prints it. A worktree sets it to the main checkout's file, so credentials are never copied. |
   | `GLPI_MCP_LOG_FILE` | The server's log file. Default `logs/mcp/<role>-<UTC>-<pid>.jsonl`. The launcher sets it and records it in the agent's `run_start` event. |
 
@@ -145,7 +145,7 @@ Every tool returns exactly one of these. A raw exception never crosses the MCP b
     "fields_match": true,                 // the listed row holds every value written
     "child_checked": true | null }}       // recursive records: also seen from one child entity
 
-// refusal: nothing was written by this call (the one exception is an `ensure_user` readback mismatch, §5.1)
+// refusal: nothing was written by this call (the one exception is a readback mismatch, §4.3: `CONFLICT` with details.written true)
 {"status": "refused", "code": "<CODE>", "reason": "<one sentence>",
  "resolve_hint": "<what would make this succeed>", "details": { ... }}
 
@@ -254,6 +254,10 @@ After every applied write, the tool (still holding the lock):
 3. requires the listed row to hold **every value written**, compared on the raw row (ids, not names) → `fields_match`. For `update_computer` these are `states_id`, `locations_id` and `users_id`; for creates, the name, the parent, `is_recursive` and the type-specific fields;
 4. if the record is recursive and its entity has a child, also confirms it from one child entity (`recursive: false`);
 5. returns to the session scope. The scope never leaves the session subtree.
+
+**A failed requirement is never `ok` (decided 2026-12-10 on the M2 audit).** If the id is listed but step 2 (`entities_id`), step 3 (`fields_match`) or step 4 (`child_checked`) is false, the tool returns `refused` `CONFLICT` with `details {written: true, id, listed, fields_match, child_checked}`, not `ok`, not `unknown`: the record exists, so a retry must not create it again, and the agent must not report success the UI does not show. If the id is not listed at all after the readback attempts, the answer is `unknown` and carries the id. This applies to every write tool, not only `ensure_user`.
+
+**Rejected writes (§5.5 code policy):** a write GLPI definitively refused is never `INTERNAL`. A GLPI error whose message is about a permission or right is `GLPI_RIGHT_MISSING`. Any other definitive rejection (for example a `PUT` answered `{id: false}`) is `CONFLICT` with `details.written` false. `INTERNAL` stays for unexpected failures only.
 
 **Per-itemtype rules:**
 - **User:** visibility comes from the authorization, not from `glpi_users.entities_id`.
@@ -392,6 +396,8 @@ Each `result` sits inside the §3 `ok` envelope. `docs/tool-catalog.md` repeats 
 | `update_computer` | `computer_id*`, `expected`, `target*` (§5.2) | `{outcome: "applied" or "already_applied", computer_id, changed: [field names]}`. Every `locations_id` in `target` is refused `OUT_OF_SCOPE` (T1). |
 | `ensure_discrepancy_ticket` | `kind*`, `title*`, `items*` (§5.4) | `{outcome: "created", "matched_existing" or "followup_added", ticket_id, followup_id (or null), marker, items_marker}` |
 | `list_discrepancy_tickets` | | `{tickets: [{id, title, marker, kind, items_markers: [...], followups: [...]}], total, empty_verified}` |
+
+**`list_users` for the inventory role:** inventory.bot is not proven to read `Profile_User` and `UserEmail`, so for that role `authorizations` and `email` are always `null` with a `notes` entry saying the role does not read them. The tool does not query them for that role. (Decided 2026-12-10; Agent B does not use them.)
 
 **Additive extras (accepted 2026-12-10, listed in `docs/tool-catalog.md` section 1 as "(extra)"):** `session_info.entity_id`; `list_entity_tree` `total` and `empty_verified`, and a `refresh` argument; `list_users` authorizations also carry `entity_id`, and `entity_path` may be `null` when the role cannot see that entity; `find_computers_by_serial.total_computers`; `resolve_computer_values.unresolved_ids`. An agent may ignore an extra key but must not depend on one. A key listed in the table above is never removed or renamed without a contract change.
 
