@@ -33,8 +33,9 @@ BACKOFF_S = (0.5, 1.0, 2.0)
 MAX_ATTEMPTS = 4
 MAX_WRITE_RETRIES = 3  # a write never forwarded is retried up to 3 times
 MAX_REINITS = 2  # per call
-# Decision: GLPI's documented default range is 0-49 (unverified until T4). The page size is a
-# constructor argument, and paging follows the Content-Range total, never an assumed size.
+# Decision: GLPI's default page is 15 rows (live check T4: 206, Content-Range 0-14/33), so an explicit
+# range is always sent. The page size is a constructor argument, and paging follows the
+# Content-Range total, never an assumed size.
 DEFAULT_PAGE_SIZE = 50
 _MAX_PAGES = 1000  # a runaway guard, never reached on a sane listing
 _MAX_REASON = 300
@@ -145,6 +146,12 @@ class LegacyRestBackend:
             "SESSION_FAILED", _one_line(f"initSession failed: {last}"), "check the bot's credentials and that the proxy is up"
         )
 
+    async def _ensure_session(self) -> None:
+        # Decision (BUG 4): a failed re-init leaves no session; the next call must try initSession again
+        # (brief outages happen under an unseen fault schedule) instead of staying dead until restart.
+        if self._session is None:
+            await self._init_session()
+
     async def _reinit(self, st: _Call, reason: str) -> None:
         if st.reinits >= MAX_REINITS:
             raise BackendError(
@@ -165,6 +172,10 @@ class LegacyRestBackend:
             return  # fewer API calls mean fewer faults and fewer expiries (delta 1)
         entity, recursive = scope
         for attempt in range(1, MAX_ATTEMPTS + 1):
+            await self._ensure_session()
+            # Decision (BUG 3): clear the cache BEFORE sending. A cancelled or unclassified failure
+            # mid-call then cannot leave a stale scope cached; success sets it again below.
+            self._scope = None
             r = await self._http.send(
                 "POST",
                 "/changeActiveEntities",
@@ -209,6 +220,7 @@ class LegacyRestBackend:
         while True:
             if scope is not None:
                 await self._set_scope(scope, st)
+            await self._ensure_session()
             r = await self._http.send(
                 "GET", path, session_token=self._session, params=params, attempt=transient + st.reinits + 1
             )
@@ -410,6 +422,10 @@ class LegacyRestBackend:
                 await self._set_scope(scope, st)
             except BackendError as exc:
                 return NotApplied(exc.code, exc.reason)  # nothing was sent: scope calls change no record
+            try:
+                await self._ensure_session()
+            except BackendError as exc:
+                return NotApplied(exc.code, exc.reason)  # initSession failed: the write was never sent
             r = await self._http.send(
                 method,
                 path,
@@ -494,6 +510,7 @@ class LegacyRestBackend:
         for attempt in range(1, MAX_ATTEMPTS + 1):
             if scope is not None:
                 await self._set_scope(scope, st)
+            await self._ensure_session()
             r = await self._http.send(
                 method, path, session_token=self._session, params=params, json=json, attempt=attempt
             )

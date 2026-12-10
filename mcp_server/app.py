@@ -132,56 +132,79 @@ def validate_args(spec: ToolSpec, args: Any) -> Envelope | None:
     return None
 
 
+def _emit(app: AppContext, event: str, **fields: Any) -> None:
+    """Log without ever raising: a broken log must not turn an answer into an exception."""
+    try:
+        app.log.emit(event, **fields)
+    except Exception:  # noqa: BLE001  # Decision (BUG 2): nothing may raise outside the wrapper.
+        pass
+
+
+def _internal(app: AppContext, exc: BaseException | str, *, wrote: bool = False) -> Envelope:
+    err_id = uuid.uuid4().hex[:8]
+    line = exc if isinstance(exc, str) else f"{type(exc).__name__}: {exc}"
+    _emit(app, "error", id=err_id, line=_one_line(line))
+    if wrote:
+        # Decision (BUG 1): a write was already forwarded, so the outcome is unknown, not a refusal.
+        return unknown(f"an internal error (id {err_id}) happened after a write was sent; check before writing again")
+    return refused("INTERNAL", f"internal error (id {err_id})", "see the server log for this id")
+
+
 async def run_tool(app: AppContext, name: str, args: Any) -> Envelope:
-    """The one wrapper every call goes through: it always returns an envelope."""
+    """The one wrapper every call goes through: it always returns an envelope and never raises."""
     t0 = time.monotonic()
     env: Envelope
+    try:
+        env = await _run_tool(app, name, args)
+        if not isinstance(env, dict) or env.get("status") not in ("ok", "refused", "unknown"):
+            env = _internal(app, f"tool {name} returned a malformed envelope")
+    except BaseException as exc:  # noqa: BLE001
+        if isinstance(exc, (KeyboardInterrupt, SystemExit, asyncio.CancelledError)):
+            raise  # a cancelled call is the caller's to see; everything else becomes an envelope
+        env = _internal(app, exc)
+    _emit(app, "tool", name=name, status=env["status"], code=env.get("code"), ms=round((time.monotonic() - t0) * 1000))
+    return env
+
+
+async def _run_tool(app: AppContext, name: str, args: Any) -> Envelope:
     args = clean_args(args)
     spec = app.tools.get(name)
     if spec is None:
-        env = refused(
+        return refused(
             "TOOL_NOT_AVAILABLE",
             f"tool {name!r} is not available to role {app.config.role!r}",
             "use a tool from this role's tool list",
         )
-    elif (bad := validate_args(spec, args)) is not None:
-        env = bad
-    else:
-        async with app.lock:
-            budget = Budget(app.config.tool_budget_s)
-            CURRENT_BUDGET.set(budget)
-            ctx = ToolContext(app.config, app.log, budget, app.backend, app.entities, app.session_entity_id)
+    if (bad := validate_args(spec, args)) is not None:
+        return bad
+    async with app.lock:
+        budget = Budget(app.config.tool_budget_s)
+        CURRENT_BUDGET.set(budget)
+        ctx = ToolContext(app.config, app.log, budget, app.backend, app.entities, app.session_entity_id)
+        try:
+            async with asyncio.timeout(budget.seconds):
+                return await spec.handler(ctx, args or {})
+        except BackendError as exc:
+            if budget.write_sent:
+                # Decision (BUG 1): e.g. a readback that fails after the write went out.
+                _emit(app, "error", id="after-write", line=_one_line(f"{exc.code}: {exc.reason}"))
+                return unknown(f"{exc.code} after a write was sent: {exc.reason}")
             try:
-                async with asyncio.timeout(budget.seconds):
-                    env = await spec.handler(ctx, args or {})
-            except BackendError as exc:
                 # A read-side refusal raised inside a helper: already one sanitised line.
-                env = refused(exc.code, exc.reason, exc.resolve_hint, exc.details)
-            except TimeoutError:
-                if budget.write_sent:
-                    env = unknown(f"tool budget of {budget.seconds:g}s ran out after a write was sent")
-                else:
-                    env = refused(
-                        "UPSTREAM_UNAVAILABLE",
-                        f"tool budget of {budget.seconds:g}s ran out before any write was sent",
-                        "retry the call",
-                    )
-            except Exception as exc:  # noqa: BLE001  # Decision: nothing crosses the MCP boundary raw.
-                err_id = uuid.uuid4().hex[:8]
-                app.log.emit("error", id=err_id, line=_one_line(f"{type(exc).__name__}: {exc}"))
-                env = refused("INTERNAL", f"internal error (id {err_id})", "see the server log for this id")
-    if not isinstance(env, dict) or env.get("status") not in ("ok", "refused", "unknown"):
-        err_id = uuid.uuid4().hex[:8]
-        app.log.emit("error", id=err_id, line=f"tool {name} returned a malformed envelope")
-        env = refused("INTERNAL", f"internal error (id {err_id})", "see the server log for this id")
-    app.log.emit(
-        "tool",
-        name=name,
-        status=env["status"],
-        code=env.get("code"),
-        ms=round((time.monotonic() - t0) * 1000),
-    )
-    return env
+                return refused(exc.code, exc.reason, exc.resolve_hint, exc.details)
+            except ValueError:
+                # Decision (BUG 2): a BackendError with a code the contract does not define is our bug.
+                return _internal(app, f"BackendError with undefined code {exc.code!r}")
+        except TimeoutError:
+            if budget.write_sent:
+                return unknown(f"tool budget of {budget.seconds:g}s ran out after a write was sent")
+            return refused(
+                "UPSTREAM_UNAVAILABLE",
+                f"tool budget of {budget.seconds:g}s ran out before any write was sent",
+                "retry the call",
+            )
+        except Exception as exc:  # noqa: BLE001  # Decision: nothing crosses the MCP boundary raw.
+            return _internal(app, exc, wrote=budget.write_sent)
 
 
 def build_server(app: AppContext) -> Server:
