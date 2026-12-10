@@ -125,32 +125,25 @@ def test_ensure_user_live_self_service_and_technician_refusal(onboarding, scratc
     assert writes(onboarding) == before
 
 
-def test_update_computer_live(inventory, scratch):
+def test_update_computer_live(inventory, scratch, tmp_path):
     from mcp_server.live_checks.common import scratch_serial
 
     values = inventory.call("resolve_computer_values", {})["result"]
     assert values["states"], "the seed's computers should reveal at least one state"
     (state_name, state_id), *_ = sorted(values["states"].items())
     serial = scratch_serial()
-    # inventory.bot creates its own scratch computer (live check T2 showed it may); no seed computer is changed.
-    ctx_items = scratch
-
-    async def make():
-        cfg = Config(role="inventory", entity_path=ENGINEERING)
-        creds = load_credentials("inventory")
-        backend = LegacyRestBackend(cfg, creds, JsonlLog(__import__("pathlib").Path("logs") / "mcp" / "live-scratch.jsonl", secrets=creds.secrets()))
-        await backend.open()
+    # inventory.bot creates its own scratch computer (live check T2 showed it may); no seed computer is changed. Ctx.create_scratch looks the record
+    # up by serial after a lost answer (the proxy drops some write answers), so a committed create is never leaked.
+    async def make() -> int | None:
+        ctx = Ctx(log_dir=tmp_path)
         try:
-            from mcp_server.backend.base import Applied
-
-            out = await backend.create("Computer", {"name": name(), "serial": serial, "entities_id": 4}, (4, True))
-            assert isinstance(out, Applied), out
-            return out.id
+            return await ctx.create_scratch("inventory", "Computer", {"name": name(), "serial": serial, "entities_id": 4}, (4, True))
         finally:
-            await backend.close()
+            await ctx.close()
 
     computer_id = asyncio.run(make())
-    ctx_items.append(("inventory", "Computer", computer_id))
+    assert computer_id, "could not create the scratch computer"
+    scratch.append(("inventory", "Computer", computer_id))
 
     found = inventory.call("find_computers_by_serial", {"serials": [serial]})["result"]["matches"][serial]
     assert [c["id"] for c in found] == [computer_id]
