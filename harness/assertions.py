@@ -1,0 +1,296 @@
+"""Golden assertions: a closed set of kinds (docs/contract.md section 9.1).
+
+Each checker takes the run context and the YAML spec and returns a list of failure messages
+(empty list = pass). Checkers only read files and call read tools; they never write to GLPI.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any, Callable
+
+from agents.common.transcript import read_transcript
+
+from .procs import StepResult
+
+McpCall = Callable[[str, str, dict], "tuple[dict, int | None]"]  # (role, tool, args) -> (envelope, proxy calls it made)
+
+
+@dataclass
+class Ctx:
+    state_dir: Path
+    transcripts_dir: Path
+    reports_dir: Path
+    steps: list[StepResult] = field(default_factory=list)
+    mcp: McpCall | None = None
+    last_mcp_proxy_calls: int | None = None
+    # Run ids seen before this task's first step per agent, so `run: first` and `latest` mean "of this task" when needed.
+    memory: dict[str, Any] = field(default_factory=dict)
+
+
+# ---- locating runs --------------------------------------------------------------------------------------
+
+def _runs(ctx: Ctx, agent: str) -> list[str]:
+    d = ctx.transcripts_dir / agent
+    files = sorted(d.glob("*.jsonl"), key=lambda p: (p.stat().st_mtime, p.name)) if d.is_dir() else []
+    return [p.stem for p in files]
+
+
+def _resolve_run(ctx: Ctx, agent: str, which: str) -> str | None:
+    runs = _runs(ctx, agent)
+    if which == "latest":
+        return runs[-1] if runs else None
+    if which == "first":
+        return runs[0] if runs else None
+    return which if which in runs else None
+
+
+def _events(ctx: Ctx, agent: str, run_id: str) -> list[dict[str, Any]]:
+    return read_transcript(ctx.transcripts_dir / agent / f"{run_id}.jsonl").events
+
+
+def _json(path: Path) -> Any:
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def _agent(spec: dict[str, Any]) -> str:
+    return spec.get("agent", "agent-b")
+
+
+# ---- kinds ------------------------------------------------------------------------------------------------
+
+def exit_code(ctx: Ctx, spec: Any) -> list[str]:
+    step, code = (-1, spec) if isinstance(spec, int) else (spec.get("step", -1), spec["code"])
+    if not ctx.steps:
+        return ["exit_code: the task ran no step"]
+    got = ctx.steps[step].exit_code
+    return [] if got == code else [f"exit_code: step {step} exited {got}, expected {code}"]
+
+
+def transcript(ctx: Ctx, spec: dict[str, Any]) -> list[str]:
+    agent = _agent(spec)
+    rid = _resolve_run(ctx, agent, spec.get("run", "latest"))
+    if rid is None:
+        return [f"transcript: no {agent} run '{spec.get('run', 'latest')}'"]
+    ev = [e for e in _events(ctx, agent, rid) if e.get("event") == spec["event"]]
+    for k, v in (spec.get("where") or {}).items():
+        ev = [e for e in ev if e.get(k) == v]
+    if "count" in spec and len(ev) != spec["count"]:
+        return [f"transcript {rid}: {len(ev)} '{spec['event']}' event(s), expected {spec['count']}"]
+    return []
+
+
+def checkpoint(ctx: Ctx, spec: dict[str, Any]) -> list[str]:
+    rid = _resolve_run(ctx, "agent-b", spec.get("run", "latest"))
+    if rid is None:
+        return ["checkpoint: no agent-b run"]
+    path = ctx.state_dir / "agent-b" / f"{rid}.json"
+    if not path.exists():
+        return [f"checkpoint: {path.name} does not exist"]
+    cp = _json(path)
+    fails: list[str] = []
+    ops = cp["plan"]
+    upd = [o for o in ops if o["kind"] == "update_computer"]
+    tick = [o for o in ops if o["kind"] == "ticket"]
+    st = {k: v["status"] for k, v in cp["ops"].items()}
+
+    def need(cond: bool, msg: str) -> None:
+        if not cond:
+            fails.append(f"checkpoint {rid}: {msg}")
+
+    if "phase" in spec:
+        need(cp["phase"] == spec["phase"], f"phase is {cp['phase']}, expected {spec['phase']}")
+    if "update_ops" in spec:
+        need(len(upd) == spec["update_ops"], f"{len(upd)} update ops, expected {spec['update_ops']}")
+    if "ticket_ops" in spec:
+        need(len(tick) == spec["ticket_ops"], f"{len(tick)} ticket ops, expected {spec['ticket_ops']}")
+    if "update_status_all_in" in spec:
+        bad = {o["op_id"]: st[o["op_id"]] for o in upd if st[o["op_id"]] not in spec["update_status_all_in"]}
+        need(not bad, f"update ops not in {spec['update_status_all_in']}: {bad}")
+    if "ticket_status_all_in" in spec:
+        bad = {o["op_id"]: st[o["op_id"]] for o in tick if st[o["op_id"]] not in spec["ticket_status_all_in"]}
+        need(not bad, f"ticket ops not in {spec['ticket_status_all_in']}: {bad}")
+    ids = {o["computer_id"] for o in upd}
+    for cid in spec.get("has_ops_for", []):
+        need(cid in ids, f"no update op for computer {cid}")
+    for cid in spec.get("no_ops_for", []):
+        need(cid not in ids, f"unexpected update op for computer {cid}")
+    by_kind = {t["ticket_kind"]: sorted(i["item_key"].split("|")[0] for i in t["items"]) for t in tick}
+    for kind, serials in (spec.get("ticket_serials") or {}).items():
+        need(by_kind.get(kind) == sorted(serials), f"ticket {kind} holds {by_kind.get(kind)}, expected {sorted(serials)}")
+    for kind, serials in (spec.get("serial_only_in_tickets") or {}).items():
+        for s in serials:
+            elsewhere = [k for k, v in by_kind.items() if k != kind and s in v]
+            in_updates = [o["op_id"] for o in upd if o.get("serial") == s]
+            need(s in by_kind.get(kind, []) and not elsewhere and not in_updates,
+                 f"serial {s} should appear only in ticket {kind}; also in {elsewhere + in_updates}")
+    return fails
+
+
+def _cmp(expr: str, row: dict[str, Any]) -> bool:
+    m = re.fullmatch(r"\s*(\w+)\s*==\s*(.+?)\s*", expr)
+    if not m:
+        raise ValueError(f"unsupported expression {expr!r}; use '<field> == <value>'")
+    want = {"true": True, "false": False, "null": None}.get(m.group(2).lower(), m.group(2).strip("'\""))
+    if isinstance(want, str) and re.fullmatch(r"-?\d+", want):
+        want = int(want)
+    return row.get(m.group(1)) == want
+
+
+def report(ctx: Ctx, spec: dict[str, Any]) -> list[str]:
+    agent = _agent(spec)
+    rid = _resolve_run(ctx, agent, spec.get("run", "latest"))
+    if rid is None:
+        return [f"report: no {agent} run"]
+    path = ctx.reports_dir / agent / f"{rid}.json"
+    if not path.exists():
+        return [f"report: {path} does not exist"]
+    rep = _json(path)
+    fails: list[str] = []
+    if "writes" in spec and rep.get("writes") != spec["writes"]:
+        fails.append(f"report {rid}: writes is {rep.get('writes')}, expected {spec['writes']}")
+    if "all" in spec:
+        rows = rep.get("ops") if agent == "agent-b" else rep.get("rows")
+        bad = [r.get("op_id", f"{r.get('sheet')}:{r.get('row')}") for r in rows if not _cmp(spec["all"], r)]
+        if bad:
+            fails.append(f"report {rid}: rows failing '{spec['all']}': {bad}")
+    for k, v in (spec.get("fields") or {}).items():
+        if rep.get(k) != v:
+            fails.append(f"report {rid}: {k} is {rep.get(k)!r}, expected {v!r}")
+    if "counts" in spec:
+        got = {k: rep["counts"].get(k, 0) for k in spec["counts"]}
+        if got != spec["counts"]:
+            fails.append(f"report {rid}: counts {got}, expected {spec['counts']}")
+    for want in spec.get("rows") or []:
+        hit = [r for r in rep["rows"] if r["sheet"] == want["sheet"] and r["row"] == want["row"]]
+        if not hit:
+            fails.append(f"report {rid}: no row {want['sheet']} r{want['row']}")
+            continue
+        r = hit[0]
+        for k in ("status", "code"):
+            if k in want and r.get(k) != want[k]:
+                fails.append(f"report {rid}: {want['sheet']} r{want['row']} {k} is {r.get(k)!r}, expected {want[k]!r}")
+        if "hint_contains" in want and want["hint_contains"] not in (r.get("resolve_hint") or ""):
+            fails.append(f"report {rid}: {want['sheet']} r{want['row']} hint lacks '{want['hint_contains']}'")
+    if "expected_file" in spec:  # {"Sheet:row": "status" or "status/CODE"} derived from docs/findings.md
+        exp = _json(Path(spec["expected_file"]))
+        got = {f"{r['sheet']}:{r['row']}": r["status"] + (f"/{r['code']}" if r.get("code") else "") for r in rep["rows"]}
+        diff = {k: (got.get(k), v) for k, v in exp.items() if got.get(k) != v}
+        extra = sorted(set(got) - set(exp))
+        if diff or extra:
+            fails.append(f"report {rid}: rows differ from {Path(spec['expected_file']).name}: {diff}; unexpected rows {extra}")
+    if "rerun_of" in spec:
+        first = _resolve_run(ctx, agent, spec["rerun_of"])
+        if first is None or first == rid:
+            fails.append(f"report {rid}: no earlier run to compare with")
+        else:
+            old = {f"{r['sheet']}:{r['row']}": r for r in _json(ctx.reports_dir / agent / f"{first}.json")["rows"]}
+            for r in rep["rows"]:
+                o = old.get(f"{r['sheet']}:{r['row']}")
+                want = "matched_existing" if o and o["status"] == "created" else (o or {}).get("status")
+                if o is None or r["status"] != want or (r.get("code") != o.get("code") and o["status"] != "created"):
+                    fails.append(f"report {rid}: {r['sheet']} r{r['row']} is {r['status']}, expected {want} (first run: {o and o['status']})")
+    return fails
+
+
+def server_log(ctx: Ctx, spec: dict[str, Any]) -> list[str]:
+    if spec.get("rule") != "forwarded_puts_per_op":
+        return [f"server_log: unknown rule {spec.get('rule')!r}"]
+    rid = _resolve_run(ctx, "agent-b", spec.get("run", "latest"))
+    if rid is None:
+        return ["server_log: no agent-b run"]
+    ev = _events(ctx, "agent-b", rid)
+    logs = [Path(e["server_log"]) for e in ev if e.get("event") == "run_start" and e.get("server_log")]
+    if not logs:
+        return [f"server_log {rid}: no run_start names a server log"]
+    puts: dict[int, int] = {}
+    for p in logs:
+        if not p.exists():
+            return [f"server_log {rid}: {p} does not exist"]
+        for e in read_transcript(p).events:
+            if e.get("event") == "write_forwarded" and e.get("method") == "PUT" and e.get("itemtype") == "Computer":
+                puts[int(e["id"])] = puts.get(int(e["id"]), 0) + 1
+    # An extra PUT is explained by an `unknown` result for that op, or by an op_start with no op_result (contract 11).
+    extra: dict[str, int] = {}
+    open_op: dict[str, bool] = {}
+    for e in ev:
+        op = e.get("op_id")
+        if e.get("event") == "op_start":
+            if open_op.get(op):
+                extra[op] = extra.get(op, 0) + 1
+            open_op[op] = True
+        elif e.get("event") == "op_result":
+            open_op[op] = False
+            if e.get("status") == "unknown":
+                extra[op] = extra.get(op, 0) + 1
+    for op, is_open in open_op.items():
+        if is_open:
+            extra[op] = extra.get(op, 0) + 1
+    planned = {int(o.split("-", 1)[1]) for o in open_op if o and o.startswith("upd-")}
+    fails = []
+    for cid, n in sorted(puts.items()):
+        allowed = 1 + extra.get(f"upd-{cid}", 0)
+        if cid not in planned:
+            fails.append(f"server_log {rid}: {n} forwarded PUT(s) for computer {cid}, which has no update op")
+        elif n > allowed:
+            fails.append(f"server_log {rid}: computer {cid} got {n} forwarded PUTs, at most {allowed} are explained")
+    return fails
+
+
+def mcp(ctx: Ctx, spec: dict[str, Any]) -> list[str]:
+    if ctx.mcp is None:
+        return ["mcp: no tool client available in this run"]
+    env, calls = ctx.mcp(spec["role"], spec["tool"], spec.get("args") or {})
+    ctx.last_mcp_proxy_calls = calls
+    fails: list[str] = []
+    for k, v in (spec.get("expect") or {}).items():
+        if env.get(k) != v:
+            fails.append(f"mcp {spec['tool']}: {k} is {env.get(k)!r}, expected {v!r}")
+    if "each_marker_count" in spec:
+        from agents.agent_b.adapters import ToolProblem, tickets_from
+
+        try:
+            tickets = tickets_from(env)
+        except ToolProblem as exc:
+            return [f"mcp {spec['tool']}: {exc}"]
+        counts: dict[str, int] = {}
+        for t in tickets:
+            for k in t["keys"]:
+                counts[k] = counts.get(k, 0) + 1
+        bad = {k: n for k, n in counts.items() if n != spec["each_marker_count"]}
+        if bad:
+            fails.append(f"mcp {spec['tool']}: markers not seen exactly {spec['each_marker_count']} time(s): {bad}")
+        if not counts:
+            fails.append(f"mcp {spec['tool']}: no RECONKEY marker found at all")
+    return fails
+
+
+def proxy_calls_delta(ctx: Ctx, spec: dict[str, Any]) -> list[str]:
+    # Decision: the delta is the proxy calls made by the task's last `mcp` assertion, measured around the
+    # tool call only. A server start makes API calls of its own (initSession), which would hide whether
+    # the refusal itself cost any.
+    got = ctx.last_mcp_proxy_calls
+    if got is None:
+        return ["proxy_calls_delta: no mcp assertion ran before it, or the proxy count was unavailable"]
+    return [] if got == spec.get("equals", 0) else [f"proxy_calls_delta: {got} API call(s), expected {spec.get('equals', 0)}"]
+
+
+CHECKERS: dict[str, Callable[[Ctx, Any], list[str]]] = {
+    "exit_code": exit_code,
+    "transcript": transcript,
+    "checkpoint": checkpoint,
+    "report": report,
+    "server_log": server_log,
+    "mcp": mcp,
+    "proxy_calls_delta": proxy_calls_delta,
+}
+
+
+def check(ctx: Ctx, kind: str, spec: Any) -> list[str]:
+    try:
+        return CHECKERS[kind](ctx, spec)
+    except Exception as exc:  # noqa: BLE001 - a bad spec or file is a failed assertion, never a crashed golden run
+        return [f"{kind}: could not evaluate ({type(exc).__name__}: {exc})"]

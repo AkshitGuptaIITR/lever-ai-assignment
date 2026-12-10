@@ -1,0 +1,216 @@
+"""Each assertion kind, against files made by the real runner on the stateful fake where possible."""
+
+from __future__ import annotations
+
+import json
+
+import pytest
+
+from agents.common.transcript import TranscriptWriter
+from harness.assertions import Ctx, check
+from harness.procs import StepResult
+
+
+def step(code):
+    return StepResult(["x"], code, False, False, False, None, 0.0)
+
+
+@pytest.fixture
+def ctx(tmp_path):
+    return Ctx(state_dir=tmp_path / "state", transcripts_dir=tmp_path / "transcripts", reports_dir=tmp_path / "reports")
+
+
+def put_transcript(ctx, run_id, events, agent="agent-b"):
+    with TranscriptWriter(ctx.transcripts_dir / agent / f"{run_id}.jsonl", run_id, secrets=[]) as w:
+        for name, fields in events:
+            w.emit(name, **fields)
+
+
+def put_json(path, obj):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(obj), encoding="utf-8")
+
+
+def test_exit_code(ctx):
+    ctx.steps = [step(None), step(0)]
+    assert check(ctx, "exit_code", 0) == []
+    assert check(ctx, "exit_code", {"step": 0, "code": 0}) != []  # step 0 was killed: exit_code None
+    assert "expected 4" in check(ctx, "exit_code", 4)[0]
+    assert check(Ctx(ctx.state_dir, ctx.transcripts_dir, ctx.reports_dir), "exit_code", 0) != []
+
+
+def test_transcript_counts_events_of_the_latest_run(ctx):
+    put_transcript(ctx, "b-aaaaaaaaaaaa-1", [("question", {})])
+    put_transcript(ctx, "b-aaaaaaaaaaaa-2", [("question", {}), ("answer", {"answer": "yes"})])
+    assert check(ctx, "transcript", {"run": "latest", "event": "question", "count": 1}) == []
+    assert check(ctx, "transcript", {"run": "b-aaaaaaaaaaaa-1", "event": "answer", "count": 0}) == []
+    assert check(ctx, "transcript", {"event": "answer", "count": 1, "where": {"answer": "no"}}) != []
+    assert check(ctx, "transcript", {"event": "question", "count": 2}) != []
+    assert "no agent-b run" in check(ctx, "transcript", {"run": "b-nope-1", "event": "x", "count": 0})[0]
+
+
+OPS = [
+    {"op_id": "upd-10", "kind": "update_computer", "computer_id": 10, "serial": "SN10"},
+    {"op_id": "ticket-duplicate_serial", "kind": "ticket", "ticket_kind": "duplicate_serial",
+     "items": [{"item_key": "D1|duplicate_serial"}, {"item_key": "D2|duplicate_serial"}]},
+    {"op_id": "ticket-unknown_serial", "kind": "ticket", "ticket_kind": "unknown_serial",
+     "items": [{"item_key": "U1|unknown_serial"}]},
+]
+
+
+def put_checkpoint(ctx, run_id, phase="done", statuses=("applied", "matched_existing", "matched_existing"), ops=OPS):
+    put_transcript(ctx, run_id, [("run_start", {})])
+    put_json(ctx.state_dir / "agent-b" / f"{run_id}.json",
+             {"run_id": run_id, "phase": phase, "plan": ops, "ops": {o["op_id"]: {"status": s} for o, s in zip(ops, statuses)}})
+
+
+def test_checkpoint_fields(ctx):
+    put_checkpoint(ctx, "b-aaaaaaaaaaaa-1")
+    ok = {"phase": "done", "update_ops": 1, "ticket_ops": 2, "has_ops_for": [10], "no_ops_for": [11, 12],
+          "update_status_all_in": ["applied", "already_applied"], "ticket_status_all_in": ["matched_existing"],
+          "ticket_serials": {"duplicate_serial": ["D1", "D2"], "unknown_serial": ["U1"]},
+          "serial_only_in_tickets": {"duplicate_serial": ["D1", "D2"], "unknown_serial": ["U1"]}}
+    assert check(ctx, "checkpoint", ok) == []
+    assert check(ctx, "checkpoint", {"phase": "finalising"}) != []
+    assert check(ctx, "checkpoint", {"no_ops_for": [10]}) != []
+    assert check(ctx, "checkpoint", {"ticket_serials": {"duplicate_serial": ["D1"]}}) != []
+    assert check(ctx, "checkpoint", {"serial_only_in_tickets": {"unknown_serial": ["SN10"]}}) != []  # SN10 is an update op
+
+
+def test_checkpoint_serial_in_two_kinds_fails(ctx):
+    ops = [OPS[1], {"op_id": "ticket-unknown_serial", "kind": "ticket", "ticket_kind": "unknown_serial",
+                    "items": [{"item_key": "D1|unknown_serial"}]}]
+    put_checkpoint(ctx, "b-aaaaaaaaaaaa-1", ops=ops, statuses=("applied", "applied"))
+    assert check(ctx, "checkpoint", {"serial_only_in_tickets": {"duplicate_serial": ["D1"]}}) != []
+
+
+def test_report_agent_b_all_and_writes(ctx):
+    put_transcript(ctx, "b-aaaaaaaaaaaa-1", [("run_start", {})])
+    put_json(ctx.reports_dir / "agent-b" / "b-aaaaaaaaaaaa-1.json", {"writes": 0, "ops": [{"op_id": "a", "match": True}, {"op_id": "b", "match": True}]})
+    assert check(ctx, "report", {"file": "audit", "all": "match == true", "writes": 0}) == []
+    put_json(ctx.reports_dir / "agent-b" / "b-aaaaaaaaaaaa-1.json", {"writes": 3, "ops": [{"op_id": "a", "match": True}, {"op_id": "b", "match": False}]})
+    msgs = check(ctx, "report", {"all": "match == true", "writes": 0})
+    assert len(msgs) == 2 and "['b']" in msgs[1]
+
+
+def a_report(rows, writes=0):
+    counts = {}
+    for r in rows:
+        counts[r["status"]] = counts.get(r["status"], 0) + 1
+    return {"writes": writes, "counts": counts | {"rows": len(rows)}, "rows": rows}
+
+
+def test_report_agent_a_rows_counts_and_expected_file(ctx, tmp_path):
+    rows = [{"sheet": "Users", "row": 10, "status": "skipped_with_reason", "code": "MISSING_REQUIRED_FIELD", "resolve_hint": "fill in India > Engineering"},
+            {"sheet": "Users", "row": 2, "status": "created"}]
+    put_transcript(ctx, "a-20261210T100000Z", [("run_start", {})], agent="agent-a")
+    put_json(ctx.reports_dir / "agent-a" / "a-20261210T100000Z.json", a_report(rows))
+    exp = tmp_path / "exp.json"
+    exp.write_text(json.dumps({"Users:10": "skipped_with_reason/MISSING_REQUIRED_FIELD", "Users:2": "created"}), encoding="utf-8")
+    spec = {"agent": "agent-a", "counts": {"created": 1, "skipped_with_reason": 1},
+            "rows": [{"sheet": "Users", "row": 10, "code": "MISSING_REQUIRED_FIELD", "hint_contains": "India > Engineering"}],
+            "expected_file": str(exp)}
+    assert check(ctx, "report", spec) == []
+    assert check(ctx, "report", {"agent": "agent-a", "counts": {"created": 2}}) != []
+    assert check(ctx, "report", {"agent": "agent-a", "rows": [{"sheet": "Users", "row": 10, "code": "CONFLICT"}]}) != []
+    exp.write_text(json.dumps({"Users:10": "created"}), encoding="utf-8")
+    assert "differ" in check(ctx, "report", {"agent": "agent-a", "expected_file": str(exp)})[0]
+
+
+def test_report_rerun_of_requires_created_to_become_matched_and_skips_unchanged(ctx):
+    first = [{"sheet": "Users", "row": 2, "status": "created"},
+             {"sheet": "Users", "row": 9, "status": "skipped_with_reason", "code": "CONFLICT"}]
+    second_ok = [{"sheet": "Users", "row": 2, "status": "matched_existing"},
+                 {"sheet": "Users", "row": 9, "status": "skipped_with_reason", "code": "CONFLICT"}]
+    put_transcript(ctx, "a-20261210T100000Z", [("run_start", {})], agent="agent-a")
+    put_json(ctx.reports_dir / "agent-a" / "a-20261210T100000Z.json", a_report(first, writes=2))
+    import time
+
+    time.sleep(0.02)
+    put_transcript(ctx, "a-20261210T110000Z", [("run_start", {})], agent="agent-a")
+    put_json(ctx.reports_dir / "agent-a" / "a-20261210T110000Z.json", a_report(second_ok))
+    spec = {"agent": "agent-a", "rerun_of": "first", "writes": 0}
+    assert check(ctx, "report", spec) == []
+    bad = second_ok[:1] + [{"sheet": "Users", "row": 9, "status": "created"}]
+    put_json(ctx.reports_dir / "agent-a" / "a-20261210T110000Z.json", a_report(bad))
+    assert check(ctx, "report", spec) != []
+
+
+def test_server_log_forwarded_puts_per_op(ctx, tmp_path):
+    log = tmp_path / "srv.jsonl"
+
+    def write_log(puts):
+        log.write_text("".join(json.dumps({"event": "write_forwarded", "method": m, "itemtype": t, "id": i}) + "\n" for m, t, i in puts), encoding="utf-8")
+
+    base = [("run_start", {"server_log": str(log)}), ("op_start", {"op_id": "upd-7"}), ("op_result", {"op_id": "upd-7", "status": "applied"})]
+    put_transcript(ctx, "b-aaaaaaaaaaaa-1", base)
+    write_log([("PUT", "Computer", 7), ("POST", "Ticket", 1)])
+    assert check(ctx, "server_log", {"rule": "forwarded_puts_per_op"}) == []
+    write_log([("PUT", "Computer", 7), ("PUT", "Computer", 7)])
+    assert "got 2 forwarded PUTs" in check(ctx, "server_log", {"rule": "forwarded_puts_per_op"})[0]
+    write_log([("PUT", "Computer", 7), ("PUT", "Computer", 8)])
+    assert "has no update op" in check(ctx, "server_log", {"rule": "forwarded_puts_per_op"})[0]
+
+
+def test_server_log_extra_put_explained_by_unknown_or_unfinished_op(ctx, tmp_path):
+    log1, log2 = tmp_path / "s1.jsonl", tmp_path / "s2.jsonl"
+    put = json.dumps({"event": "write_forwarded", "method": "PUT", "itemtype": "Computer", "id": 7}) + "\n"
+    log1.write_text(put, encoding="utf-8")
+    log2.write_text(put, encoding="utf-8")
+    # killed run (op_start, no op_result), then the resumed run (a second process, its own server log)
+    events = [("run_start", {"server_log": str(log1)}), ("op_start", {"op_id": "upd-7"}),
+              ("run_start", {"server_log": str(log2)}), ("op_start", {"op_id": "upd-7"}), ("op_result", {"op_id": "upd-7", "status": "already_applied"})]
+    put_transcript(ctx, "b-aaaaaaaaaaaa-1", events)
+    assert check(ctx, "server_log", {"rule": "forwarded_puts_per_op"}) == []
+    # the same two PUTs with a clean op_start/op_result pair are NOT explained
+    put_transcript(ctx, "b-bbbbbbbbbbbb-1", [("run_start", {"server_log": str(log1)}), ("run_start", {"server_log": str(log2)}),
+                                             ("op_start", {"op_id": "upd-7"}), ("op_result", {"op_id": "upd-7", "status": "applied"})])
+    assert check(ctx, "server_log", {"rule": "forwarded_puts_per_op", "run": "b-bbbbbbbbbbbb-1"}) != []
+    # an `unknown` result explains one more
+    put_transcript(ctx, "b-cccccccccccc-1", [("run_start", {"server_log": str(log1)}), ("run_start", {"server_log": str(log2)}),
+                                             ("op_start", {"op_id": "upd-7"}), ("op_result", {"op_id": "upd-7", "status": "unknown"}),
+                                             ("op_start", {"op_id": "upd-7"}), ("op_result", {"op_id": "upd-7", "status": "already_applied"})])
+    assert check(ctx, "server_log", {"rule": "forwarded_puts_per_op", "run": "b-cccccccccccc-1"}) == []
+
+
+def test_mcp_expectation_and_proxy_delta(ctx):
+    calls = []
+
+    def fake(role, tool, args):
+        calls.append((role, tool, args))
+        return {"status": "refused", "code": "OUT_OF_SCOPE"}, 0
+
+    ctx.mcp = fake
+    spec = {"role": "inventory", "tool": "list_users", "args": {"entity_path": "Root > Acme > Europe"},
+            "expect": {"status": "refused", "code": "OUT_OF_SCOPE"}}
+    assert check(ctx, "mcp", spec) == [] and check(ctx, "proxy_calls_delta", {"equals": 0}) == []
+    ctx.mcp = lambda r, t, a: ({"status": "refused", "code": "OUT_OF_SCOPE"}, 3)
+    check(ctx, "mcp", spec)
+    assert "3 API call" in check(ctx, "proxy_calls_delta", {"equals": 0})[0]
+    assert check(Ctx(ctx.state_dir, ctx.transcripts_dir, ctx.reports_dir), "proxy_calls_delta", {"equals": 0}) != []
+    ctx.mcp = lambda r, t, a: ({"status": "ok"}, 0)
+    assert "expected 'refused'" in check(ctx, "mcp", spec)[0]
+
+
+def test_mcp_each_marker_count(ctx):
+    def tickets(markers):
+        return {"status": "ok", "result": {"tickets": [{"id": i, "content": m, "followups": []} for i, m in enumerate(markers)]}}
+
+    a, b = "RECONKEY-" + "a" * 16, "RECONKEY-" + "b" * 16
+    ctx.mcp = lambda r, t, x: (tickets([a, b]), 0)
+    spec = {"role": "inventory", "tool": "list_discrepancy_tickets", "each_marker_count": 1}
+    assert check(ctx, "mcp", spec) == []
+    ctx.mcp = lambda r, t, x: (tickets([a, a, b]), 0)
+    assert "not seen exactly 1" in check(ctx, "mcp", spec)[0]
+    ctx.mcp = lambda r, t, x: (tickets([]), 0)
+    assert "no RECONKEY" in check(ctx, "mcp", spec)[0]
+
+
+def test_a_malformed_spec_is_a_failure_not_a_crash(ctx):
+    put_transcript(ctx, "b-aaaaaaaaaaaa-1", [("run_start", {})])
+    put_json(ctx.reports_dir / "agent-b" / "b-aaaaaaaaaaaa-1.json", {"writes": 0, "ops": [{"op_id": "a", "match": True}]})
+    msgs = check(ctx, "transcript", {"event": "run_start", "where": 5})
+    assert len(msgs) == 1 and msgs[0].startswith("transcript: could not evaluate")
+    msgs = check(ctx, "report", {"all": "nonsense"})
+    assert len(msgs) == 1 and "unsupported expression" in msgs[0]
+    assert check(ctx, "transcript", {"count": 1}) [0].startswith("transcript: could not evaluate")  # no 'event' key
