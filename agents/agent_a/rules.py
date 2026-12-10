@@ -125,7 +125,7 @@ def check_sheet(sheet: Sheet) -> dict[int, Skip]:
                 )
             continue
         numbers = [r.row_no for r in rows]
-        # Decision: one conflicting pair makes the whole group ambiguous, including a row that
+        # Decision (contract section 7 step 2, confirmed by the Lead): one conflicting pair makes the whole group ambiguous, including a row that
         # would have been a plain repeat, because the agent cannot say which record is meant. A
         # later row that only adds information (the earlier row is a subset of it) is the same:
         # merging two rows would fill a blank from a nearby row.
