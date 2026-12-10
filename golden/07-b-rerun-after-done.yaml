@@ -1,0 +1,15 @@
+# Agent B again after task 06: a new run -2 with nothing left to update, every ticket matched, nothing written.
+id: "07"
+name: b-rerun-after-done
+steps:
+  - run: [python, -m, agents.agent_b, run, --csv, inventory.csv, --answer, "yes", --state-dir, "{state}"]
+    expect_exit: 0
+assert:
+  - transcript: {run: latest, event: question, count: 1}
+  - checkpoint:
+      run: latest
+      run_number: 2
+      phase: done
+      update_ops: 0
+      ticket_status_all_in: [matched_existing]
+  - report: {agent: agent-b, run: latest, writes: 0}

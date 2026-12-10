@@ -101,6 +101,8 @@ def checkpoint(ctx: Ctx, spec: dict[str, Any]) -> list[str]:
         if not cond:
             fails.append(f"checkpoint {rid}: {msg}")
 
+    if "run_number" in spec:
+        need(rid.endswith(f"-{spec['run_number']}"), f"run is {rid}, expected run number {spec['run_number']}")
     if "phase" in spec:
         need(cp["phase"] == spec["phase"], f"phase is {cp['phase']}, expected {spec['phase']}")
     if "update_ops" in spec:
@@ -178,7 +180,8 @@ def report(ctx: Ctx, spec: dict[str, Any]) -> list[str]:
     if "expected_file" in spec:  # {"Sheet:row": "status" or "status/CODE"} derived from docs/findings.md
         exp = _json(Path(spec["expected_file"]))
         got = {f"{r['sheet']}:{r['row']}": r["status"] + (f"/{r['code']}" if r.get("code") else "") for r in rep["rows"]}
-        diff = {k: (got.get(k), v) for k, v in exp.items() if got.get(k) != v}
+        # An expected value without "/CODE" checks the status only (for rows whose code the contract leaves open).
+        diff = {k: (got.get(k), v) for k, v in exp.items() if got.get(k) != v and not ("/" not in v and got.get(k, "").split("/")[0] == v)}
         extra = sorted(set(got) - set(exp))
         if diff or extra:
             fails.append(f"report {rid}: rows differ from {Path(spec['expected_file']).name}: {diff}; unexpected rows {extra}")
@@ -276,6 +279,19 @@ def proxy_calls_delta(ctx: Ctx, spec: dict[str, Any]) -> list[str]:
     if got is None:
         return ["proxy_calls_delta: no mcp assertion ran before it, or the proxy count was unavailable"]
     return [] if got == spec.get("equals", 0) else [f"proxy_calls_delta: {got} API call(s), expected {spec.get('equals', 0)}"]
+
+
+# `file` is accepted for contract section 9.1 compatibility (`file: audit`); the agent picks the report file.
+# The keys each kind understands, so a typo in a golden YAML fails the load instead of asserting nothing.
+SPEC_KEYS: dict[str, frozenset[str]] = {
+    "transcript": frozenset({"agent", "run", "event", "count", "where"}),
+    "checkpoint": frozenset({"run", "run_number", "phase", "update_ops", "ticket_ops", "update_status_all_in",
+                             "ticket_status_all_in", "has_ops_for", "no_ops_for", "ticket_serials", "serial_only_in_tickets"}),
+    "report": frozenset({"file", "agent", "run", "writes", "all", "fields", "counts", "rows", "expected_file", "rerun_of"}),
+    "server_log": frozenset({"rule", "run"}),
+    "mcp": frozenset({"role", "tool", "args", "expect", "each_marker_count"}),
+    "proxy_calls_delta": frozenset({"equals"}),
+}
 
 
 CHECKERS: dict[str, Callable[[Ctx, Any], list[str]]] = {

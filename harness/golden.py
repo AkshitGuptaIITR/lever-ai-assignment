@@ -89,6 +89,12 @@ def _parse_task(path: Path) -> Task:
         (kind, spec), = raw.items()
         if kind not in ASSERTION_KINDS:
             raise bad(f"assert {i}: unknown kind '{kind}' (allowed: {sorted(ASSERTION_KINDS)})")
+        if kind != "exit_code":
+            from .assertions import SPEC_KEYS
+
+            if not isinstance(spec, dict) or set(spec) - SPEC_KEYS[kind]:
+                extra = sorted(set(spec) - SPEC_KEYS[kind]) if isinstance(spec, dict) else spec
+                raise bad(f"assert {i}: '{kind}' does not understand {extra}; allowed keys {sorted(SPEC_KEYS[kind])}")
         asserts.append((kind, spec))
     if not asserts:
         raise bad("a task needs at least one assertion")

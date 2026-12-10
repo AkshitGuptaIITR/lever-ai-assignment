@@ -1,0 +1,16 @@
+# Assertions on task 01's report: the refusals and what each one names as the fix.
+id: "02"
+name: a-refusals
+assert:
+  - report:
+      agent: agent-a
+      run: latest
+      rows:
+        - {sheet: Locations, row: 4, status: skipped_with_reason, code: MISSING_REQUIRED_FIELD}
+        - {sheet: Users, row: 10, status: skipped_with_reason, code: MISSING_REQUIRED_FIELD}
+        - {sheet: Users, row: 23, status: skipped_with_reason, code: MISSING_REQUIRED_FIELD}
+        - {sheet: Users, row: 9, status: skipped_with_reason, code: CONFLICT}
+        - {sheet: Users, row: 11, status: skipped_with_reason, hint_contains: "India > Engineering"}
+        - {sheet: Entities, row: 2, status: skipped_with_reason, code: GLPI_RIGHT_MISSING}
+        - {sheet: Entities, row: 3, status: skipped_with_reason, code: GLPI_RIGHT_MISSING}
+        - {sheet: Entities, row: 4, status: matched_existing}

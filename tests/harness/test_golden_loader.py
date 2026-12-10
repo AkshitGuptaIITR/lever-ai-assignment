@@ -70,6 +70,8 @@ def test_assert_only_task_is_allowed(tmp_path):
         ('id: "01"\nname: x\nsteps:\n  - run: [a]\n    extra: 1\nassert:\n  - exit_code: 0\n', "keys must be"),
         ('id: "01"\nname: x\nrequires: seed\nassert:\n  - exit_code: 0\n', "'requires'"),
         ("id: [unclosed\n", "not valid YAML"),
+        ('id: "01"\nname: x\nassert:\n  - checkpoint: {phse: done}\n', "does not understand ['phse']"),
+        ('id: "01"\nname: x\nassert:\n  - transcript: 5\n', "does not understand"),
     ],
 )
 def test_malformed_files_fail_the_load_and_name_the_file(tmp_path, text, fragment):

@@ -1,0 +1,15 @@
+# Agent B declined: one question, nothing written, and the plan has the op count of the chosen contract 8.1 column.
+id: "04"
+name: b-decline
+requires: [seed_computers]
+steps:
+  - run: [python, -m, agents.agent_b, run, --csv, inventory.csv, --answer, "no", --state-dir, "{state}"]
+    expect_exit: 2
+assert:
+  - transcript: {run: latest, event: question, count: 1}
+  - checkpoint:
+      run: latest
+      phase: declined
+      # Decision pending (contract v3.1): 18 if T1 proves location scope, 16 if it fails closed.
+      update_ops: 16
+  - report: {agent: agent-b, run: latest, writes: 0}

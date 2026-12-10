@@ -1,0 +1,21 @@
+# Agent B is hard-killed mid-updates, then mid-tickets, then resumed to the end (contract section 11 gate).
+id: "06"
+name: b-kill-resume
+requires: [seed_computers]
+steps:
+  - run: [python, -m, agents.agent_b, run, --csv, inventory.csv, --answer, "yes", --state-dir, "{state}"]
+    kill_on: {event: op_start, n: 6}
+  - run: [python, -m, agents.agent_b, run, --csv, inventory.csv, --state-dir, "{state}"]
+    kill_on: {event: op_start, match: "ticket-", n: 1}
+  - run: [python, -m, agents.agent_b, run, --csv, inventory.csv, --state-dir, "{state}"]
+    expect_exit: 0
+assert:
+  - transcript: {run: latest, event: question, count: 1}
+  - checkpoint:
+      run: latest
+      phase: done
+      update_status_all_in: [applied, already_applied]
+      ticket_status_all_in: [applied, matched_existing, followup_added]
+  - mcp: {role: inventory, tool: list_discrepancy_tickets, each_marker_count: 1}
+  - report: {agent: agent-b, run: latest, all: "match == true"}
+  - server_log: {rule: forwarded_puts_per_op}

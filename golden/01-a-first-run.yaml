@@ -1,0 +1,13 @@
+# Agent A, first run on the seeded GLPI. Expected rows come from docs/findings.md "Expected outcome per row".
+id: "01"
+name: a-first-run
+steps:
+  - run: [python, -m, agents.agent_a, run, --workbook, workbook.xlsx]
+    expect_exit: 0
+assert:
+  - exit_code: 0
+  - report:
+      agent: agent-a
+      run: latest
+      counts: {created: 26, matched_existing: 14, skipped_with_reason: 14, unknown: 0, rows: 54}
+      expected_file: golden/expected/a-first-run.json
