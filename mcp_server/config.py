@@ -83,6 +83,10 @@ class Credentials:
     def __repr__(self) -> str:  # never let a stray print or log line show a token
         return "Credentials(app_token=[REDACTED], api_token=[REDACTED])"
 
+    def secrets(self) -> list[str]:
+        """The values this process may mask: its own app token and its own role's token, nothing else."""
+        return [self.app_token, self.api_token]
+
 
 def _read_env_file(path: Path) -> dict[str, str]:
     try:

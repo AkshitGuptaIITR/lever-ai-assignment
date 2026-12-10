@@ -16,7 +16,7 @@ from mcp.client.client import Client
 
 from mcp_server.app import AppContext, build_server
 from mcp_server.backend.legacy_rest import LegacyRestBackend
-from mcp_server.client import McpToolClient
+from mcp_server.client import CLIENT_MARGIN_S, McpToolClient
 from mcp_server.config import Config, load_credentials
 from mcp_server.logsetup import JsonlLog
 from mcp_server.version import read_version
@@ -40,8 +40,8 @@ def connect_inprocess(
         if tool_budget_s is not None:
             env["GLPI_MCP_TOOL_BUDGET_S"] = str(tool_budget_s)
         config = Config.from_env(env)
-        log = JsonlLog(Path(log_file))
         creds = credentials or load_credentials(role)
+        log = JsonlLog(Path(log_file), secrets=creds.secrets())
         backend = LegacyRestBackend(config, creds, log, transport=transport)
         app = AppContext(config=config, log=log, version=read_version(), backend=backend)
         await app.startup()
@@ -53,6 +53,8 @@ def connect_inprocess(
             await app.shutdown()
             log.close()
 
-    client = McpToolClient(factory)
+    # Decision (audit 14): the client waits budget + 60 s, as the launched client does, not the 360 s default.
+    timeout = None if tool_budget_s is None else tool_budget_s + CLIENT_MARGIN_S
+    client = McpToolClient(factory, timeout_s=timeout)
     client.app = holder.get("app")  # type: ignore[attr-defined]
     return client

@@ -10,8 +10,8 @@ from pathlib import Path
 from typing import Any, Iterable
 
 # Decision: reuse the Lead's masking rather than keep a second copy, so a transcript and a server
-# log can never disagree about what counts as a secret.
-from agents.common.transcript import mask, secret_values
+# log can never disagree about how a secret is replaced.
+from agents.common.transcript import mask
 
 REDACTED = "[REDACTED]"
 EVENTS = frozenset({"startup", "http", "write_forwarded", "reinit", "tool", "error", "shutdown"})
@@ -23,9 +23,12 @@ def default_log_path(role: str) -> Path:
 
 
 class JsonlLog:
-    def __init__(self, path: Path, secrets: Iterable[str] | None = None) -> None:
+    def __init__(self, path: Path, secrets: Iterable[str]) -> None:
         self.path = path
-        self._secrets = list(secret_values() if secrets is None else secrets)
+        # Decision: the caller names the secrets to mask (Credentials.secrets(): its own app token and its own
+        # role's token). This module never looks at the environment or the env file, so a server for one role
+        # never loads the other role's token (contract section 2).
+        self._secrets = list(secrets)
         self._lock = threading.Lock()
         path.parent.mkdir(parents=True, exist_ok=True)
         # Unbuffered, one write per line: a kill leaves whole lines and at most one torn tail.
