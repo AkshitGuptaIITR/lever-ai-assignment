@@ -1,0 +1,41 @@
+{
+  "empty": {
+    "result": {
+      "empty_verified": true,
+      "tickets": [],
+      "total": 0
+    },
+    "status": "ok"
+  },
+  "ok": {
+    "result": {
+      "empty_verified": false,
+      "tickets": [
+        {
+          "followups": [
+            {
+              "id": 3,
+              "items_marker": "RECONITEMS-00112233445566aa"
+            }
+          ],
+          "id": 16,
+          "items_markers": [
+            "RECONITEMS-fedcba9876543210"
+          ],
+          "kind": "duplicate_serial",
+          "marker": "RECONKEY-0123456789abcdef",
+          "title": "Inventory discrepancy: duplicate_serial"
+        }
+      ],
+      "total": 1
+    },
+    "status": "ok"
+  },
+  "refused_upstream": {
+    "code": "UPSTREAM_UNAVAILABLE",
+    "details": {},
+    "reason": "GET /Location: 502 injected_502; gave up after 4 attempts",
+    "resolve_hint": "retry the call",
+    "status": "refused"
+  }
+}

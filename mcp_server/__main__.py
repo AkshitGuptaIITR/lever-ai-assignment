@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import sys
 import threading
 
@@ -21,7 +22,10 @@ def _watch_stdin(server: uvicorn.Server) -> None:
     the parent, because on Windows that call terminates the target process.
     """
     try:
-        while sys.stdin.buffer.read(4096):
+        # Decision: os.read on the raw descriptor, not sys.stdin.buffer.read. A daemon thread
+        # blocked inside the buffered reader's lock crashes the interpreter at shutdown on Windows
+        # (exit code 0xC0000005) when startup fails before stdin ever reaches EOF.
+        while os.read(sys.stdin.fileno(), 4096):
             pass
     except (OSError, ValueError):
         pass
@@ -52,7 +56,8 @@ def main() -> int:
     finally:
         log.emit("shutdown")
         log.close()
-    return 0
+    # uvicorn's own convention: 3 when startup failed (the session or the entity did not open).
+    return 0 if server.started else 3
 
 
 if __name__ == "__main__":

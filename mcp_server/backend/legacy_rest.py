@@ -235,7 +235,7 @@ class LegacyRestBackend:
                 )
             await self._sleep(BACKOFF_S[transient - 1])
 
-    async def _confirm_empty(self, scope: Scope, st: _Call) -> str:
+    async def _confirm_empty(self, scope: Scope | None, st: _Call) -> str:
         """After an empty read: 'ok', 'expired' or 'wrong_scope' (contract section 3).
 
         The check runs after the read, never before: an expired token stays expired until a new
@@ -248,6 +248,8 @@ class LegacyRestBackend:
         session = body.get("session")
         if not isinstance(session, dict):
             return "expired"
+        if scope is None:
+            return "ok"  # the session's default scope was used, so there is no scope of ours to confirm
         entity, recursive = scope
         if entity != "all":
             if session.get("glpiactive_entity") != entity:
@@ -258,7 +260,7 @@ class LegacyRestBackend:
         return "ok"
 
     async def _page_through(
-        self, path: str, params: dict[str, Any], scope: Scope, st: _Call
+        self, path: str, params: dict[str, Any], scope: Scope | None, st: _Call
     ) -> tuple[list[dict[str, Any]], bool]:
         """Every page to the Content-Range total. Returns (rows, expired_mid_listing)."""
         rows: list[dict[str, Any]] = []
@@ -283,7 +285,7 @@ class LegacyRestBackend:
             start += len(page)
         return rows, False
 
-    async def _list(self, path: str, params: dict[str, Any], scope: Scope) -> ListResult:
+    async def _list(self, path: str, params: dict[str, Any], scope: Scope | None) -> ListResult:
         st = _Call()
         for _ in range(MAX_REINITS + 2):
             rows, expired_mid = await self._page_through(path, params, scope, st)
@@ -343,7 +345,16 @@ class LegacyRestBackend:
     async def entity_tree(self, *, refresh: bool = False) -> list[EntityNode]:
         if self._tree is not None and not refresh:
             return self._tree
-        result = await self.list_items("Entity", ALL_ENTITIES)
+        try:
+            result = await self.list_items("Entity", ALL_ENTITIES)
+        except BackendError as exc:
+            if exc.code not in ("OUT_OF_SCOPE", "GLPI_RIGHT_MISSING"):
+                raise
+            # Decision: a profile that cannot make "all" entities active (inventory.bot, live check
+            # T7/launcher test) reads the tree under the session's default scope, which for both
+            # bots is their profile's whole visible tree (recursive; observed in T7).
+            self._scope = None
+            result = await self._list("/Entity", {}, None)
         nodes = []
         for row in result.items:
             complete = str(row.get("completename") or row.get("name") or "")

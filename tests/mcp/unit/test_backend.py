@@ -465,6 +465,19 @@ def test_entity_tree_builds_nodes_and_caches(rig):
     assert by_id[4].ancestors == ("Root entity", "Acme", "India")
 
 
+def test_entity_tree_falls_back_to_the_default_scope_when_all_entities_cannot_be_made_active(rig):
+    rig.mock.data["Entity"] = [{"id": 4, "name": "Engineering", "completename": "Root entity > Acme > India > Engineering", "entities_id": 2}]
+    rig.mock.script("POST", "/changeActiveEntities", jr(200, False))
+
+    async def go():
+        await rig.backend.open()
+        return await rig.backend.entity_tree()
+
+    nodes = run(go())
+    assert [n.id for n in nodes] == [4]
+    assert rig.mock.count("POST", "/changeActiveEntities") == 1  # asked once, refused, then no scope call
+
+
 # --- entity paths ----------------------------------------------------------------------------
 
 SESSION = "Root > Acme > India > Engineering"

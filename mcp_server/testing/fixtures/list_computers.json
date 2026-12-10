@@ -1,0 +1,35 @@
+{
+  "empty": {
+    "result": {
+      "computers": [],
+      "empty_verified": true,
+      "total": 0
+    },
+    "status": "ok"
+  },
+  "ok": {
+    "result": {
+      "computers": [
+        {
+          "entity_path": "Root > Acme > India > Engineering",
+          "id": 23,
+          "locations_id": 9,
+          "name": "ENG-LT-023",
+          "serial": "5CG2461X08",
+          "states_id": 1,
+          "users_id": 12
+        }
+      ],
+      "empty_verified": false,
+      "total": 1
+    },
+    "status": "ok"
+  },
+  "refused_upstream": {
+    "code": "UPSTREAM_UNAVAILABLE",
+    "details": {},
+    "reason": "GET /Location: 502 injected_502; gave up after 4 attempts",
+    "resolve_hint": "retry the call",
+    "status": "refused"
+  }
+}
