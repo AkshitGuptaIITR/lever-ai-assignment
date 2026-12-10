@@ -29,6 +29,7 @@ Every area builds against this file. Facts and the user's decisions (D1-D8) are 
 | Credentials | `GLPI_ENV_FILE`, so worktrees share one credentials file without copying it (§2). | 12 |
 | Agents | Both agents are deterministic Python programs, not LLM-driven (§9). | 13 |
 | Agent A report code | `DUPLICATE_ROW` for a row skipped as a duplicate of an earlier row (§7). Added 2026-12-10 on the Agent A teammate's question; not one of the design's 13 deltas. | - |
+| Agent A duplicates | A later row that adds a non-blank cell an earlier same-key row lacks makes the whole group `AMBIGUOUS` (§7). Clarified 2026-12-10, same source. | - |
 
 **Still to come in v3.1** (after step 3.2c): the T1-T10 results go into `docs/findings.md`, and this file picks one column of §8.1 for the golden tasks to assert.
 
@@ -369,6 +370,7 @@ A tool is registered only if the process's role has it in `ROLE_TOOLS`. Tools ou
   2. **Duplicate key in the same sheet:**
      - A later row that equals an earlier row on every non-blank cell (identical, or a subset) is skipped as a "duplicate of row N", with report code `DUPLICATE_ROW`. This is an agent-side code: no tool returns it, so it is not in the §3 table. The report's `code` field holds either a §3 code or `DUPLICATE_ROW`.
      - Rows with the same key that **conflict** on any non-blank cell are all skipped with `AMBIGUOUS`, naming every row.
+     - A later row that **adds** a non-blank cell which an earlier row with the same key lacks is neither a subset nor a conflict. The group is treated as a conflict: all its rows are skipped with `AMBIGUOUS`, naming every row. Creating the earlier row and then merging the later one would fill a blank from a nearby row, or give a `CONFLICT` that depends on row order. (Clarified 2026-12-10 on the Agent A teammate's question.)
   3. **The entity path** resolves exactly and lies within the session subtree.
   4. **References resolve:** parent location or category, profile, supplier type.
   5. **Entities rows only:** look up `Parent path > Name` in `list_entity_tree`.
