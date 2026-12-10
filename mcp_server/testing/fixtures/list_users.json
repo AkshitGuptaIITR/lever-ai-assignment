@@ -1,0 +1,42 @@
+{
+  "empty": {
+    "result": {
+      "empty_verified": true,
+      "total": 0,
+      "users": []
+    },
+    "status": "ok"
+  },
+  "ok": {
+    "result": {
+      "empty_verified": false,
+      "total": 1,
+      "users": [
+        {
+          "active": true,
+          "authorizations": [
+            {
+              "entity_path": "Root > Acme > India > Engineering",
+              "profile": "Self-Service",
+              "profile_id": 1,
+              "recursive": false
+            }
+          ],
+          "email": "a@example.com",
+          "first_name": "Aditya",
+          "id": 7,
+          "last_name": "Kulkarni",
+          "login": "aditya.kulkarni"
+        }
+      ]
+    },
+    "status": "ok"
+  },
+  "refused_upstream": {
+    "code": "UPSTREAM_UNAVAILABLE",
+    "details": {},
+    "reason": "GET /Location: 502 injected_502; gave up after 4 attempts",
+    "resolve_hint": "retry the call",
+    "status": "refused"
+  }
+}

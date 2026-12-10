@@ -1,0 +1,68 @@
+warning: `VIRTUAL_ENV=D:\Software Development\assignment-pack\.venv` does not match the project environment path `.venv` and will be ignored; use `--active` to target the active environment instead
+============================= test session starts =============================
+platform win32 -- Python 3.11.8, pytest-9.2.0, pluggy-1.7.0 -- D:\wt\mcp\.venv\Scripts\python.exe
+cachedir: .pytest_cache
+rootdir: D:\wt\mcp
+configfile: pytest.ini
+plugins: anyio-4.16.0
+collecting ... collected 23 items
+
+tests/mcp/unit/test_skeleton.py::test_registration_lists_exactly_the_role_map[onboarding] PASSED [  4%]
+tests/mcp/unit/test_skeleton.py::test_registration_lists_exactly_the_role_map[inventory] PASSED [  8%]
+tests/mcp/unit/test_skeleton.py::test_registration_inventory_cannot_call_ensure_user PASSED [ 13%]
+tests/mcp/unit/test_skeleton.py::test_registration_onboarding_cannot_call_update_computer PASSED [ 17%]
+tests/mcp/unit/test_skeleton.py::test_registration_unknown_tool_name_is_our_envelope_not_the_sdks PASSED [ 21%]
+tests/mcp/unit/test_skeleton.py::test_registration_unknown_role_stops_startup PASSED [ 26%]
+tests/mcp/unit/test_skeleton.py::test_main_exits_2_for_an_unknown_role PASSED [ 30%]
+tests/mcp/unit/test_skeleton.py::test_role_map_is_consistent_with_the_registry PASSED [ 34%]
+tests/mcp/unit/test_skeleton.py::test_every_role_that_can_write_can_also_read_back_through_the_paired_tool PASSED [ 39%]
+tests/mcp/unit/test_skeleton.py::test_version_endpoint_returns_the_git_commit PASSED [ 43%]
+tests/mcp/unit/test_skeleton.py::test_version_outside_a_git_checkout_is_null_not_invented PASSED [ 47%]
+tests/mcp/unit/test_skeleton.py::test_wrapper_missing_required_is_MISSING_REQUIRED_FIELD PASSED [ 52%]
+tests/mcp/unit/test_skeleton.py::test_wrapper_blank_required_is_MISSING_REQUIRED_FIELD_and_reported_before_a_type_error PASSED [ 56%]
+tests/mcp/unit/test_skeleton.py::test_wrapper_wrong_type_unknown_value_and_unknown_argument_are_INVALID_VALUE PASSED [ 60%]
+tests/mcp/unit/test_skeleton.py::test_wrapper_turns_an_exception_into_INTERNAL_without_leaking_it PASSED [ 65%]
+tests/mcp/unit/test_skeleton.py::test_wrapper_rejects_a_malformed_envelope PASSED [ 69%]
+tests/mcp/unit/test_skeleton.py::test_wrapper_budget_before_a_write_is_UPSTREAM_UNAVAILABLE PASSED [ 73%]
+tests/mcp/unit/test_skeleton.py::test_wrapper_budget_after_a_write_is_unknown_not_failed PASSED [ 78%]
+tests/mcp/unit/test_skeleton.py::test_wrapper_serialises_calls_under_one_lock PASSED [ 82%]
+tests/mcp/unit/test_skeleton.py::test_config_defaults_and_bad_numbers PASSED [ 86%]
+tests/mcp/unit/test_skeleton.py::test_credentials_read_only_the_roles_own_token_and_never_repr_it PASSED [ 91%]
+tests/mcp/unit/test_skeleton.py::test_server_log_masks_credential_values PASSED [ 95%]
+tests/mcp/unit/test_skeleton.py::test_server_log_refuses_an_unknown_event PASSED [100%]
+
+=================================== PASSES ====================================
+_____________ test_registration_inventory_cannot_call_ensure_user _____________
+------------------------------ Captured log call ------------------------------
+WARNING  client:session.py:1133 Tool ensure_user not listed by server, cannot validate any structured content
+__________ test_registration_onboarding_cannot_call_update_computer ___________
+------------------------------ Captured log call ------------------------------
+WARNING  client:session.py:1133 Tool update_computer not listed by server, cannot validate any structured content
+______ test_registration_unknown_tool_name_is_our_envelope_not_the_sdks _______
+------------------------------ Captured log call ------------------------------
+WARNING  client:session.py:1133 Tool no_such_tool not listed by server, cannot validate any structured content
+=========================== short test summary info ===========================
+PASSED tests/mcp/unit/test_skeleton.py::test_registration_lists_exactly_the_role_map[onboarding]
+PASSED tests/mcp/unit/test_skeleton.py::test_registration_lists_exactly_the_role_map[inventory]
+PASSED tests/mcp/unit/test_skeleton.py::test_registration_inventory_cannot_call_ensure_user
+PASSED tests/mcp/unit/test_skeleton.py::test_registration_onboarding_cannot_call_update_computer
+PASSED tests/mcp/unit/test_skeleton.py::test_registration_unknown_tool_name_is_our_envelope_not_the_sdks
+PASSED tests/mcp/unit/test_skeleton.py::test_registration_unknown_role_stops_startup
+PASSED tests/mcp/unit/test_skeleton.py::test_main_exits_2_for_an_unknown_role
+PASSED tests/mcp/unit/test_skeleton.py::test_role_map_is_consistent_with_the_registry
+PASSED tests/mcp/unit/test_skeleton.py::test_every_role_that_can_write_can_also_read_back_through_the_paired_tool
+PASSED tests/mcp/unit/test_skeleton.py::test_version_endpoint_returns_the_git_commit
+PASSED tests/mcp/unit/test_skeleton.py::test_version_outside_a_git_checkout_is_null_not_invented
+PASSED tests/mcp/unit/test_skeleton.py::test_wrapper_missing_required_is_MISSING_REQUIRED_FIELD
+PASSED tests/mcp/unit/test_skeleton.py::test_wrapper_blank_required_is_MISSING_REQUIRED_FIELD_and_reported_before_a_type_error
+PASSED tests/mcp/unit/test_skeleton.py::test_wrapper_wrong_type_unknown_value_and_unknown_argument_are_INVALID_VALUE
+PASSED tests/mcp/unit/test_skeleton.py::test_wrapper_turns_an_exception_into_INTERNAL_without_leaking_it
+PASSED tests/mcp/unit/test_skeleton.py::test_wrapper_rejects_a_malformed_envelope
+PASSED tests/mcp/unit/test_skeleton.py::test_wrapper_budget_before_a_write_is_UPSTREAM_UNAVAILABLE
+PASSED tests/mcp/unit/test_skeleton.py::test_wrapper_budget_after_a_write_is_unknown_not_failed
+PASSED tests/mcp/unit/test_skeleton.py::test_wrapper_serialises_calls_under_one_lock
+PASSED tests/mcp/unit/test_skeleton.py::test_config_defaults_and_bad_numbers
+PASSED tests/mcp/unit/test_skeleton.py::test_credentials_read_only_the_roles_own_token_and_never_repr_it
+PASSED tests/mcp/unit/test_skeleton.py::test_server_log_masks_credential_values
+PASSED tests/mcp/unit/test_skeleton.py::test_server_log_refuses_an_unknown_event
+============================= 23 passed in 2.65s ==============================

@@ -1,0 +1,97 @@
+== T1: T1 location scope as inventory.bot (location right 0)
+  - GET /Location: 403 ERROR_RIGHT_MISSING
+  - GET /Location/12 (Berlin Office): 200 ok
+  - Computer search options that mention location or entity: {'3': 'Location', '106': 'Location code', '107': 'Location alias', '93': 'Location comments', '80': 'Entity', '139': 'Location'}
+  - search Computer id=33 showing option 3 (location) and 80 (entity): data=[{'1': 'ENG-LT-033', '80': 'Root entity > Acme > India > Engineering', '3': 'Berlin Office', '2': 33}]
+  - PUT locations_id=Floor 4 Lab (id 10, in scope): Applied ; stored locations_id afterwards=10
+  - PUT locations_id=Berlin Office (id 12, out of scope): Applied ; stored locations_id afterwards=12
+  - PUT locations_id=nonexistent (id 99999): Applied ; stored locations_id afterwards=99999
+  cleanup Computer #49 as inventory: removed
+  verdict: FAIL - GLPI accepts an out-of-scope locations_id on PUT, and nothing else observed proves scope. Fail closed: no location is provable (contract 8.1 'T1 fails' column).
+
+== T2: T2 PUT states_id/locations_id the bot cannot read
+  - PUT states_id=2 and locations_id=10 in one request: Applied 
+  - stored: states_id=2 locations_id=10
+  cleanup Computer #50 as inventory: removed
+  verdict: PASS - update_computer can write both foreign keys it cannot read.
+
+== T3: T3 changeActiveEntities default recursion
+  - POST changeActiveEntities {entities_id: 1} (no is_recursive): 200
+  - session afterwards: {'active_entity': 1, 'recursive_flag': False, 'active_entities_count': 1}
+  - POST changeActiveEntities {entities_id: 1, is_recursive: true}: 200
+  - session afterwards: {'active_entity': 1, 'recursive_flag': True, 'active_entities_count': 6}
+  verdict: PASS - The default is NOT recursive (one active entity); the backend sends is_recursive explicitly either way, so nothing depends on it.
+
+== T4: T4 default page size and Content-Range
+  - GET /User with no range (User as onboarding): status=206 rows=15 Content-Range=0-14/33
+  - GET /User?range=0-9: status=206 rows=10 Content-Range=0-9/33
+  - GET /User?range=0-99: status=200 rows=33 Content-Range=0-32/33
+  - GET /Computer with no range (Computer as inventory): status=206 rows=15 Content-Range=0-14/40
+  - GET /Computer?range=0-9: status=206 rows=10 Content-Range=0-9/40
+  - GET /Computer?range=0-99: status=200 rows=40 Content-Range=0-39/40
+  verdict: PASS - informational: a partial page is 206 with Content-Range, as designed; the backend pages to the total and never assumes a size.
+
+== T5: T5 ticket content encoding
+  - sent:   'RECONKEY-0123456789abcdef | a > b < c & d \'q\' "z"'
+  - by id:  'RECONKEY-0123456789abcdef | a > b < c & d \'q\' "z"'
+  - listed: 'RECONKEY-0123456789abcdef | a > b < c & d \'q\' "z"'
+  cleanup Ticket #24 as onboarding: removed
+  verdict: PASS - GLPI stores ticket content unchanged; the markers are hex only, so exact comparison works either way.
+
+== T6: T6 granting profiles as onboarding.bot
+  - profile 1 Self-Service: rights not covered by the bot's profile 9 (profile, bot): none
+  - profile 6 Technician: rights not covered by the bot's profile 9 (profile, bot): none
+  - profile 3 Admin: rights not covered by the bot's profile 9 (profile, bot): none
+  - Self-Service (profile 1) at Acme, recursive, in one POST /User: HTTP success, authorizations=[{'profiles_id': 1, 'entities_id': 1, 'is_recursive': 1}] -> granted
+    prediction from the rights comparison: grantable; matches the observation: True
+  - Technician (profile 6) at Acme, recursive, in one POST /User: HTTP success, authorizations=[{'profiles_id': 1, 'entities_id': 1, 'is_recursive': 1}] -> NOT GRANTED (silently replaced)
+    prediction from the rights comparison: grantable; matches the observation: False
+    same grant as a separate POST /Profile_User: NotApplied ERROR_GLPI_ADD GLPI answered ERROR_GLPI_ADD: You don't have permission to perform this action.
+  - Admin (profile 3) at Acme, recursive, in one POST /User: HTTP success, authorizations=[{'profiles_id': 3, 'entities_id': 1, 'is_recursive': 1}] -> granted
+    prediction from the rights comparison: grantable; matches the observation: True
+  cleanup User #61 as onboarding: removed
+  cleanup User #60 as onboarding: removed
+  cleanup User #59 as onboarding: removed
+  verdict: FAIL - not granted: ['Technician']. GLPI answers the one-POST create with success and silently gives the user the default profile instead, so ensure_user must read the authorization back and refuse. The integer-rights comparison above does NOT predict it (it called Technician grantable), so the readback is the only reliable detector.
+
+== T7: T7 profile rights from getFullSession
+  - onboarding: alive=True profile='Onboarding admin' active_entity=0 recursive=True
+    integer rights by can_create key: {'entity': 33, 'location': 23, 'group': 119, 'user': 7199, 'supplier': 127, 'category': 23}
+    can_create (always all six keys): {'entity': False, 'location': True, 'group': True, 'user': True, 'supplier': True, 'category': True}
+  - inventory: alive=True profile='Inventory technician' active_entity=4 recursive=True
+    integer rights by can_create key: {'entity': 33, 'location': 0, 'group': 1, 'user': 1055, 'supplier': 96, 'category': 0}
+    can_create (always all six keys): {'entity': False, 'location': False, 'group': False, 'user': True, 'supplier': False, 'category': False}
+  verdict: PASS - the rights are exposed as integers and match the seed's profile table; can_create is derivable for both roles.
+
+== T8: T8 expand_dropdowns names as inventory.bot
+  - computers read: raw=40 expanded=40
+  - states_id -> name: {1: 'Certified 2026-Q4', 2: 'In use', 3: 'In repair', 4: 'Retired'}; ids without a usable name: []
+  - locations_id -> name: {9: 'Floor 3 Lab', 10: 'Floor 4 Lab', 12: 'Berlin Office'}; ids without a usable name: []
+  verdict: PASS - names for states 1-4 and locations 9, 10 and 12 come back, so resolve_computer_values can build its maps from paired reads.
+
+== T9: T9 user + authorization in one POST
+  - user #62 authorizations: [{'profiles_id': 1, 'entities_id': 4, 'is_recursive': 0}]
+  - user without any authorization (#63) listed under Root recursive: True; user with one (#62) listed: True
+  - user without any authorization (#63) listed under Engineering (4) not recursive: False; user with one (#62) listed: True
+  - user without any authorization (#63) listed under Acme (1) recursive: False; user with one (#62) listed: True
+  cleanup User #63 as onboarding: removed
+  cleanup User #62 as onboarding: removed (the delete answer was lost; a read now finds nothing)
+  verdict: PASS - one POST created the user and its authorization.
+
+== T10: T10 ITILFollowup as inventory.bot
+  - POST /ITILFollowup: Applied 
+  - GET /Ticket/25/ITILFollowup: 1 followup(s), empty_verified=False, markers seen=[True]
+  cleanup Ticket #25 as onboarding: removed
+  verdict: PASS - a followup can be added and listed under its ticket.
+
+== summary
+T1: FAIL
+T2: PASS
+T3: PASS
+T4: PASS
+T5: PASS
+T6: FAIL
+T7: PASS
+T8: PASS
+T9: PASS
+T10: PASS

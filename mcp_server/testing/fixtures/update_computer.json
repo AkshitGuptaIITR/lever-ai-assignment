@@ -1,0 +1,61 @@
+{
+  "ok": {
+    "readback": {
+      "child_checked": null,
+      "entity_path": "Root > Acme > India > Engineering",
+      "fields_match": true,
+      "id": 23,
+      "listed": true
+    },
+    "result": {
+      "changed": [
+        "states_id"
+      ],
+      "computer_id": 23,
+      "outcome": "applied"
+    },
+    "status": "ok"
+  },
+  "ok_already_applied": {
+    "result": {
+      "changed": [],
+      "computer_id": 23,
+      "outcome": "already_applied"
+    },
+    "status": "ok"
+  },
+  "refused_conflict": {
+    "code": "CONFLICT",
+    "details": {
+      "current": 4,
+      "field": "states_id"
+    },
+    "reason": "states_id is 4, neither the expected 1 nor the target 2",
+    "resolve_hint": "re-plan against the current value",
+    "status": "refused"
+  },
+  "refused_not_found": {
+    "code": "NOT_FOUND",
+    "details": {
+      "field": "users_id"
+    },
+    "reason": "user 'kiran.naidu' does not exist in scope",
+    "resolve_hint": "run Agent A first, or correct the login",
+    "status": "refused"
+  },
+  "refused_out_of_scope": {
+    "code": "OUT_OF_SCOPE",
+    "details": {
+      "field": "locations_id"
+    },
+    "reason": "locations_id 10 is not proven to be in scope",
+    "resolve_hint": "a location cannot be proven in scope as inventory.bot (T1)",
+    "status": "refused"
+  },
+  "unknown": {
+    "glpi_id": 23,
+    "reason": "504 injected_timeout after PUT /Computer/23",
+    "safe_to_retry": true,
+    "status": "unknown"
+  }
+}

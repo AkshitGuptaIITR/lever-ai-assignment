@@ -1,0 +1,36 @@
+{
+  "ok": {
+    "result": {
+      "can_create": {
+        "category": true,
+        "entity": false,
+        "group": true,
+        "location": true,
+        "supplier": true,
+        "user": true
+      },
+      "entity_path": "Root > Acme",
+      "profile": "Onboarding admin",
+      "role": "onboarding",
+      "writes": 0
+    },
+    "status": "ok"
+  },
+  "ok_inventory": {
+    "result": {
+      "can_create": {
+        "category": false,
+        "entity": false,
+        "group": false,
+        "location": false,
+        "supplier": false,
+        "user": true
+      },
+      "entity_path": "Root > Acme > India > Engineering",
+      "profile": "Inventory technician",
+      "role": "inventory",
+      "writes": 0
+    },
+    "status": "ok"
+  }
+}
