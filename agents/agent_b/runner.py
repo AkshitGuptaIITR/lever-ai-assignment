@@ -190,9 +190,24 @@ def _body(cfg, csv_file, client, rec: _Recorder, log_file, stdin, out, err) -> i
 
     res = finalise(cp, call, rec.emit)
 
-    computers_after = adapters.computers_from(call("list_computers", {}))
-    tickets_after = adapters.tickets_from(call("list_discrepancy_tickets", {}))
-    writes = adapters.session_writes(call("session_info", {})) - writes0
+    try:
+        computers_after = adapters.computers_from(call("list_computers", {}))
+        tickets_after = adapters.tickets_from(call("list_discrepancy_tickets", {}))
+        writes = adapters.session_writes(call("session_info", {})) - writes0
+    except adapters.ToolProblem as exc:
+        if not res.done:
+            raise  # ops are still unknown: the run is unfinished and the error path says so
+        # Decision: finalise is complete and the checkpoint is `done`; only the audit readback failed. The exit
+        # code stays 1 (Lead decision) but the console line says what is and is not missing, so exit 1 is not
+        # read as a failed finalise. A rerun starts run n+1, finds nothing to change, and writes its own audit.
+        counts = ", ".join(f"{k} {v}" for k, v in sorted(cp.counts().items()))
+        # Decision: the transcript's event set is closed (agents/common is Lead-owned), so this is a report_written
+        # event of kind audit_failed with no path.
+        rec.emit("report_written", path=None, kind="audit_failed", reason=str(exc)[:200])
+        print(f"run {run_id}: finalise is complete, the checkpoint is done (ops {counts}); only the audit report is "
+              f"missing because the readback failed. Rerun to produce it; nothing will be applied twice.", file=out)
+        print(f"error: audit readback failed: {exc}", file=err)
+        return EXIT_INTERNAL
     rep = audit.build_audit(
         run_id=run_id, entity_path=path, phase=cp.phase, ops=cp.ops_plan,
         op_status={o["op_id"]: cp.status(o["op_id"]) for o in cp.ops_plan},

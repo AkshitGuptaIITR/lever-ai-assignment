@@ -305,3 +305,30 @@ def test_the_report_assertion_can_check_the_written_not_matching_count(h, tmp_pa
     assert check(ctx, "report", {"agent": "agent-b", "fields": {"written_not_matching": 1}}) == []
     (msg,) = check(ctx, "report", {"agent": "agent-b", "fields": {"written_not_matching": 0}})
     assert "written_not_matching is 1, expected 0" in msg
+
+
+def test_audit_readback_failure_after_done_says_finalise_is_complete(h):
+    real = h.glpi.call
+    seen = {"list_computers": 0}
+
+    def broken(tool, args):
+        if tool == "list_computers":
+            seen["list_computers"] += 1
+            if seen["list_computers"] == 2:  # the first is the plan's read; the second is the audit readback
+                return {"status": "refused", "code": "UPSTREAM_UNAVAILABLE", "reason": "502 injected_502 x4", "resolve_hint": "retry", "details": {}}
+        return real(tool, args)
+
+    h.glpi.call = broken
+    assert h.run(answer="yes") == 1  # exit stays 1 (contract 9.1 unchanged)
+    (rid,) = h.runs()
+    assert h.checkpoint(rid)["phase"] == "done"
+    out = h.stdout.getvalue()
+    assert "finalise is complete, the checkpoint is done" in out and "only the audit report is missing" in out
+    assert "audit readback failed" in h.stderr.getvalue() and "UPSTREAM_UNAVAILABLE" in h.stderr.getvalue()
+    assert not (h.tmp / "reports" / "agent-b" / f"{rid}.json").exists()
+    ev = h.transcript(rid)
+    assert any(e["event"] == "report_written" and e.get("kind") == "audit_failed" and e.get("path") is None for e in ev) and ev[-1] == ev[-1] | {"event": "run_end", "exit_code": 1}
+    # The rerun is a new run that changes nothing and writes the audit.
+    h.glpi.call = real
+    assert h.run(answer="yes") == 0
+    assert len(h.runs()) == 2 and h.glpi.writes == 22
