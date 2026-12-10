@@ -284,3 +284,9 @@ def test_list_discrepancy_tickets_empty_is_verified_when_the_entity_has_no_ticke
 def test_each_role_sees_only_its_own_tools_in_the_wrapper(inventory, onboarding):
     assert inventory.call("ensure_user", {"login": "x", "profile": "Admin", "recursive": True})["code"] == "TOOL_NOT_AVAILABLE"
     assert onboarding.call("update_computer", {"computer_id": 1, "target": {"states_id": 1}})["code"] == "TOOL_NOT_AVAILABLE"
+
+
+def test_update_computer_accepts_an_unset_expected_value_of_zero(inventory):
+    # A computer whose state is unset has states_id 0 in GLPI; that is a legitimate "expected".
+    env = inventory.call("update_computer", {"computer_id": 3, "expected": {"users_id": 0}, "target": {"users_id": 18}})
+    assert env["status"] == "ok" and env["result"]["changed"] == ["users_id"]

@@ -167,7 +167,9 @@ async def update_computer(ctx: ToolContext, args: dict[str, Any]) -> Envelope:
 
 
 _ID = {"type": "integer", "minimum": 1}
-_FIELDS = {"type": "object", "properties": {f: _ID for f in FIELDS}, "additionalProperties": False}
+# Decision: `expected` may hold 0 (the field is unset in GLPI), a `target` may not: clearing a field is not offered.
+_EXPECTED = {"type": "object", "properties": {f: {"type": "integer", "minimum": 0} for f in FIELDS}, "additionalProperties": False}
+_TARGET = {"type": "object", "properties": {f: _ID for f in FIELDS}, "additionalProperties": False}
 
 SPECS = [
     ToolSpec("list_computers", "read", "The computers in the session entity, as the UI lists them, with raw ids for state, location and user.", _object_schema(), list_computers),
@@ -179,5 +181,5 @@ SPECS = [
         _object_schema(), resolve_computer_values),
     ToolSpec("update_computer", "write",
         "Compare-and-set update of states_id, locations_id and users_id of one computer. Writes only the fields that differ; a value that is neither the expected nor the target is a CONFLICT; already-applied is not written twice. Any locations_id target is refused OUT_OF_SCOPE.",
-        _object_schema({"computer_id": _ID, "expected": _FIELDS, "target": {**_FIELDS, "minProperties": 1}}, ["computer_id", "target"]), update_computer),
+        _object_schema({"computer_id": _ID, "expected": _EXPECTED, "target": {**_TARGET, "minProperties": 1}}, ["computer_id", "target"]), update_computer),
 ]
