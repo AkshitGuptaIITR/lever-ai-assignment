@@ -372,7 +372,17 @@ class Run:
             # Decision (contract 3.1): a readback mismatch is CONFLICT with details.written true, i.e.
             # the record exists although the row is skipped; keep the details in the notes so it shows.
             details = env.get("details")
-            notes = [f"details: {canonical_json(details)}"] if details else []
+            notes = []
+            if env.get("code") == "CONFLICT" and isinstance(details, dict) and details.get("written") is True:
+                # Decision (contract 4.3): a readback that is listed but wrong is a final refusal for
+                # the row. The record exists, so name its id; a later run matches it, never creates it again.
+                notes.append(
+                    f"The record exists in GLPI (id {details.get('id')}) but its readback did not match "
+                    f"(listed={details.get('listed')}, fields_match={details.get('fields_match')}, "
+                    f"child_checked={details.get('child_checked')}); it was not retried and must not be created again."
+                )
+            if details:
+                notes.append(f"details: {canonical_json(details)}")
             if env.get("code") in TRANSIENT_CODES:
                 # A transient failure is not a decision about the row, but §7 maps every refusal to a skip.
                 notes.append("Transient failure, not a decision about this row; run again.")

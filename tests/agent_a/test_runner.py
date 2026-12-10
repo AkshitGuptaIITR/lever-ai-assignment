@@ -246,7 +246,8 @@ def test_a_refusal_is_copied_over_with_its_details_in_the_notes(tmp_path):
     row = report["rows"][0]
     assert code == 0
     assert (row["status"], row["code"], row["resolve_hint"]) == ("skipped_with_reason", "CONFLICT", "check it by hand")
-    assert row["notes"] == ['details: {"id":9,"written":true}']
+    assert "id 9" in row["notes"][0]
+    assert row["notes"][1] == 'details: {"id":9,"written":true}'
 
 
 def test_a_refusal_without_details_adds_no_note(tmp_path):
@@ -477,3 +478,48 @@ def test_a_call_that_raises_mid_run_still_leaves_a_partial_report_with_the_row_i
 
 def test_a_complete_run_says_so(first):
     assert first[1]["complete"] is True
+
+
+# --- contract 4.3: a write whose readback is listed but wrong ---------------------------------------
+
+
+def test_a_readback_mismatch_is_a_final_skip_that_names_the_record_and_is_not_retried(fake_glpi_class, tmp_path):
+    glpi = fake_glpi_class(readback_mismatch=frozenset({"Kolkata Office"}))
+    path = make_workbook(tmp_path, Locations=[["Root > Acme > India", "Kolkata Office", None, "Yes"]])
+    client = glpi.client()
+    code, report = do_run(client, tmp_path, path)
+    row = report["rows"][0]
+    assert code == 0  # a refusal is a skip, not an unknown
+    assert (row["status"], row["code"]) == ("skipped_with_reason", "CONFLICT")
+    record_id = glpi.records[("ensure_location", "Root > Acme > India", None, "Kolkata Office")]["id"]
+    assert f"id {record_id}" in row["notes"][0] and "must not be created again" in row["notes"][0]
+    assert "fields_match=False" in row["notes"][0]
+    assert any(n.startswith("details: ") for n in row["notes"])
+    assert len(client.calls_to("ensure_location")) == 1  # never retried as a create
+    assert report["writes"] == 1  # the write did happen, and the report says so
+
+
+def test_the_next_run_matches_the_record_a_mismatch_left_behind_instead_of_creating_it_again(fake_glpi_class, tmp_path):
+    glpi = fake_glpi_class(readback_mismatch=frozenset({"Kolkata Office"}))
+    path = make_workbook(tmp_path, Locations=[["Root > Acme > India", "Kolkata Office", None, "Yes"]])
+    do_run(glpi.client(), tmp_path, path)
+    time.sleep(1.1)
+    _, second = do_run(glpi.client(), tmp_path, path)
+    assert second["rows"][0]["status"] == "matched_existing"
+    assert second["writes"] == 0
+    assert sum(1 for k in glpi.records if k[0] == "ensure_location" and k[3] == "Kolkata Office") == 1
+
+
+def test_a_rejected_write_with_written_false_is_a_skip_whose_details_are_kept(tmp_path):
+    env = refused("CONFLICT", "GLPI rejected the write", "see GLPI", {"written": False})
+    _, report = do_run(session_client(env), tmp_path, one_location_workbook(tmp_path))
+    row = report["rows"][0]
+    assert (row["status"], row["code"]) == ("skipped_with_reason", "CONFLICT")
+    assert row["notes"] == ['details: {"written":false}']  # no "record exists" claim
+
+
+def test_a_permission_rejection_is_right_missing_and_not_transient(tmp_path):
+    env = refused("GLPI_RIGHT_MISSING", "GLPI answered ERROR_RIGHT_MISSING", "use an account with the right")
+    _, report = do_run(session_client(env), tmp_path, one_location_workbook(tmp_path))
+    row = report["rows"][0]
+    assert row["code"] == "GLPI_RIGHT_MISSING" and row["notes"] == []

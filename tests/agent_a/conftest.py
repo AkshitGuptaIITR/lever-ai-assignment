@@ -42,8 +42,9 @@ PARENT_ARG = {"ensure_location": "parent_location", "ensure_category": "parent_c
 
 
 class FakeGlpi:
-    def __init__(self, *, can_create_entity: bool = False):
+    def __init__(self, *, can_create_entity: bool = False, readback_mismatch: frozenset = frozenset()):
         self.can_create_entity = can_create_entity
+        self.readback_mismatch = readback_mismatch  # names whose create is written but read back wrong (contract 4.3)
         self.next_id = 100
         self.writes = 0
         self.records: dict[tuple, dict] = {}
@@ -106,6 +107,11 @@ class FakeGlpi:
             return self._matched(tool, args, self.records[key], entity)
         self._put(tool, entity, name, parent=parent, **{k: v for k, v in args.items() if k in ("phone", "type", "recursive")})
         self.writes += 1
+        if name in self.readback_mismatch:
+            return refused(
+                "CONFLICT", "the record was written but is not listed as written", "check it in the UI",
+                {"written": True, "id": self.records[key]["id"], "listed": True, "fields_match": False, "child_checked": None},
+            )
         return ok({"outcome": "created", "id": self.records[key]["id"], "notes": [], "entity_path": entity})
 
     def _matched(self, tool, args, rec, entity):
