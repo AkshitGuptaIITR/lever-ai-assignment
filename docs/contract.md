@@ -321,7 +321,7 @@ A tool is registered only if the process's role has it in `ROLE_TOOLS`. Tools ou
 
 ### 5.2 `update_computer` (inventory)
 
-- **Input:** `{"computer_id", "expected": {field: id}, "target": {field: id}}`. The only fields are `states_id`, `locations_id` and `users_id`. A field is present only if it should change.
+- **Input:** `{"computer_id", "expected": {field: id}, "target": {field: id}}`. The only fields are `states_id`, `locations_id` and `users_id`. A field is present only if it should change. `expected` values may be `0` (GLPI's "not set": a computer with no state has `states_id` 0); `target` values must be `>= 1`. (Decided 2026-12-10 after the MCP teammate's live test found that a computer can have an unset state.)
 - **Value checks:** the tool **resolves every target itself**, with the same rules as `resolve_computer_values`. It never relies on an earlier call.
   - A state or user that can't be resolved: refuse with `NOT_FOUND`.
   - A location that isn't proven in scope: refuse with `OUT_OF_SCOPE`.
@@ -392,6 +392,8 @@ Each `result` sits inside the §3 `ok` envelope. `docs/tool-catalog.md` repeats 
 | `update_computer` | `computer_id*`, `expected`, `target*` (§5.2) | `{outcome: "applied" or "already_applied", computer_id, changed: [field names]}`. Every `locations_id` in `target` is refused `OUT_OF_SCOPE` (T1). |
 | `ensure_discrepancy_ticket` | `kind*`, `title*`, `items*` (§5.4) | `{outcome: "created", "matched_existing" or "followup_added", ticket_id, followup_id (or null), marker, items_marker}` |
 | `list_discrepancy_tickets` | | `{tickets: [{id, title, marker, kind, items_markers: [...], followups: [...]}], total, empty_verified}` |
+
+**Additive extras (accepted 2026-12-10, listed in `docs/tool-catalog.md` section 1 as "(extra)"):** `session_info.entity_id`; `list_entity_tree` `total` and `empty_verified`, and a `refresh` argument; `list_users` authorizations also carry `entity_id`, and `entity_path` may be `null` when the role cannot see that entity; `find_computers_by_serial.total_computers`; `resolve_computer_values.unresolved_ids`. An agent may ignore an extra key but must not depend on one. A key listed in the table above is never removed or renamed without a contract change.
 
 **Code policy:** `UPSTREAM_UNAVAILABLE`, `SESSION_FAILED` and `INTERNAL` are used only for transient or unexpected failures. `CONFLICT`, `NOT_FOUND`, `OUT_OF_SCOPE` and the other §3 codes are used whenever the contract defines them. Agent B relies on this (§8.3).
 
