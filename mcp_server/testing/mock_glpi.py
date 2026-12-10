@@ -42,6 +42,8 @@ class MockGlpi:
     scope_of: dict[str, tuple[Any, bool]] = field(default_factory=dict)
     calls: list[tuple[str, str, int]] = field(default_factory=list)  # (method, path, status)
     scripts: list[_Script] = field(default_factory=list)
+    expand_names: dict[str, dict[int, str]] = field(default_factory=dict)  # field -> id -> name; missing ids stay unreadable (T8)
+    substitute_profile: dict[int, int] = field(default_factory=dict)  # requested profile id -> the one GLPI silently gives (T6)
     _n: int = 0
     _next_id: int = 1000
 
@@ -64,6 +66,31 @@ class MockGlpi:
 
     def count(self, method: str, path_suffix: str) -> int:
         return sum(1 for m, p, _ in self.calls if m == method and p.endswith(path_suffix))
+
+    # -- entity visibility (just enough for "as the UI lists it") ---------------------------
+
+    def _parent_of(self) -> dict[int, int]:
+        return {e["id"]: e.get("entities_id", -1) for e in self.data.get("Entity", [])}
+
+    def _visible(self, row: dict[str, Any], scope: tuple[Any, bool] | None) -> bool:
+        if scope is None or scope[0] == "all" or "entities_id" not in row or not isinstance(row["entities_id"], int):
+            return True
+        entity, recursive = scope
+        parent = self._parent_of()
+
+        def ancestors(e: int) -> list[int]:
+            out = []
+            while parent.get(e, -1) >= 0:
+                e = parent[e]
+                out.append(e)
+            return out
+
+        owner = row["entities_id"]
+        if owner == entity:
+            return True
+        if recursive and entity in ancestors(owner):
+            return True  # the owner lies below the active entity
+        return bool(row.get("is_recursive")) and owner in ancestors(entity)  # inherited from an ancestor
 
     # -- the fake itself -------------------------------------------------------------------
 
@@ -117,10 +144,13 @@ class MockGlpi:
         itemtype = parts[0] if parts else ""
         rows = self.data.setdefault(itemtype, [])
         if method == "GET" and len(parts) == 1:
+            rows = [r for r in rows if self._visible(r, self.scope_of.get(token))]
             start, end = 0, 49
             if "range" in query:
                 a, _, b = query["range"][0].partition("-")
                 start, end = int(a), int(b)
+            if query.get("expand_dropdowns") == ["true"]:
+                rows = [{**r, **{f: self.expand_names[f].get(r.get(f), r.get(f)) for f in self.expand_names if f in r}} for r in rows]
             page = rows[start : end + 1]
             total = len(rows)
             last = start + len(page) - 1
@@ -133,11 +163,28 @@ class MockGlpi:
                     return jr(200, row)
             return jr(404, ["ERROR_ITEM_NOT_FOUND", "Item not found"])
         if method == "GET" and len(parts) == 3:
-            return jr(200, self.data.setdefault(f"{itemtype}/{parts[1]}/{parts[2]}", []))
+            sub = parts[2]
+            if sub in ("Profile_User", "UserEmail"):
+                found = [r for r in self.data.get(sub, []) if r.get("users_id") == int(parts[1])]
+            elif sub == "ITILFollowup":
+                found = [r for r in self.data.get(sub, []) if r.get("items_id") == int(parts[1]) and r.get("itemtype") == itemtype]
+            else:
+                found = self.data.get(f"{itemtype}/{parts[1]}/{sub}", [])
+            return jr(200, found)
         if method == "POST" and len(parts) == 1:
             self._next_id += 1
-            row = {"id": self._next_id, **body.get("input", {})}
+            given = body.get("input", {})
+            row = {"id": self._next_id, **{k: v for k, v in given.items() if not k.startswith("_")}}
             rows.append(row)
+            if itemtype == "User" and "_profiles_id" in given:
+                wanted = given["_profiles_id"]
+                self._next_id += 1
+                self.data.setdefault("Profile_User", []).append(
+                    {"id": self._next_id, "users_id": row["id"], "profiles_id": self.substitute_profile.get(wanted, wanted),
+                     "entities_id": given.get("_entities_id"), "is_recursive": given.get("_is_recursive", 0)})
+            if itemtype == "User" and given.get("_useremails"):
+                self._next_id += 1
+                self.data.setdefault("UserEmail", []).append({"id": self._next_id, "users_id": row["id"], "is_default": 1, "email": given["_useremails"][0]})
             return jr(201, {"id": row["id"], "message": "Item successfully added"})
         if method == "PUT" and len(parts) == 2:
             for row in rows:

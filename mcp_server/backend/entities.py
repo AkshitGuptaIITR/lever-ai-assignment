@@ -114,6 +114,27 @@ class EntityDirectory:
             raise BackendError("NOT_FOUND", f"entity '{norm}' does not exist in scope", hint, {"candidates": near})
         return node
 
+    def by_id(self, entity_id: int) -> EntityNode | None:
+        return next((n for n in self._nodes if n.id == entity_id), None)
+
+    def path_of(self, entity_id: int) -> str | None:
+        """The input-spelling path of an entity id, or None when this session cannot see that entity."""
+        node = self.by_id(entity_id)
+        return node_path(node) if node else None
+
+    def ancestor_ids(self, node: EntityNode) -> list[int]:
+        """Ids of the ancestors this session can see (an inventory session sees none above its entity)."""
+        by_name = {n.completename: n.id for n in self._nodes}
+        out = []
+        for i in range(1, len(node.ancestors) + 1):
+            found = by_name.get(SEP.join(node.ancestors[:i]))
+            if found is not None:
+                out.append(found)
+        return out
+
+    def children_of(self, entity_id: int) -> list[EntityNode]:
+        return [n for n in self._nodes if n.parent_id == entity_id]
+
     def subtree(self) -> list[EntityNode]:
         return sorted(
             (n for n in self._nodes if is_within(node_path(n), self.session_path)), key=node_path
