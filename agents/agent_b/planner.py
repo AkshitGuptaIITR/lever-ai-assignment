@@ -328,5 +328,12 @@ def build_plan(
         )
 
     notes.sort(key=lambda n: (n["line"], n["field"]))
-    report = {"rows": dispositions, "notes": notes}
+    # Decision: `plan_report` is {notes, skipped} (contract 8.3). `rows` stays as the per-line disposition
+    # (golden 05 reads which computer a serial was proven to be); `skipped` lists the rows that produced no op
+    # because of a discrepancy, with the ticket kind that carries the reason.
+    reason_kind = {"missing_required_field": "missing_required_field", "duplicate_serial": "duplicate_serial",
+                   "unknown_serial": "unknown_serial"}
+    skipped = [{"line": d["line"], "serial": d["serial"], "reason": reason_kind[d["disposition"]]}
+               for d in dispositions if d["disposition"] in reason_kind]
+    report = {"notes": notes, "skipped": skipped, "rows": dispositions}
     return Plan(entity_id=entity_id, entity_path=entity_path, ops=ops, report=report)

@@ -16,8 +16,9 @@ PATH, ENTITY_ID = "Root > Acme > India > Engineering", 4
 
 
 @pytest.fixture
-def plan(csv_file, computers, maps_proves):
-    return build_plan(ENTITY_ID, PATH, csv_file.rows, computers, maps_proves)
+def plan(csv_file, computers, maps_fail_closed):
+    # Contract v3.1: T1 failed, so the real plan is the 16-op column (16 updates, then 6 tickets = 22 ops).
+    return build_plan(ENTITY_ID, PATH, csv_file.rows, computers, maps_fail_closed)
 
 
 @pytest.fixture
@@ -101,7 +102,7 @@ def resume_and_check(store, run_id, glpi, plan, computers):
     return events
 
 
-N_OPS_PICKS = [0, 1, 8, 17, 18, 19, 22, 23]  # first and second update, mid updates, last update, first ticket, two mid tickets, last ticket
+N_OPS_PICKS = [0, 1, 8, 15, 16, 17, 20, 21]  # first and second update, mid updates, last update, first ticket, two mid tickets, last ticket
 
 
 @pytest.mark.parametrize("nth", N_OPS_PICKS)

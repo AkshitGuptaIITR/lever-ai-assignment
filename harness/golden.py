@@ -166,8 +166,7 @@ def check_requires(name: str, spec: dict[str, Any], ctx: Ctx) -> str | None:
     role = spec.get("role", "inventory")
     try:
         comps = adapters.computers_from(ctx.mcp(role, "list_computers", {})[0])
-        maps = adapters.maps_from(ctx.mcp(role, "resolve_computer_values",
-                                          adapters.resolve_args(list(spec.get("states", [])), [], []))[0])
+        maps = adapters.maps_from(ctx.mcp(role, "resolve_computer_values", {})[0])
     except adapters.ToolProblem as exc:
         return f"precondition '{name}' could not be read: {exc}"
     if "computers" in spec and len(comps) != spec["computers"]:

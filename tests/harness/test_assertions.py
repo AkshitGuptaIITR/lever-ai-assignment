@@ -207,10 +207,14 @@ def test_mcp_expectation_and_proxy_delta(ctx):
     assert "expected 'refused'" in check(ctx, "mcp", spec)[0]
 
 
+def _ticket(i, marker, items, followups=()):
+    return {"id": i, "title": "t", "marker": marker, "kind": "k", "items_markers": list(items), "followups": list(followups)}
+
+
 def test_mcp_counts_reconitems_markers_too(ctx):
     key, a, b = "RECONKEY-" + "a" * 16, "RECONITEMS-" + "1" * 16, "RECONITEMS-" + "2" * 16
-    one = {"status": "ok", "result": {"tickets": [{"id": 1, "content": f"{key} {a}", "followups": [{"id": 1, "content": b}]}]}}
-    two = {"status": "ok", "result": {"tickets": [one["result"]["tickets"][0], {"id": 2, "content": f"x {a}", "followups": []}]}}
+    one = {"status": "ok", "result": {"tickets": [_ticket(1, key, [a, b])]}}
+    two = {"status": "ok", "result": {"tickets": [one["result"]["tickets"][0], _ticket(2, "RECONKEY-" + "c" * 16, [a])]}}
     spec = {"role": "inventory", "tool": "list_discrepancy_tickets", "each_marker_count": 1}
     ctx.mcp = lambda r, t, x: (one, 0)
     assert check(ctx, "mcp", spec) == []
@@ -220,7 +224,7 @@ def test_mcp_counts_reconitems_markers_too(ctx):
 
 def test_mcp_each_marker_count(ctx):
     def tickets(markers):
-        return {"status": "ok", "result": {"tickets": [{"id": i, "content": m, "followups": []} for i, m in enumerate(markers)]}}
+        return {"status": "ok", "result": {"tickets": [_ticket(i, m, []) for i, m in enumerate(markers)]}}
 
     a, b = "RECONKEY-" + "a" * 16, "RECONKEY-" + "b" * 16
     ctx.mcp = lambda r, t, x: (tickets([a, b]), 0)

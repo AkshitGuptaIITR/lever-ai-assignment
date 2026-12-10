@@ -20,7 +20,7 @@ from . import adapters, audit
 from .checkpoint import CheckpointError, CheckpointStore, base_run_id
 from .csvfile import CsvError, read_csv
 from .finalise import finalise
-from .planner import STATE_MAP, build_plan
+from .planner import build_plan
 from .question import ask, question_already_recorded, render_plan
 
 ROLE = "inventory"
@@ -135,13 +135,13 @@ def _run(cfg, csv_file, client, rec: _Recorder, log_file, stdin, out, err) -> in
 def _body(cfg, csv_file, client, rec: _Recorder, log_file, stdin, out, err) -> int:
     call = rec.wrap(client.call)
     store = CheckpointStore(cfg.state_dir)
-    path, entity_id, _ = adapters.session_entity(call("session_info", {}))
+    path, writes0 = adapters.session_entity(call("session_info", {}))
     # The server's own entity must be the CSV's entity, otherwise refuse before planning anything.
     if path != csv_file.entity_path:
         print(f"refused (OUT_OF_SCOPE): the server's session entity is '{path}', the CSV names "
               f"'{csv_file.entity_path}'.", file=err)
         return EXIT_REFUSED
-    writes0 = adapters.session_writes(call("session_info", {}))
+    entity_id = adapters.entity_id_from_tree(call("list_entity_tree", {}), path)
 
     base = base_run_id(entity_id, csv_file.sha256)
     cp = store.resumable(base)
@@ -160,12 +160,8 @@ def _body(cfg, csv_file, client, rec: _Recorder, log_file, stdin, out, err) -> i
     )
 
     if cp is None:
-        names_l = sorted({r.location for r in csv_file.rows if r.location})
-        names_u = sorted({r.user for r in csv_file.rows if r.user})
         computers = adapters.computers_from(call("list_computers", {}))
-        maps = adapters.maps_from(call(
-            "resolve_computer_values",
-            adapters.resolve_args([s for s in STATE_MAP.values() if s], names_l, names_u)))
+        maps = adapters.maps_from(call("resolve_computer_values", {}))
         plan = build_plan(entity_id, path, csv_file.rows, computers, maps)
         cp = store.create(path, entity_id, csv_file.sha256, plan)
         assert cp.run_id == run_id

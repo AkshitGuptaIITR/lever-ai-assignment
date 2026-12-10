@@ -54,8 +54,9 @@ class Harness:
 
 
 @pytest.fixture
-def h(tmp_path, glpi_cls, computers, maps_proves):
-    return Harness(tmp_path, glpi_cls, computers, maps_proves)
+def h(tmp_path, glpi_cls, computers, maps_fail_closed):
+    # Contract v3.1: T1 failed, so the real server proves no location and the plan is the 16-op column.
+    return Harness(tmp_path, glpi_cls, computers, maps_fail_closed)
 
 
 def count(events, name):
@@ -70,7 +71,7 @@ def test_decline_writes_nothing_and_asks_once(h):
     assert ev[0]["event"] == "run_start" and ev[-1] == ev[-1] | {"event": "run_end", "exit_code": 2}
     assert h.checkpoint(rid)["phase"] == "declined" and h.checkpoint(rid)["approval"]["answer"] == "no"
     rep = h.report(rid)
-    assert rep["writes"] == 0 and rep["planned_update_ops"] == 18 and rep["phase"] == "declined"
+    assert rep["writes"] == 0 and rep["planned_update_ops"] == 16 and rep["phase"] == "declined"
     assert h.glpi.writes == 0 and h.glpi.closed
     assert not any(t == "update_computer" or t == "ensure_discrepancy_ticket" for t, _ in h.glpi.calls)
 
@@ -81,13 +82,13 @@ def test_yes_run_finalises_audits_and_ends_done(h, computers):
     cp = h.checkpoint(rid)
     assert cp["phase"] == "done" and cp["approval"]["source"] == "flag"
     ev = h.transcript()
-    assert count(ev, "question") == 1 and count(ev, "op_start") == count(ev, "op_result") == 24
+    assert count(ev, "question") == 1 and count(ev, "op_start") == count(ev, "op_result") == 22
     assert [e["event"] for e in ev if e["event"] in ("run_start", "report_written", "run_end")] == ["run_start", "report_written", "run_end"]
     assert ev[-1]["exit_code"] == 0
     rep = h.report(rid)
-    assert rep["all_match"] is True and rep["writes"] == 24 and len(rep["ops"]) == 24
+    assert rep["all_match"] is True and rep["writes"] == 22 and len(rep["ops"]) == 22
     assert (h.tmp / "reports" / "agent-b" / f"{rid}.md").exists()
-    assert all(n == 1 for n in h.glpi.puts.values()) and len(h.glpi.puts) == 18
+    assert all(n == 1 for n in h.glpi.puts.values()) and len(h.glpi.puts) == 16
 
 
 def test_run_start_records_the_server_log_and_args_without_secrets(h):

@@ -1,16 +1,8 @@
-"""The ONE place that knows the shape of the read tools' results (docs/contract.md section 5).
+"""The ONE place that knows the shape of the tool results Agent B reads (docs/contract.md section 5.5, v3.1).
 
-Everything the runner and the audit read from `list_computers`, `list_discrepancy_tickets`,
-`resolve_computer_values` and `session_info` goes through these functions. When the MCP teammate's
-real shapes differ from the proposals below, the fix is here and nowhere else.
-
-# Decision: shapes are PROPOSALS until the MCP interface drop (merge M1) pins them:
-#   list_computers      -> result.computers = [{id, name, serial, entity_path, states_id, locations_id, users_id}]
-#                          (raw ids, every page), plus empty_verified and total
-#   list_discrepancy_tickets -> result.tickets = [{id, name?, content, followups: [{id, content}]}]
-#   resolve_computer_values  -> result.states {name: id}, result.locations {name: id | {id, scope}},
-#                               result.users {login: id}
-#   session_info        -> result.entity_path, result.entity_id, result.writes
+Everything the runner and the audit read from `session_info`, `list_entity_tree`, `list_computers`,
+`list_discrepancy_tickets` and `resolve_computer_values` goes through these functions. If a tool's shape
+changes, the fix is here and nowhere else.
 """
 
 from __future__ import annotations
@@ -42,17 +34,25 @@ def _result(tool: str, env: dict[str, Any]) -> dict[str, Any]:
     return env.get("result") or {}
 
 
-def session_entity(env: dict[str, Any]) -> tuple[str, int, int]:
-    """(entity_path, entity_id, writes so far)."""
+def session_entity(env: dict[str, Any]) -> tuple[str, int]:
+    """(entity_path in input spelling, writes so far). session_info has no entity id (section 5.5)."""
     r = _result("session_info", env)
     try:
-        return r["entity_path"], int(r["entity_id"]), int(r.get("writes", 0))
+        return r["entity_path"], int(r.get("writes", 0))
     except (KeyError, TypeError, ValueError):
-        raise ToolProblem("session_info", env, "no entity_path/entity_id in the result") from None
+        raise ToolProblem("session_info", env, "no entity_path in the result") from None
 
 
 def session_writes(env: dict[str, Any]) -> int:
     return int(_result("session_info", env).get("writes", 0))
+
+
+def entity_id_from_tree(env: dict[str, Any], entity_path: str) -> int:
+    """The id of the session entity, from list_entity_tree (the session subtree, paths in input spelling)."""
+    for e in _result("list_entity_tree", env).get("entities", []):
+        if e.get("path") == entity_path:
+            return int(e["id"])
+    raise ToolProblem("list_entity_tree", env, f"the session entity '{entity_path}' is not in the tree it returned")
 
 
 def computers_from(env: dict[str, Any]) -> list[Computer]:
@@ -70,20 +70,19 @@ def computers_from(env: dict[str, Any]) -> list[Computer]:
         raise ToolProblem("list_computers", env, "a computer row has no usable id or values") from None
 
 
-def resolve_args(states: list[str], locations: list[str], users: list[str]) -> dict[str, Any]:
-    """Arguments for resolve_computer_values: the names the CSV uses. PROPOSAL, see the module note."""
-    return {"states": sorted(states), "locations": sorted(locations), "users": sorted(users)}
-
-
 def maps_from(env: dict[str, Any]) -> ValueMaps:
+    """resolve_computer_values takes no arguments and returns name -> id maps (section 5.5).
+
+    `locations_in_scope` lists the locations proven to be in scope (ids or names). While T1 fails it is empty,
+    so every location is `unproven` and no location is ever written. `out` is never produced: no tool proves
+    that a location is outside the session entity.
+    """
     r = _result("resolve_computer_values", env)
-    locations: dict[str, LocationValue] = {}
-    for name, v in (r.get("locations") or {}).items():
-        if isinstance(v, dict):
-            locations[name] = LocationValue(int(v["id"]), v.get("scope", "unproven"))
-        else:
-            # Decision: a bare id carries no proof, so it is unproven (fail closed, contract 5.3).
-            locations[name] = LocationValue(int(v), "unproven")
+    proven = {str(x) for x in (r.get("locations_in_scope") or [])}
+    locations = {
+        name: LocationValue(int(i), "in" if (str(i) in proven or name in proven) else "unproven")
+        for name, i in (r.get("locations") or {}).items()
+    }
     return ValueMaps(
         states={k: int(v) for k, v in (r.get("states") or {}).items()},
         locations=locations,
@@ -92,13 +91,16 @@ def maps_from(env: dict[str, Any]) -> ValueMaps:
 
 
 def tickets_from(env: dict[str, Any]) -> list[dict[str, Any]]:
-    """Each ticket as {id, keys: [RECONKEY-...], item_markers: [RECONITEMS-...]} read from its content and followups."""
+    """Each ticket as {id, kind, keys: [RECONKEY-...], item_markers: [RECONITEMS-...]}.
+
+    The tool returns `marker` and `items_markers`. Followup texts are also scanned, so an items marker that
+    only a followup carries is still counted.
+    """
     r = _result("list_discrepancy_tickets", env)
     out = []
     for t in r.get("tickets", []):
-        texts = [str(t.get("content") or ""), str(t.get("name") or "")]
-        texts += [str(f.get("content") or "") for f in t.get("followups") or []]
-        blob = "\n".join(texts)
-        out.append({"id": t.get("id"), "keys": sorted(set(_RECONKEY.findall(blob))),
-                    "item_markers": sorted(set(_RECONITEMS.findall(blob)))})
+        blob = "\n".join(str(f.get("content") if isinstance(f, dict) else f) for f in t.get("followups") or [])
+        keys = set(_RECONKEY.findall(str(t.get("marker") or "")))
+        items = {m for m in (t.get("items_markers") or []) if isinstance(m, str)} | set(_RECONITEMS.findall(blob))
+        out.append({"id": t.get("id"), "kind": t.get("kind"), "keys": sorted(keys), "item_markers": sorted(items)})
     return out

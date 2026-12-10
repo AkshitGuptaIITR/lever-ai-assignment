@@ -78,6 +78,9 @@ class StatefulGlpi:
 
     # --- tools ------------------------------------------------------------------------------
     def update_computer(self, args: dict) -> dict:
+        if "locations_id" in args["target"]:  # contract 5.5: refused OUT_OF_SCOPE while T1 fails
+            return {"status": "refused", "code": "OUT_OF_SCOPE", "reason": "no location can be proven in scope",
+                    "resolve_hint": "", "details": {}}
         cur = self.computers[args["computer_id"]]
         exp, tgt = args["expected"], args["target"]
         if all(cur[f] == v for f, v in tgt.items()):
@@ -102,15 +105,21 @@ class StatefulGlpi:
             self.posts += 1
             t = {"id": 100 + len(self.tickets), "kind": args["kind"], "items_markers": {im}}
             self.tickets.append(t)
-            env = {"status": "ok", "result": {"outcome": "created", "id": t["id"]}}
+            env = {"status": "ok", "result": self._ticket_result("created", t, None, args["kind"], im)}
             return self._after("ensure_discrepancy_ticket", args, env)
         t = found[0]
         if im in t["items_markers"]:
-            return {"status": "ok", "result": {"outcome": "matched_existing", "id": t["id"]}}
+            return {"status": "ok", "result": self._ticket_result("matched_existing", t, None, args["kind"], im)}
         self.posts += 1
         t["items_markers"].add(im)
-        env = {"status": "ok", "result": {"outcome": "followup_added", "id": t["id"]}}
+        env = {"status": "ok", "result": self._ticket_result("followup_added", t, 900 + len(t["items_markers"]), args["kind"], im)}
         return self._after("ensure_discrepancy_ticket", args, env)
+
+    def _ticket_result(self, outcome, t, followup_id, kind, im) -> dict:
+        from agents.agent_b.planner import ticket_marker
+
+        return {"outcome": outcome, "ticket_id": t["id"], "followup_id": followup_id,
+                "marker": ticket_marker(self.entity_id, kind), "items_marker": im}
 
     def _after(self, tool: str, args: dict, env: dict) -> dict:
         if self.after_write is not None:
@@ -125,7 +134,14 @@ class StatefulGlpi:
         return sum(self.puts.values()) + self.posts
 
     def session_info(self, args: dict) -> dict:
-        return {"status": "ok", "result": {"entity_path": self.entity_path, "entity_id": self.entity_id, "writes": self.writes}}
+        return {"status": "ok", "result": {"entity_path": self.entity_path, "role": "inventory", "profile": "inventory.bot",
+                                           "can_create": {k: False for k in ("entity", "location", "group", "user", "supplier", "category")},
+                                           "writes": self.writes}}
+
+    def list_entity_tree(self, args: dict) -> dict:
+        parts = self.entity_path.split(" > ")
+        ents = [{"id": self.entity_id - len(parts) + 1 + i, "name": n, "path": " > ".join(parts[: i + 1])} for i, n in enumerate(parts)]
+        return {"status": "ok", "result": {"entities": ents}}
 
     def list_computers(self, args: dict) -> dict:
         rows = [{"id": i, "name": self.names[i][0], "serial": self.names[i][1], "entity_path": self.entity_path, **v}
@@ -133,24 +149,23 @@ class StatefulGlpi:
         return {"status": "ok", "result": {"computers": rows, "total": len(rows), "empty_verified": not rows}}
 
     def resolve_computer_values(self, args: dict) -> dict:
+        assert args == {}, "resolve_computer_values takes no arguments (contract 5.5)"
         m = self.maps
         return {"status": "ok", "result": {
             "states": dict(m.states),
-            "locations": {n: {"id": v.id, "scope": v.scope} for n, v in m.locations.items()},
-            "users": dict(m.users)}}
+            "locations": {n: v.id for n, v in m.locations.items()},
+            "locations_in_scope": [v.id for v in m.locations.values() if v.scope == "in"],
+            "users": dict(m.users), "notes": []}}
 
     def list_discrepancy_tickets(self, args: dict) -> dict:
         from agents.agent_b.planner import ticket_marker
 
-        out = []
-        for t in self.tickets:
-            first, *rest = sorted(t["items_markers"])
-            out.append({"id": t["id"], "name": "x", "content": f"{ticket_marker(self.entity_id, t['kind'])} {first}",
-                        "followups": [{"id": 1, "content": m} for m in rest]})
-        return {"status": "ok", "result": {"tickets": out, "empty_verified": not out}}
+        out = [{"id": t["id"], "title": "x", "marker": ticket_marker(self.entity_id, t["kind"]), "kind": t["kind"],
+                "items_markers": sorted(t["items_markers"]), "followups": []} for t in self.tickets]
+        return {"status": "ok", "result": {"tickets": out, "total": len(out), "empty_verified": not out}}
 
     def list_tools(self) -> list[str]:
-        return ["session_info", "list_computers", "resolve_computer_values", "update_computer",
+        return ["session_info", "list_entity_tree", "list_computers", "resolve_computer_values", "update_computer",
                 "ensure_discrepancy_ticket", "list_discrepancy_tickets"]
 
     def close(self) -> None:
