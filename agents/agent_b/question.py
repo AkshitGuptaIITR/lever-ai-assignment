@@ -36,18 +36,24 @@ def render_plan(
     updates = [o for o in ops if o["kind"] == "update_computer"]
     tickets = [o for o in ops if o["kind"] == "ticket"]
     downgrades = [o for o in updates if o.get("downgrade")]
+    # Downgrades (D2) are listed separately, and only their state change is shown there.
+    other = [(o, _fields_text(o["changes"], skip=("states_id",) if o.get("downgrade") else ())) for o in updates]
+    listed = [(o, text) for o, text in other if text]
+    skipped = report.get("skipped", [])
     out: list[str] = [
         f"Plan for {entity_path}",
         f"run {run_id}, plan {plan_sha256[:12]}",
         "",
-        f"COMPUTER UPDATES: {len(updates)} computers, "
-        f"{sum(len(o['target']) for o in updates)} fields",
+        f"COMPUTER UPDATES: {len(updates)} computers, {sum(len(o['target']) for o in updates)} fields",
+        # Decision: the header counts every computer that will be written, so the rows below must be explained: those
+        # listed here, and the state downgrades, which are counted above but listed in their own section.
+        f"  {len(listed)} listed here; {len(downgrades)} state downgrades are counted above but listed in the next "
+        f"section (a computer with a downgrade and another change appears in both)",
+        f"SKIPPED ROWS: {len(skipped)} CSV rows get no update (blank required field, duplicate or unknown serial); "
+        f"each is in a discrepancy ticket below",
     ]
-    # Downgrades (D2) are listed separately, and only their state change is shown there.
-    other = [(o, _fields_text(o["changes"], skip=("states_id",) if o.get("downgrade") else ())) for o in updates]
-    for o, text in other:
-        if text:
-            out.append(f"  {o['computer']} ({o['serial']}, CSV line {o['csv_lines'][0]}): {text}")
+    for o, text in listed:
+        out.append(f"  {o['computer']} ({o['serial']}, CSV line {o['csv_lines'][0]}): {text}")
     out += ["", f"STATE DOWNGRADES (Certified -> other): {len(downgrades)}"]
     for o in downgrades:
         s = o["changes"]["states_id"]

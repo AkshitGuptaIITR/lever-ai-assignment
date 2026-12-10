@@ -44,10 +44,14 @@ def build_audit(
         else:
             hits = [t for t in tickets if op["marker"] in t["keys"]]
             carrying = [t for t in hits if op["items_marker"] in t["item_markers"]]
+            # Decision: the items marker must be in the ticket EXACTLY once (body or one followup). Twice means a
+            # followup was created twice for the same item set, which a presence flag would call a match.
+            times = sum(t.get("item_marker_counts", {}).get(op["items_marker"], 1 if op["items_marker"] in t["item_markers"] else 0)
+                        for t in hits)
             row.update({"marker": op["marker"], "items_marker": op["items_marker"],
                         "tickets_with_marker": len(hits), "ticket_ids": [t["id"] for t in hits],
-                        "items_marker_present": bool(carrying),
-                        "match": len(hits) == 1 and bool(carrying)})
+                        "items_marker_present": bool(carrying), "items_marker_count": times,
+                        "match": len(hits) == 1 and times == 1})
         rows.append(row)
     # Decision: an op GLPI committed (details.written true) whose readback disagreed is counted on its own, so a
     # run that ends `done` with exit 0 still says it plainly (Lead decision, contract 4.3 / 9.1).
@@ -96,7 +100,8 @@ def render_markdown(audit: dict[str, Any]) -> str:
         if r["kind"] == "update_computer":
             detail = f"target {json.dumps(r['target'], sort_keys=True)} actual {json.dumps(r['actual'], sort_keys=True)}"
         else:
-            detail = f"{r['tickets_with_marker']} ticket(s) with the marker, items marker present: {r['items_marker_present']}"
+            detail = (f"{r['tickets_with_marker']} ticket(s) with the marker, items marker present {r['items_marker_count']} time(s) "
+                      f"(must be exactly 1)")
         status = r["status"] if "written" not in r else f"{r['status']} (written: {str(r['written']).lower()})"
         lines.append(f"| {r['op_id']} | {status} | {r['match']} | {detail} |")
     return "\n".join(lines) + "\n"

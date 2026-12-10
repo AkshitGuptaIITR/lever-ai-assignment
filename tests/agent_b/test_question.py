@@ -89,3 +89,13 @@ def test_question_is_recorded_once_per_plan():
     assert question_already_recorded(ev, "abc")
     assert not question_already_recorded(ev, "def")
     assert not question_already_recorded([], "abc")
+
+
+def test_header_count_and_listed_rows_agree_and_skipped_rows_are_counted(text, plan):
+    # Audit finding 7: 18 computers are counted, fewer are listed because the 6 downgrades have their own section.
+    updates_part = text.split("STATE DOWNGRADES")[0]
+    listed = sum(1 for line in updates_part.splitlines() if line.startswith("  ENG-LT-"))
+    assert listed == 12  # 18 updates, minus the 6 whose only change is the downgrade
+    assert f"  {listed} listed here; 6 state downgrades are counted above but listed in the next section" in text
+    assert len(plan.report["skipped"]) > 0
+    assert f"SKIPPED ROWS: {len(plan.report['skipped'])} CSV rows get no update" in text

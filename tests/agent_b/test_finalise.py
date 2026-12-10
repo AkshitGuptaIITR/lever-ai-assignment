@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import pytest
 
+from agents.agent_b import adapters
 from agents.agent_b.checkpoint import CheckpointStore
 from agents.agent_b.finalise import finalise, status_from_envelope, tool_call_for
 from agents.agent_b.planner import build_plan
@@ -376,3 +377,72 @@ def test_expected_is_the_current_value_even_when_it_is_zero(csv_file, computers,
 
 def plan_first_serial(csv_file, computers, maps):
     return build_plan(ENTITY_ID, PATH, csv_file.rows, computers, maps).ops[0]["serial"]
+
+
+# ---- audit review: unrecognised outcomes, and the followup path under a kill ----------------------------------
+
+def test_an_ok_envelope_with_an_unrecognised_outcome_is_unknown_not_applied(plan):
+    upd = next(o for o in plan.ops if o["kind"] == "update_computer")
+    tk = next(o for o in plan.ops if o["kind"] == "ticket")
+    for env in ({"status": "ok", "result": {"outcome": "partially_applied", "computer_id": 3}},
+                {"status": "ok", "result": {"computer_id": 3}}, {"status": "ok", "result": {}}, {"status": "ok"}):
+        assert status_from_envelope(upd, env)[0] == "unknown", env
+    for env in ({"status": "ok", "result": {"outcome": "reopened", "ticket_id": 9}}, {"status": "ok", "result": {"ticket_id": 9}}):
+        assert status_from_envelope(tk, env)[0] == "unknown", env
+    # The outcomes the contract names are unchanged.
+    assert status_from_envelope(upd, {"status": "ok", "result": {"outcome": "applied", "computer_id": 3}}) == ("applied", 3)
+    assert status_from_envelope(upd, {"status": "ok", "result": {"outcome": "already_applied", "computer_id": 3}}) == ("already_applied", 3)
+    for outcome, status in (("created", "applied"), ("matched_existing", "matched_existing"), ("followup_added", "followup_added")):
+        assert status_from_envelope(tk, {"status": "ok", "result": {"outcome": outcome, "ticket_id": 9}}) == (status, 9)
+
+
+def test_an_unrecognised_ok_outcome_ends_exit_4_and_the_op_is_retried_once(plan, computers, approved, glpi_cls):
+    store, cp = approved
+    glpi = glpi_cls(computers)
+    first = plan.ops[0]
+    real = glpi.client().call
+
+    def call(tool, args):
+        if tool == "update_computer" and args["computer_id"] == first["computer_id"]:
+            return {"status": "ok", "result": {"outcome": "queued", "computer_id": first["computer_id"]}}
+        return real(tool, args)
+
+    events, emit = new_events()
+    res = finalise(cp, call, emit)
+    assert not res.done and res.exit_code == 4 and cp.status(first["op_id"]) == "unknown"
+    assert [f["op_id"] for e, f in events if e == "op_start"].count(first["op_id"]) == 2
+
+
+@pytest.mark.parametrize("window", ["before_op_start", "after_the_write", "after_the_checkpoint"])
+def test_a_kill_around_a_followup_adds_exactly_one_followup(window, plan, computers, approved, glpi_cls):
+    """The followup_added path (D8): an earlier run opened this kind's ticket with another item set, so this run's write is a
+    followup. A kill in any window must leave one ticket, one followup, and no marker twice in it."""
+    store, cp = approved
+    glpi = glpi_cls(computers)
+    glpi.tickets.append({"id": 50, "kind": "unknown_serial", "items_markers": {"RECONITEMS-old"}})
+    victim = "ticket-unknown_serial"
+
+    def emit(event, **f):
+        if f.get("op_id") == victim and ((window == "before_op_start" and event == "op_start")
+                                          or (window == "after_the_checkpoint" and event == "op_result")):
+            raise glpi_cls.Kill()
+
+    if window == "after_the_write":
+        def after_write(tool, args):
+            if tool == "ensure_discrepancy_ticket" and args["kind"] == "unknown_serial":
+                raise glpi_cls.Kill()
+
+        glpi.after_write = after_write
+    with pytest.raises(glpi_cls.Kill):
+        finalise(cp, glpi.client().call, emit)
+    glpi.after_write = None
+    after_kill = store.load(cp.run_id).status(victim)
+    assert after_kill == {"before_op_start": "pending", "after_the_write": "pending", "after_the_checkpoint": "followup_added"}[window]
+    assert finalise(store.load(cp.run_id), glpi.client().call, lambda *a, **k: None).done
+    final = store.load(cp.run_id).status(victim)
+    assert final == {"before_op_start": "followup_added", "after_the_write": "matched_existing",
+                     "after_the_checkpoint": "followup_added"}[window]
+    (ticket,) = glpi.tickets_of("unknown_serial")
+    assert len(ticket["followup_log"]) == 1  # exactly one followup was ever written
+    (read,) = [t for t in adapters.tickets_from(glpi.client().call("list_discrepancy_tickets", {})) if t["id"] == 50]
+    assert set(read["item_marker_counts"].values()) == {1} and len(read["item_marker_counts"]) == 2

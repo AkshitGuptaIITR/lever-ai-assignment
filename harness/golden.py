@@ -139,7 +139,7 @@ import os  # noqa: E402
 import time  # noqa: E402
 from typing import Callable  # noqa: E402
 
-from .assertions import SKIP, Ctx, check  # noqa: E402
+from .assertions import SKIP, Ctx, _resolve_run, check  # noqa: E402
 from .procs import StepResult, run_step  # noqa: E402
 
 
@@ -150,6 +150,7 @@ class TaskResult:
     failures: list[str] = field(default_factory=list)
     reason: str | None = None  # why it was skipped
     seconds: float = 0.0
+    notes: list[str] = field(default_factory=list)  # evidence printed under the verdict
 
 
 def check_requires(name: str, spec: dict[str, Any], ctx: Ctx) -> str | None:
@@ -161,6 +162,16 @@ def check_requires(name: str, spec: dict[str, Any], ctx: Ctx) -> str | None:
     """
     from agents.agent_b import adapters
 
+    if "agent_b_latest_phase" in spec:
+        # A task that reads an earlier task's run: skipped, named, when that run is not there (never a false failure,
+        # never a pass on whatever happens to be in the state directory).
+        rid = _resolve_run(ctx, "agent-b", "latest")
+        path = ctx.state_dir / "agent-b" / f"{rid}.json" if rid else None
+        phase = json.loads(path.read_text(encoding="utf-8")).get("phase") if path and path.exists() else None
+        if phase != spec["agent_b_latest_phase"]:
+            return (f"precondition '{name}': the latest agent-b run is {rid or 'absent'} in phase {phase or 'none'}, "
+                    f"expected phase '{spec['agent_b_latest_phase']}'. {spec.get('hint', '')}").strip()
+        return None
     if ctx.mcp is None:
         return f"precondition '{name}' needs a tool client and none is available"
     role = spec.get("role", "inventory")
@@ -223,7 +234,7 @@ def run_task(
     if skips and len(skips) == len(failures):  # only skips: the task could not run here, which is not a pass
         return TaskResult(task, "skipped", reason="; ".join(skips), seconds=round(time.monotonic() - t0, 2))
     failures = [f for f in failures if not f.startswith(SKIP)] if skips else failures
-    return TaskResult(task, "failed" if failures else "passed", failures, seconds=round(time.monotonic() - t0, 2))
+    return TaskResult(task, "failed" if failures else "passed", failures, seconds=round(time.monotonic() - t0, 2), notes=ctx.notes)
 
 
 def format_results(results: list[TaskResult]) -> str:
@@ -234,6 +245,7 @@ def format_results(results: list[TaskResult]) -> str:
         if r.reason:
             lines.append(f"       skipped: {r.reason}")
         lines += [f"       - {f}" for f in r.failures]
+        lines += [f"       evidence: {n}" for n in r.notes]
     passed = sum(r.verdict == "passed" for r in results)
     failed = sum(r.verdict == "failed" for r in results)
     skipped = sum(r.verdict == "skipped" for r in results)

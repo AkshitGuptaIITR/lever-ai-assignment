@@ -224,7 +224,7 @@ def test_mcp_counts_reconitems_markers_too(ctx):
 
 def test_mcp_each_marker_count(ctx):
     def tickets(markers):
-        return {"status": "ok", "result": {"tickets": [_ticket(i, m, []) for i, m in enumerate(markers)]}}
+        return {"status": "ok", "result": {"tickets": [_ticket(i, m, []) for i, m in enumerate(markers)], "empty_verified": not markers}}
 
     a, b = "RECONKEY-" + "a" * 16, "RECONKEY-" + "b" * 16
     ctx.mcp = lambda r, t, x: (tickets([a, b]), 0)
@@ -351,3 +351,107 @@ def test_git_head_is_read_in_the_servers_launch_checkout(monkeypatch):
 
     monkeypatch.setattr(subprocess, "run", fake_run)
     assert A._git_head() == "abc" and seen["cwd"] == REPO_ROOT
+
+
+# ---- audit review: per-ticket duplicates, interrupted ops, Agent A user POSTs --------------------------------------
+
+def test_a_marker_twice_in_one_ticket_fails_even_when_only_one_ticket_carries_it(ctx):
+    key, m = "RECONKEY-" + "a" * 16, "RECONITEMS-" + "1" * 16
+    twice = _ticket(1, key, [], followups=[{"id": 1, "items_marker": m}, {"id": 2, "items_marker": m}])
+    ctx.mcp = lambda r, t, x: ({"status": "ok", "result": {"tickets": [twice]}}, 0)
+    msgs = check(ctx, "mcp", {"role": "inventory", "tool": "list_discrepancy_tickets", "each_marker_count": 1})
+    assert any(f"items marker {m} is present 2 times in ticket 1" in x for x in msgs)
+    once = _ticket(1, key, [], followups=[{"id": 1, "items_marker": m}])
+    ctx.mcp = lambda r, t, x: ({"status": "ok", "result": {"tickets": [once]}}, 0)
+    assert check(ctx, "mcp", {"role": "inventory", "tool": "list_discrepancy_tickets", "each_marker_count": 1}) == []
+
+
+def ev(name, **f):
+    return {"event": name, **f}
+
+
+def test_interrupted_ops_name_how_far_each_killed_op_got():
+    from harness.assertions import interrupted_ops
+
+    events = [
+        ev("run_start"),
+        ev("op_start", op_id="upd-1", kind="update_computer"), ev("tool_call", tool="update_computer"),
+        ev("tool_result", tool="update_computer"), ev("op_result", op_id="upd-1", status="applied"),
+        ev("op_start", op_id="upd-2", kind="update_computer"), ev("tool_call", tool="update_computer"),  # killed: sent, no answer
+        ev("run_start"),  # the restart
+        ev("op_start", op_id="upd-2", kind="update_computer"), ev("tool_call", tool="update_computer"),
+        ev("tool_result", tool="update_computer"), ev("op_result", op_id="upd-2", status="already_applied"),
+        ev("op_start", op_id="ticket-a", kind="ticket"),  # killed: before the call
+        ev("run_start"),
+        ev("op_start", op_id="ticket-a", kind="ticket"), ev("tool_call", tool="ensure_discrepancy_ticket"),
+        ev("tool_result", tool="ensure_discrepancy_ticket"),  # killed: answered, not recorded
+        ev("run_start"),
+        ev("op_start", op_id="ticket-a", kind="ticket"), ev("tool_call", tool="ensure_discrepancy_ticket"),
+        ev("tool_result", tool="ensure_discrepancy_ticket"), ev("op_result", op_id="ticket-a", status="matched_existing"),
+    ]
+    assert interrupted_ops(events) == [
+        {"op_id": "upd-2", "kind": "update_computer", "where": "tool call sent, no answer"},
+        {"op_id": "ticket-a", "kind": "ticket", "where": "before the tool call"},
+        {"op_id": "ticket-a", "kind": "ticket", "where": "answered, not recorded"},
+    ]
+    assert interrupted_ops(events[:5]) == [] and interrupted_ops([]) == []
+
+
+def test_interrupted_assertion_passes_with_evidence_and_fails_by_name_when_a_kill_missed(ctx):
+    put_transcript(ctx, "b-aaaaaaaaaaaa-1", [
+        ("run_start", {}), ("op_start", {"op_id": "upd-1", "kind": "update_computer"}),
+        ("tool_call", {"tool": "update_computer", "args": {}}),
+        ("run_start", {}), ("op_start", {"op_id": "upd-1", "kind": "update_computer"}),
+        ("op_result", {"op_id": "upd-1", "status": "already_applied"}),
+    ])
+    assert check(ctx, "transcript", {"run": "latest", "interrupted": [{"kind": "update_computer"}]}) == []
+    assert ctx.notes == ["interrupted update_computer: upd-1 (tool call sent, no answer)"]
+    (msg,) = check(ctx, "transcript", {"run": "latest", "interrupted": [{"kind": "ticket"}]})
+    assert "did not interrupt any ticket op" in msg and "the window was missed" in msg and "upd-1" in msg
+
+
+def put_server_log(path, events):
+    path.write_text("\n".join(json.dumps(e) for e in events) + "\n", encoding="utf-8")
+
+
+def agent_a_world(ctx, created_users, user_posts):
+    log = ctx.reports_dir.parent / "server-a.jsonl"
+    put_server_log(log, [{"event": "write_forwarded", "method": "POST", "itemtype": "User", "id": None}] * user_posts
+                   + [{"event": "write_forwarded", "method": "POST", "itemtype": "Location", "id": None}] * 5
+                   + [{"event": "write_forwarded", "method": "PUT", "itemtype": "User", "id": 3}])
+    put_transcript(ctx, "a-20261211T000000Z", [("run_start", {"server_log": str(log)})], agent="agent-a")
+    put_json(ctx.reports_dir / "agent-a" / "a-20261211T000000Z.json",
+             {"rows": [{"sheet": "Users", "row": i, "status": "created"} for i in range(created_users)]
+                      + [{"sheet": "Users", "row": 90, "status": "skipped_with_reason", "code": "GLPI_RIGHT_MISSING"},
+                         {"sheet": "Locations", "row": 2, "status": "created"}]})
+
+
+def test_user_posts_must_equal_created_users_rows(ctx):
+    spec = {"rule": "forwarded_user_posts_equal_created", "agent": "agent-a"}
+    agent_a_world(ctx, created_users=4, user_posts=4)
+    assert check(ctx, "server_log", spec) == []
+    assert ctx.notes == ["forwarded POST /User: 4; Users rows created in the report: 4"]
+
+
+def test_an_extra_user_post_is_caught_even_though_the_report_row_says_skipped(ctx):
+    agent_a_world(ctx, created_users=4, user_posts=7)  # three Technician accounts written although the report says skipped
+    (msg,) = check(ctx, "server_log", {"rule": "forwarded_user_posts_equal_created", "agent": "agent-a"})
+    assert "7 forwarded POST /User event(s) but the report has 4 created Users row(s)" in msg
+
+
+def test_user_posts_rule_names_a_missing_server_log(ctx):
+    put_transcript(ctx, "a-20261211T000000Z", [("run_start", {})], agent="agent-a")
+    put_json(ctx.reports_dir / "agent-a" / "a-20261211T000000Z.json", {"rows": []})
+    (msg,) = check(ctx, "server_log", {"rule": "forwarded_user_posts_equal_created", "agent": "agent-a"})
+    assert "no run_start names a server log" in msg
+
+
+def test_report_row_no_glpi_id(ctx):
+    put_json(ctx.reports_dir / "agent-a" / "a-1.json", {"writes": 0, "rows": [
+        {"sheet": "Users", "row": 3, "status": "skipped_with_reason", "code": "GLPI_RIGHT_MISSING"},
+        {"sheet": "Users", "row": 20, "status": "skipped_with_reason", "code": "GLPI_RIGHT_MISSING", "glpi_id": 55}]})
+    put_transcript(ctx, "a-1", [("run_start", {})], agent="agent-a")
+    ok_row = {"sheet": "Users", "row": 3, "status": "skipped_with_reason", "code": "GLPI_RIGHT_MISSING", "no_glpi_id": True}
+    assert check(ctx, "report", {"agent": "agent-a", "rows": [ok_row]}) == []
+    (msg,) = check(ctx, "report", {"agent": "agent-a", "rows": [{**ok_row, "row": 20}]})
+    assert "carries glpi_id 55" in msg

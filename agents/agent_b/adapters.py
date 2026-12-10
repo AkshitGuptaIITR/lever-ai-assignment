@@ -8,6 +8,7 @@ changes, the fix is here and nowhere else.
 from __future__ import annotations
 
 import re
+from collections import Counter
 from typing import Any
 
 from .planner import Computer, LocationValue, ValueMaps
@@ -78,6 +79,12 @@ def maps_from(env: dict[str, Any]) -> ValueMaps:
     that a location is outside the session entity.
     """
     r = _result("resolve_computer_values", env)
+    # Decision: an empty answer is not "nothing can be resolved". An expired session answers an empty body, and the
+    # plan would then file every row as unresolved_value. The tool carries no empty_verified, so an empty `states`
+    # (every entity has some) or an entirely empty result is a transient refusal unless the server says verified.
+    # A map that is empty on its own for locations or users is legitimate (an entity can have none) and is kept.
+    if not r.get("empty_verified") and (not r.get("states") or not (r.get("locations") or r.get("users"))):
+        raise ToolProblem("resolve_computer_values", env, "empty states or an empty result that the server did not verify")
     proven = {str(x) for x in (r.get("locations_in_scope") or [])}
     locations = {
         name: LocationValue(int(i), "in" if (str(i) in proven or name in proven) else "unproven")
@@ -91,20 +98,33 @@ def maps_from(env: dict[str, Any]) -> ValueMaps:
 
 
 def tickets_from(env: dict[str, Any]) -> list[dict[str, Any]]:
-    """Each ticket as {id, kind, keys: [RECONKEY-...], item_markers: [RECONITEMS-...]}.
+    """Each ticket as {id, kind, keys: [RECONKEY-...], item_markers: [RECONITEMS-...], item_marker_counts: {marker: n}}.
 
-    The tool returns `marker` and `items_markers`. Followup texts are also scanned, so an items marker that
-    only a followup carries is still counted.
+    `item_marker_counts` is how many times each items marker appears IN THAT TICKET (its body and its followups).
+    A count above 1 is a double create (two followups for the same item set), which a set would hide.
     """
     r = _result("list_discrepancy_tickets", env)
+    # An empty ticket list is only "none" when the server verified it (contract section 3, Empty reads).
+    if not r.get("tickets") and not r.get("empty_verified"):
+        raise ToolProblem("list_discrepancy_tickets", env, "empty list that the server did not verify")
     out = []
     for t in r.get("tickets", []):
-        # A followup is {id, items_marker} in the shared fixtures; its text field is accepted too.
-        blob = "\n".join(
-            " ".join(str(f.get(k) or "") for k in ("items_marker", "content")) if isinstance(f, dict) else str(f)
-            for f in t.get("followups") or []
-        )
+        # Decision: the real tool's `items_markers` is the body's markers PLUS one per followup, duplicates kept
+        # (mcp_server/tools/tickets.py); the shared fixture lists the body's only. Counting the followups on their
+        # own as well, and taking the larger count per marker, reads both shapes without counting a followup twice.
+        body = [m for m in (t.get("items_markers") or []) if isinstance(m, str)]
+        followup_markers: list[str] = []
+        for f in t.get("followups") or []:
+            if isinstance(f, dict):
+                found = set(_RECONITEMS.findall(str(f.get("content") or "")))
+                if isinstance(f.get("items_marker"), str):
+                    found.add(f["items_marker"])
+            else:
+                found = set(_RECONITEMS.findall(str(f)))
+            followup_markers.extend(sorted(found))  # one followup carries a marker at most once
+        a, b = Counter(body), Counter(followup_markers)
+        counts = {m: max(a[m], b[m]) for m in sorted(set(a) | set(b))}
         keys = set(_RECONKEY.findall(str(t.get("marker") or "")))
-        items = {m for m in (t.get("items_markers") or []) if isinstance(m, str)} | set(_RECONITEMS.findall(blob))
-        out.append({"id": t.get("id"), "kind": t.get("kind"), "keys": sorted(keys), "item_markers": sorted(items)})
+        out.append({"id": t.get("id"), "kind": t.get("kind"), "keys": sorted(keys),
+                    "item_markers": sorted(counts), "item_marker_counts": counts})
     return out

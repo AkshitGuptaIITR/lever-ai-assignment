@@ -12,9 +12,14 @@ assert:
         - {sheet: Users, row: 9, status: skipped_with_reason, code: CONFLICT}
         - {sheet: Users, row: 11, status: skipped_with_reason, code: NOT_FOUND, hint_contains: "India > Engineering"}
         # T6: onboarding.bot cannot grant Technician (GLPI would silently give Self-Service), so these are refused unwritten.
-        - {sheet: Users, row: 3, status: skipped_with_reason, code: GLPI_RIGHT_MISSING}
-        - {sheet: Users, row: 20, status: skipped_with_reason, code: GLPI_RIGHT_MISSING}
-        - {sheet: Users, row: 22, status: skipped_with_reason, code: GLPI_RIGHT_MISSING}
+        # no_glpi_id: the report names no record for them.
+        - {sheet: Users, row: 3, status: skipped_with_reason, code: GLPI_RIGHT_MISSING, no_glpi_id: true}
+        - {sheet: Users, row: 20, status: skipped_with_reason, code: GLPI_RIGHT_MISSING, no_glpi_id: true}
+        - {sheet: Users, row: 22, status: skipped_with_reason, code: GLPI_RIGHT_MISSING, no_glpi_id: true}
         - {sheet: Entities, row: 2, status: skipped_with_reason, code: GLPI_RIGHT_MISSING}
         - {sheet: Entities, row: 3, status: skipped_with_reason, code: GLPI_RIGHT_MISSING}
         - {sheet: Entities, row: 4, status: matched_existing}
+  # Contract 9.1: no write was made for Users r3, r20 and r22. The report rows above say so; this checks the server log
+  # independently: the run's forwarded `POST /User` count must equal the report's created Users rows. It shows that no
+  # extra user was created; it cannot name the login of a POST (the server log keeps itemtype and id, a POST has no id).
+  - server_log: {rule: forwarded_user_posts_equal_created, agent: agent-a, run: latest}

@@ -162,3 +162,53 @@ def test_a_probe_that_finds_nothing_to_probe_is_skipped_not_passed(world):
     assert code == 1  # a skipped task is not a pass
     assert "[SKIP] 09 probe" in text and "none of the candidate listings is empty" in text
     assert text.strip().splitlines()[-1] == "executed=0 passed=0 failed=0 skipped=1"
+
+
+# ---- audit review: tasks that read an earlier task's run, and evidence under a verdict -----------------------------
+
+PRE = {"needs_done": {"agent_b_latest_phase": "done", "hint": "Run 06 first."},
+       "needs_declined": {"agent_b_latest_phase": "declined", "hint": "Run 04 first."}}
+
+
+def put_run(world, run_id, phase, events=()):
+    from agents.common.transcript import TranscriptWriter
+
+    (world / "state" / "agent-b").mkdir(parents=True, exist_ok=True)
+    (world / "state" / "agent-b" / f"{run_id}.json").write_text(json.dumps({"phase": phase}), encoding="utf-8")
+    with TranscriptWriter(world / "transcripts" / "agent-b" / f"{run_id}.jsonl", run_id, secrets=[]) as w:
+        for name, fields in events:
+            w.emit(name, **fields)
+
+
+def test_a_task_that_needs_an_earlier_run_is_skipped_by_name_when_there_is_none(world):
+    t = task(world, "07", "again", [], [("exit_code", 0)], requires=["needs_done"])
+    code, text = go(world, t, preconditions=PRE)
+    assert code == 1  # a skip is not a pass
+    assert "[SKIP] 07 again" in text and "the latest agent-b run is absent in phase none" in text and "Run 06 first." in text
+    assert text.strip().splitlines()[-1] == "executed=0 passed=0 failed=0 skipped=1"
+
+
+def test_a_task_that_needs_a_finished_run_is_skipped_when_the_latest_run_is_only_declined(world):
+    put_run(world, "b-aaaaaaaaaaaa-1", "declined")
+    t = task(world, "07", "again", [], [("exit_code", 0)], requires=["needs_done"])
+    _, text = go(world, t, preconditions=PRE)
+    assert "[SKIP] 07 again" in text and "in phase declined, expected phase 'done'" in text
+
+
+def test_the_task_runs_when_the_latest_run_has_the_phase_it_needs(world):
+    put_run(world, "b-aaaaaaaaaaaa-1", "declined", events=[("run_start", {})])
+    t = task(world, "05", "reads-04", [], [("transcript", {"run": "latest", "event": "run_start", "count": 1})], requires=["needs_declined"])
+    code, text = go(world, t, preconditions=PRE)
+    assert code == 0 and "[PASS] 05 reads-04" in text and text.strip().splitlines()[-1] == "executed=1 passed=1 failed=0 skipped=0"
+
+
+def test_interrupted_evidence_is_printed_under_a_passing_task_and_a_missed_kill_fails_it(world):
+    ev = [("run_start", {}), ("op_start", {"op_id": "upd-1", "kind": "update_computer"}), ("tool_call", {"tool": "update_computer", "args": {}}),
+          ("run_start", {}), ("op_start", {"op_id": "upd-1", "kind": "update_computer"}), ("op_result", {"op_id": "upd-1", "status": "already_applied"})]
+    put_run(world, "b-aaaaaaaaaaaa-1", "done", events=ev)
+    ok = task(world, "06", "kills", [], [("transcript", {"run": "latest", "interrupted": [{"kind": "update_computer"}]})])
+    code, text = go(world, ok)
+    assert code == 0 and "[PASS] 06 kills" in text and "evidence: interrupted update_computer: upd-1 (tool call sent, no answer)" in text
+    missed = task(world, "06", "kills", [], [("transcript", {"run": "latest", "interrupted": [{"kind": "update_computer"}, {"kind": "ticket"}]})])
+    code, text = go(world, missed)
+    assert code == 1 and "[FAIL] 06 kills" in text and "did not interrupt any ticket op" in text and "the window was missed" in text

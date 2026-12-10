@@ -51,13 +51,17 @@ def status_from_envelope(op: dict[str, Any], env: dict[str, Any]) -> tuple[str, 
         result = env.get("result") or {}
         outcome = result.get("outcome")
         gid = result.get("id", result.get("ticket_id", result.get("computer_id")))
+        # Decision: only an outcome the contract names is final. An `ok` envelope with an outcome we do not know (or
+        # none) proves nothing about the record, so it is `unknown` (retried once, exit 4 if it stays), never `applied`.
         if op["kind"] == "update_computer":
-            return ("already_applied" if outcome == "already_applied" else "applied"), gid
-        if outcome == "matched_existing":
-            return "matched_existing", gid
-        if outcome == "followup_added":
-            return "followup_added", gid
-        return "applied", gid  # created
+            if outcome in ("applied", "already_applied"):
+                return outcome, gid
+            return "unknown", gid
+        if outcome == "created":
+            return "applied", gid
+        if outcome in ("matched_existing", "followup_added"):
+            return outcome, gid
+        return "unknown", gid
     if status == "refused":
         code = env.get("code")
         if code in TRANSIENT_CODES:

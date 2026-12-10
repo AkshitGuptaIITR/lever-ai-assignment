@@ -9,12 +9,13 @@ from __future__ import annotations
 
 import os
 import sys
+import traceback
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, TextIO
 
-from agents.common.transcript import TranscriptWriter, read_transcript
+from agents.common.transcript import TranscriptWriter, mask, read_transcript, secret_values
 
 from . import adapters, audit
 from .checkpoint import CheckpointError, CheckpointStore, base_run_id
@@ -72,6 +73,29 @@ class _Recorder:
         return recorded
 
 
+def _safe(text: object, limit: int = 400) -> str:
+    """One line, masked, for stderr. Decision: nothing that reaches stderr (and so test-output/golden/*.txt, which the
+    harness commits) is printed raw: values the process knows to be secret are replaced before the line is cut."""
+    line = " ".join(str(text).split())
+    return str(mask(line, secret_values()))[:limit]
+
+
+# Decision: reads are safe to repeat, so the audit readback tries each of its three reads up to this many times
+# before it gives up. Under injected 502s a single failure would otherwise end a finished run with exit 1.
+READ_TRIES = 3
+
+
+def _read_retry(read: Callable[[], Any]) -> Any:
+    last: adapters.ToolProblem | None = None
+    for _ in range(READ_TRIES):
+        try:
+            return read()
+        except adapters.ToolProblem as exc:
+            last = exc
+    assert last is not None
+    raise last
+
+
 def _utc_stamp() -> str:
     return datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
 
@@ -89,11 +113,11 @@ def run(
     try:
         csv_file = read_csv(cfg.csv_path)
     except CsvError as exc:
-        print(f"refused: cannot read the CSV: {exc}", file=err)
+        print(_safe(f"refused: cannot read the CSV: {exc}"), file=err)
         return EXIT_REFUSED
     if csv_file.entity_path != cfg.entity:
-        print(f"refused (OUT_OF_SCOPE): the CSV names '{csv_file.entity_path}' but this agent works in "
-              f"'{cfg.entity}'. Resolve: use the CSV for this entity, or start the agent for the other entity.", file=err)
+        print(_safe(f"refused (OUT_OF_SCOPE): the CSV names '{csv_file.entity_path}' but this agent works in "
+                    f"'{cfg.entity}'. Resolve: use the CSV for this entity, or start the agent for the other entity."), file=err)
         return EXIT_REFUSED
 
     rec = _Recorder()
@@ -101,8 +125,8 @@ def run(
     try:
         client = connect_fn(ROLE, cfg.entity, log_file=log_file)
     except Exception as exc:  # noqa: BLE001 - one sanitised line, never a traceback (it could carry environment detail)
-        first = (str(exc).splitlines() or [""])[0][:200]
-        print(f"error: the MCP server could not be started ({type(exc).__name__}): {first}", file=err)
+        first = (str(exc).splitlines() or [""])[0]
+        print(_safe(f"error: the MCP server could not be started ({type(exc).__name__}): {first}", 260), file=err)
         return EXIT_INTERNAL
     try:
         return _run(cfg, csv_file, client, rec, log_file, stdin, out, err)
@@ -118,12 +142,14 @@ def _run(cfg, csv_file, client, rec: _Recorder, log_file, stdin, out, err) -> in
     except (adapters.ToolProblem, CheckpointError) as exc:
         # A read tool failed or the state is inconsistent. Nothing here is a lost write: those are
         # handled op by op in finalise and end as exit 4.
-        print(f"error: {exc}", file=err)
+        print(_safe(f"error: {exc}"), file=err)
         code = EXIT_INTERNAL
-    except Exception:  # noqa: BLE001 - the run must end with a run_end event and exit 1
-        import traceback
-
-        traceback.print_exc(file=err)
+    except Exception as exc:  # noqa: BLE001 - the run must end with a run_end event and exit 1
+        # Decision: one masked line (type, where, first line of the message), never the traceback: a traceback prints
+        # locals' reprs and request details unmasked. The transcript holds every tool call and result, masked.
+        frames = traceback.extract_tb(exc.__traceback__)
+        where = f" at {Path(frames[-1].filename).name}:{frames[-1].lineno}" if frames else ""
+        print(_safe(f"internal error ({type(exc).__name__}){where}: {(str(exc).splitlines() or [''])[0]}"), file=err)
         code = EXIT_INTERNAL
     # Decision: run_end is written here and not in a `finally`, so a hard kill (a BaseException in the
     # kill-window tests, SIGKILL in real life) leaves no run_end, exactly as a real kill would.
@@ -138,8 +164,8 @@ def _body(cfg, csv_file, client, rec: _Recorder, log_file, stdin, out, err) -> i
     path, writes0 = adapters.session_entity(call("session_info", {}))
     # The server's own entity must be the CSV's entity, otherwise refuse before planning anything.
     if path != csv_file.entity_path:
-        print(f"refused (OUT_OF_SCOPE): the server's session entity is '{path}', the CSV names "
-              f"'{csv_file.entity_path}'.", file=err)
+        print(_safe(f"refused (OUT_OF_SCOPE): the server's session entity is '{path}', the CSV names "
+                    f"'{csv_file.entity_path}'."), file=err)
         return EXIT_REFUSED
     entity_id = adapters.entity_id_from_tree(call("list_entity_tree", {}), path)
 
@@ -191,9 +217,9 @@ def _body(cfg, csv_file, client, rec: _Recorder, log_file, stdin, out, err) -> i
     res = finalise(cp, call, rec.emit)
 
     try:
-        computers_after = adapters.computers_from(call("list_computers", {}))
-        tickets_after = adapters.tickets_from(call("list_discrepancy_tickets", {}))
-        writes = adapters.session_writes(call("session_info", {})) - writes0
+        computers_after = _read_retry(lambda: adapters.computers_from(call("list_computers", {})))
+        tickets_after = _read_retry(lambda: adapters.tickets_from(call("list_discrepancy_tickets", {})))
+        writes = _read_retry(lambda: adapters.session_writes(call("session_info", {}))) - writes0
     except adapters.ToolProblem as exc:
         if not res.done:
             raise  # ops are still unknown: the run is unfinished and the error path says so
@@ -203,10 +229,10 @@ def _body(cfg, csv_file, client, rec: _Recorder, log_file, stdin, out, err) -> i
         counts = ", ".join(f"{k} {v}" for k, v in sorted(cp.counts().items()))
         # Decision: the transcript's event set is closed (agents/common is Lead-owned), so this is a report_written
         # event of kind audit_failed with no path.
-        rec.emit("report_written", path=None, kind="audit_failed", reason=str(exc)[:200])
+        rec.emit("report_written", path=None, kind="audit_failed", reason=_safe(exc, 200))
         print(f"run {run_id}: finalise is complete, the checkpoint is done (ops {counts}); only the audit report is "
               f"missing because the readback failed. Rerun to produce it; nothing will be applied twice.", file=out)
-        print(f"error: audit readback failed: {exc}", file=err)
+        print(_safe(f"error: audit readback failed after {READ_TRIES} tries: {exc}"), file=err)
         return EXIT_INTERNAL
     rep = audit.build_audit(
         run_id=run_id, entity_path=path, phase=cp.phase, ops=cp.ops_plan,

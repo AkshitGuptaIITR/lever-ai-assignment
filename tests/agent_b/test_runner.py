@@ -314,7 +314,7 @@ def test_audit_readback_failure_after_done_says_finalise_is_complete(h):
     def broken(tool, args):
         if tool == "list_computers":
             seen["list_computers"] += 1
-            if seen["list_computers"] == 2:  # the first is the plan's read; the second is the audit readback
+            if seen["list_computers"] >= 2:  # the first is the plan's read; every later one (the audit readback and its retries) fails
                 return {"status": "refused", "code": "UPSTREAM_UNAVAILABLE", "reason": "502 injected_502 x4", "resolve_hint": "retry", "details": {}}
         return real(tool, args)
 
@@ -324,7 +324,8 @@ def test_audit_readback_failure_after_done_says_finalise_is_complete(h):
     assert h.checkpoint(rid)["phase"] == "done"
     out = h.stdout.getvalue()
     assert "finalise is complete, the checkpoint is done" in out and "only the audit report is missing" in out
-    assert "audit readback failed" in h.stderr.getvalue() and "UPSTREAM_UNAVAILABLE" in h.stderr.getvalue()
+    assert "audit readback failed after 3 tries" in h.stderr.getvalue() and "UPSTREAM_UNAVAILABLE" in h.stderr.getvalue()
+    assert seen["list_computers"] == 1 + 3  # the plan's read, then the audit's three tries
     assert not (h.tmp / "reports" / "agent-b" / f"{rid}.json").exists()
     ev = h.transcript(rid)
     assert any(e["event"] == "report_written" and e.get("kind") == "audit_failed" and e.get("path") is None for e in ev) and ev[-1] == ev[-1] | {"event": "run_end", "exit_code": 1}
@@ -332,3 +333,66 @@ def test_audit_readback_failure_after_done_says_finalise_is_complete(h):
     h.glpi.call = real
     assert h.run(answer="yes") == 0
     assert len(h.runs()) == 2 and h.glpi.writes == 22
+
+
+def test_audit_readback_is_retried_so_one_injected_fault_does_not_end_a_finished_run_in_exit_1(h):
+    # Audit finding 4: reads are safe to repeat. One failing read of each of the three audit reads still ends exit 0.
+    real = h.glpi.call
+    failed: set[str] = set()
+    audit_phase = {"on": False}
+
+    def flaky(tool, args):
+        if tool == "update_computer" or tool == "ensure_discrepancy_ticket":
+            audit_phase["on"] = True  # after the first write we are past planning
+        if audit_phase["on"] and tool in ("list_computers", "list_discrepancy_tickets", "session_info") and tool not in failed:
+            failed.add(tool)
+            return {"status": "refused", "code": "UPSTREAM_UNAVAILABLE", "reason": "502 injected_502", "resolve_hint": "retry", "details": {}}
+        return real(tool, args)
+
+    h.glpi.call = flaky
+    assert h.run(answer="yes") == 0
+    (rid,) = h.runs()
+    assert failed == {"list_computers", "list_discrepancy_tickets", "session_info"}
+    assert h.report(rid)["all_match"] is True and h.report(rid)["writes"] == 22
+
+
+SECRET = "tok-very-secret-0123456789"
+
+
+def test_stderr_never_carries_a_secret_or_a_traceback(h, monkeypatch):
+    # Audit finding 3: the harness commits stderr into test-output/golden/*.txt.
+    monkeypatch.setenv("GLPI_API_TOKEN_INVENTORY", SECRET)
+    real = h.glpi.call
+
+    def explode(tool, args):
+        if tool == "list_computers":
+            raise ValueError(f"unexpected body for token {SECRET}\nsecond line {SECRET}")
+        return real(tool, args)
+
+    h.glpi.call = explode
+    assert h.run(answer="yes") == 1
+    msg = h.stderr.getvalue()
+    assert SECRET not in msg and "Traceback" not in msg and "File \"" not in msg
+    assert msg.count("\n") == 1  # one line
+    assert msg.startswith("internal error (ValueError) at test_runner.py:") and "[REDACTED]" in msg
+
+
+def test_a_tool_problem_line_and_the_connect_failure_line_are_masked_too(h, monkeypatch):
+    monkeypatch.setenv("GLPI_API_TOKEN_INVENTORY", SECRET)
+    real = h.glpi.call
+
+    def refuse(tool, args):
+        if tool == "list_computers":
+            return {"status": "refused", "code": "UPSTREAM_UNAVAILABLE", "reason": f"echoed {SECRET}", "resolve_hint": "", "details": {}}
+        return real(tool, args)
+
+    h.glpi.call = refuse
+    assert h.run(answer="yes") == 1
+    assert SECRET not in h.stderr.getvalue() and "[REDACTED]" in h.stderr.getvalue()
+
+    def boom(role, entity, *, log_file):
+        raise RuntimeError(f"cannot start with {SECRET}")
+
+    err = io.StringIO()
+    assert run(h.cfg(answer="yes"), boom, stdin=None, stdout=io.StringIO(), stderr=err) == 1
+    assert SECRET not in err.getvalue() and "[REDACTED]" in err.getvalue()

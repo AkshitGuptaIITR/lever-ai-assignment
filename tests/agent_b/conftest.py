@@ -125,6 +125,7 @@ class StatefulGlpi:
             return {"status": "ok", "result": self._ticket_result("matched_existing", t, None, args["kind"], im)}
         self.posts += 1
         t["items_markers"].add(im)
+        t.setdefault("followup_log", []).append(im)  # append-only, so a double followup would show as a duplicate
         env = {"status": "ok", "result": self._ticket_result("followup_added", t, 900 + len(t["items_markers"]), args["kind"], im)}
         return self._after("ensure_discrepancy_ticket", args, env)
 
@@ -185,9 +186,12 @@ class StatefulGlpi:
 
         out = []
         for t in self.tickets:
-            first, *rest = sorted(t["items_markers"])  # like the shared fixture: the first marker is in the content
+            log = t.get("followup_log", [])
+            body = sorted(m for m in t["items_markers"] if m not in log)
+            # The real tool's shape (mcp_server/tools/tickets.py): items_markers is the body's markers followed by one
+            # per followup, duplicates kept; `followups` lists each followup with its marker.
             out.append({"id": t["id"], "title": "x", "marker": ticket_marker(self.entity_id, t["kind"]), "kind": t["kind"],
-                        "items_markers": [first], "followups": [{"id": 500 + i, "items_marker": m} for i, m in enumerate(rest)]})
+                        "items_markers": body + list(log), "followups": [{"id": 500 + i, "items_marker": m} for i, m in enumerate(log)]})
         return {"status": "ok", "result": {"tickets": out, "total": len(out), "empty_verified": not out}}
 
     # --- views used by assertions ---------------------------------------------------------------

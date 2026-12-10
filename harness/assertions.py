@@ -27,6 +27,7 @@ class Ctx:
     steps: list[StepResult] = field(default_factory=list)
     mcp: McpCall | None = None
     last_mcp_proxy_calls: int | None = None
+    notes: list[str] = field(default_factory=list)  # evidence a passing assertion wants printed (golden output)
     # Run ids seen before this task's first step per agent, so `run: first` and `latest` mean "of this task" when needed.
     memory: dict[str, Any] = field(default_factory=dict)
 
@@ -75,12 +76,70 @@ def transcript(ctx: Ctx, spec: dict[str, Any]) -> list[str]:
     rid = _resolve_run(ctx, agent, spec.get("run", "latest"))
     if rid is None:
         return [f"transcript: no {agent} run '{spec.get('run', 'latest')}'"]
-    ev = [e for e in _events(ctx, agent, rid) if e.get("event") == spec["event"]]
-    for k, v in (spec.get("where") or {}).items():
-        ev = [e for e in ev if e.get(k) == v]
-    if "count" in spec and len(ev) != spec["count"]:
-        return [f"transcript {rid}: {len(ev)} '{spec['event']}' event(s), expected {spec['count']}"]
-    return []
+    fails: list[str] = []
+    if "interrupted" in spec:
+        fails += _interrupted(ctx, agent, rid, spec["interrupted"])
+    if "event" in spec:
+        ev = [e for e in _events(ctx, agent, rid) if e.get("event") == spec["event"]]
+        for k, v in (spec.get("where") or {}).items():
+            ev = [e for e in ev if e.get(k) == v]
+        if "count" in spec and len(ev) != spec["count"]:
+            fails.append(f"transcript {rid}: {len(ev)} '{spec['event']}' event(s), expected {spec['count']}")
+    return fails
+
+
+def interrupted_ops(events: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Ops that were started and never got their `op_result`, because the process died: what a hard kill leaves.
+
+    An op is interrupted when its `op_start` is followed by another `op_start`, a new `run_start` (the restart) or the
+    end of the file with no `op_result` for it in between. `where` says how far it got before the kill:
+      - "before the tool call"          op_start only: the write was never sent;
+      - "tool call sent, no answer"     the request left the agent; GLPI may or may not have committed it;
+      - "answered, not recorded"        the tool answered, the agent died before its op_result (checkpoint maybe saved).
+    """
+    out: list[dict[str, Any]] = []
+    open_op: dict[str, Any] | None = None
+
+    def close() -> None:
+        nonlocal open_op
+        if open_op is not None:
+            out.append(open_op)
+            open_op = None
+
+    for e in events:
+        name = e.get("event")
+        if name == "run_start":
+            close()
+        elif name == "op_start":
+            close()
+            open_op = {"op_id": e.get("op_id"), "kind": e.get("kind"), "where": "before the tool call"}
+        elif open_op is not None and name == "tool_call" and e.get("tool") in ("update_computer", "ensure_discrepancy_ticket"):
+            open_op["where"] = "tool call sent, no answer"
+        elif open_op is not None and name == "tool_result" and e.get("tool") in ("update_computer", "ensure_discrepancy_ticket"):
+            open_op["where"] = "answered, not recorded"
+        elif name == "op_result" and open_op is not None and e.get("op_id") == open_op["op_id"]:
+            open_op = None
+    close()
+    return out
+
+
+def _interrupted(ctx: Ctx, agent: str, rid: str, wanted: list[dict[str, Any]]) -> list[str]:
+    """Golden 06: each wanted {kind} must have been interrupted. A kill that missed fails the task by name.
+
+    What this shows: the transcript has an `op_start` with no `op_result` for an op of that kind, and how far the op
+    got (see interrupted_ops). What it cannot show: whether GLPI had committed the write when the process died (only
+    the later `already_applied` / `matched_existing` result and the PUT count say that), or that every window was hit.
+    """
+    seen = interrupted_ops(_events(ctx, agent, rid))
+    fails: list[str] = []
+    for want in wanted:
+        hit = [o for o in seen if o["kind"] == want["kind"]]
+        if not hit:
+            fails.append(f"transcript {rid}: the kill did not interrupt any {want['kind']} op "
+                         f"(interrupted ops: {[(o['op_id'], o['kind']) for o in seen] or 'none'}); the window was missed")
+        else:
+            ctx.notes.append(f"interrupted {want['kind']}: " + ", ".join(f"{o['op_id']} ({o['where']})" for o in hit))
+    return fails
 
 
 def checkpoint(ctx: Ctx, spec: dict[str, Any]) -> list[str]:
@@ -185,6 +244,8 @@ def report(ctx: Ctx, spec: dict[str, Any]) -> list[str]:
         for k in ("status", "code"):
             if k in want and r.get(k) != want[k]:
                 fails.append(f"report {rid}: {want['sheet']} r{want['row']} {k} is {r.get(k)!r}, expected {want[k]!r}")
+        if want.get("no_glpi_id") and r.get("glpi_id") not in (None, ""):
+            fails.append(f"report {rid}: {want['sheet']} r{want['row']} carries glpi_id {r.get('glpi_id')!r}, expected none (no record written)")
         if "hint_contains" in want and want["hint_contains"] not in (r.get("resolve_hint") or ""):
             fails.append(f"report {rid}: {want['sheet']} r{want['row']} hint lacks '{want['hint_contains']}'")
     if "expected_file" in spec:  # {"Sheet:row": "status" or "status/CODE"} derived from docs/findings.md
@@ -209,7 +270,40 @@ def report(ctx: Ctx, spec: dict[str, Any]) -> list[str]:
     return fails
 
 
+def _forwarded_user_posts_equal_created(ctx: Ctx, spec: dict[str, Any]) -> list[str]:
+    """Agent A wrote no user it refused (contract 9.1, golden 02): forwarded `POST /User` events in the run's server log
+    must equal the report's created Users rows.
+
+    What this shows: no more users were created than the report says, so the Technician rows (r3, r20, r22) were not
+    written, whatever their report rows say. What it cannot show: which login a POST was for (the server log keeps the
+    itemtype and id only, and a POST has no id yet), so a wrongly created user would be caught by the count, not named.
+    """
+    agent = spec.get("agent", "agent-a")
+    rid = _resolve_run(ctx, agent, spec.get("run", "latest"))
+    if rid is None:
+        return [f"server_log: no {agent} run"]
+    path = ctx.reports_dir / agent / f"{rid}.json"
+    if not path.exists():
+        return [f"server_log {rid}: {path} does not exist"]
+    created = sum(1 for r in _json(path).get("rows", []) if r.get("sheet") == "Users" and r.get("status") == "created")
+    logs = [Path(e["server_log"]) for e in _events(ctx, agent, rid) if e.get("event") == "run_start" and e.get("server_log")]
+    if not logs:
+        return [f"server_log {rid}: no run_start names a server log"]
+    posts = 0
+    for p in logs:
+        if not p.exists():
+            return [f"server_log {rid}: {p} does not exist"]
+        posts += sum(1 for e in read_transcript(p).events
+                     if e.get("event") == "write_forwarded" and e.get("method") == "POST" and e.get("itemtype") == "User")
+    ctx.notes.append(f"forwarded POST /User: {posts}; Users rows created in the report: {created}")
+    if posts != created:
+        return [f"server_log {rid}: {posts} forwarded POST /User event(s) but the report has {created} created Users row(s)"]
+    return []
+
+
 def server_log(ctx: Ctx, spec: dict[str, Any]) -> list[str]:
+    if spec.get("rule") == "forwarded_user_posts_equal_created":
+        return _forwarded_user_posts_equal_created(ctx, spec)
     if spec.get("rule") != "forwarded_puts_per_op":
         return [f"server_log: unknown rule {spec.get('rule')!r}"]
     rid = _resolve_run(ctx, "agent-b", spec.get("run", "latest"))
@@ -355,6 +449,11 @@ def mcp(ctx: Ctx, spec: dict[str, Any]) -> list[str]:
         for t in tickets:
             for k in t["keys"] + t["item_markers"]:  # RECONKEY and RECONITEMS (contract section 11)
                 counts[k] = counts.get(k, 0) + 1
+            # Decision: a marker present twice inside ONE ticket is a double create (two identical followups); counting
+            # across tickets alone would call it "one ticket carries it".
+            for m, n in (t.get("item_marker_counts") or {}).items():
+                if n > 1:
+                    fails.append(f"mcp {spec['tool']}: items marker {m} is present {n} times in ticket {t['id']}")
         bad = {k: n for k, n in counts.items() if n != spec["each_marker_count"]}
         if bad:
             fails.append(f"mcp {spec['tool']}: markers not seen exactly {spec['each_marker_count']} time(s): {bad}")
@@ -376,11 +475,11 @@ def proxy_calls_delta(ctx: Ctx, spec: dict[str, Any]) -> list[str]:
 # `file` is accepted for contract section 9.1 compatibility (`file: audit`); the agent picks the report file.
 # The keys each kind understands, so a typo in a golden YAML fails the load instead of asserting nothing.
 SPEC_KEYS: dict[str, frozenset[str]] = {
-    "transcript": frozenset({"agent", "run", "event", "count", "where"}),
+    "transcript": frozenset({"agent", "run", "event", "count", "where", "interrupted"}),
     "checkpoint": frozenset({"run", "run_number", "run_number_min", "phase", "update_ops", "ticket_ops", "field_targets", "ticket_kinds", "update_status_all_in",
                              "ticket_status_all_in", "has_ops_for", "no_ops_for", "ticket_serials", "serial_only_in_tickets"}),
     "report": frozenset({"file", "agent", "run", "writes", "all", "fields", "counts", "rows", "expected_file", "rerun_of"}),
-    "server_log": frozenset({"rule", "run"}),
+    "server_log": frozenset({"rule", "run", "agent"}),
     "mcp": frozenset({"role", "tool", "args", "expect", "each_marker_count", "list_tools", "version_equals_git_head", "expiry_probe"}),
     "proxy_calls_delta": frozenset({"equals"}),
 }
