@@ -11,9 +11,10 @@ from __future__ import annotations
 
 import difflib
 import sys
+import time
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Protocol
+from typing import Any, Callable, Protocol
 
 from agents.agent_a import report as rep
 from agents.agent_a.rules import check_workbook, display_key
@@ -34,6 +35,14 @@ ENSURE_TOOL = {
     "Categories": "ensure_category",
 }
 RIGHT_KEY = {"Locations": "location", "Groups": "group", "Users": "user", "Suppliers": "supplier", "Categories": "category"}
+
+# The columns whose value a tool resolves by name (contract section 5.1).
+REFERENCE_COLUMNS = {
+    "Locations": ("Parent location",),
+    "Users": ("Profile",),
+    "Suppliers": ("Type",),
+    "Categories": ("Parent category",),
+}
 
 # Decision: the sheet's own column of the parent (contract section 5.1: parents are given by name).
 PARENT_COLUMN = {"Locations": "Parent location", "Categories": "Parent category"}
@@ -63,6 +72,30 @@ class _Traced:
         env = self._client.call(tool, args)
         self._transcript.emit("tool_result", tool=tool, envelope=env)
         return env
+
+
+def unique_run_id(
+    transcripts_dir: str | Path,
+    reports_dir: str | Path,
+    *,
+    clock: Callable[[], datetime] = lambda: datetime.now(timezone.utc),
+    sleep: Callable[[float], None] = time.sleep,
+) -> str:
+    """A run_id (contract section 7 format) that no transcript or report already uses.
+
+    Decision (contract section 9: two runs never share a file): the format has one-second
+    resolution, so wait out the second instead of changing the format.
+    """
+    while True:
+        run_id = rep.new_run_id(clock())
+        taken = (
+            Path(transcripts_dir) / f"{run_id}.jsonl",
+            Path(reports_dir) / f"{run_id}.json",
+            Path(reports_dir) / f"{run_id}.md",
+        )
+        if not any(p.exists() for p in taken):
+            return run_id
+        sleep(1.0)
 
 
 def _utc() -> str:
@@ -238,12 +271,13 @@ class Run:
         self.resolve_entity(row.cells["Entity path"])  # step 3
         flag = _yes_no(row)  # step 4: values the tool cannot be asked about
         self._check_parent_row(row)  # step 4: a parent that is itself in the workbook
-        if self.can_create.get(RIGHT_KEY[row.sheet]) is False:  # step 6
-            raise _Refused(
-                "GLPI_RIGHT_MISSING",
-                f"The session profile has no right to create {row.sheet.lower()}.",
-                "Run the workbook with an account that has that right.",
-            )
+        missing = self._right_missing(RIGHT_KEY[row.sheet])  # step 6
+        if missing is not None:
+            # Decision (contract section 7): steps 4 and 7 both happen inside ensure_*, so the right
+            # is checked first and a reference (parent, profile, type) is never looked at here.
+            unchecked = [f"{col} {row.cells[col]!r}" for col in REFERENCE_COLUMNS.get(row.sheet, ()) if row.cells.get(col)]
+            notes = [f"Not checked: {', '.join(unchecked)} (the right is checked before references are resolved)."] if unchecked else []
+            raise _Refused("GLPI_RIGHT_MISSING", f"{missing}.", "Run the workbook with an account that has that right.", notes)
         return self._ensure(row, key, ENSURE_TOOL[row.sheet], _args(row, flag))  # step 7
 
     def _entities_row(self, row: Row, key: str | None) -> rep.RowResult:
@@ -255,10 +289,11 @@ class Run:
             return rep.RowResult(row.sheet, row.row_no, key, "matched_existing", glpi_id=self.tree[full])
         if parent not in self.tree:
             self.resolve_entity(parent)  # raises NOT_FOUND naming candidates
-        if self.can_create.get("entity") is False:
+        missing = self._right_missing("entity")
+        if missing is not None:
             raise _Refused(
                 "GLPI_RIGHT_MISSING",
-                f"Entity {full!r} does not exist and this session's profile cannot create entities.",
+                f"Entity {full!r} does not exist and {missing[0].lower()}{missing[1:]}.",
                 "An account with the right to create entities must create it; then run again.",
             )
         # Decision: contract section 5 has no entity-creation tool, so even a profile that could
@@ -268,6 +303,18 @@ class Run:
             f"Entity {full!r} does not exist and no tool creates entities.",
             "Create it in GLPI with an account that can, then run again.",
         )
+
+    def _right_missing(self, key: str) -> str | None:
+        """None when session_info says the profile can create `key`, else why it is treated as missing.
+
+        Decision (contract section 7, fail closed): a key that is absent from can_create reads as
+        false, and the reason names the key, so a server that omits it is visible in the report.
+        """
+        if key not in self.can_create:
+            return f"session_info.can_create has no {key!r} key, which is read as no right"
+        if self.can_create[key] is not True:
+            return f"The session profile has no right to create {key} records"
+        return None
 
     def _check_parent_row(self, row: Row) -> None:
         parent = self._parent_row(row, self.wb.sheets[row.sheet].rows)
@@ -322,8 +369,8 @@ def run(
     argv: list[str] | None = None,
 ) -> int:
     """One run; returns the exit code of contract section 9.1. Never raises for a tool-level problem."""
+    run_id = unique_run_id(transcripts_dir, reports_dir)
     started = _utc()
-    run_id = rep.new_run_id()
     transcript = TranscriptWriter(Path(transcripts_dir) / f"{run_id}.jsonl", run_id)
     transcript.emit("run_start", agent=AGENT, role=ROLE, entity=entity, args=argv or [], server_log=server_log)
     code = EXIT_INTERNAL
