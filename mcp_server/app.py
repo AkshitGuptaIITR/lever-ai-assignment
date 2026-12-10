@@ -1,0 +1,170 @@
+"""The MCP server shell: role-gated tool list, one wrapper around every call, `/version`.
+
+Uses the SDK's low-level Server (mcp 2.x: handlers are constructor arguments). Step 3.2a checked
+on mcp 2.3.0 that (1) an unknown tool name reaches on_call_tool unchanged, so the
+TOOL_NOT_AVAILABLE envelope is ours and not the SDK's; (2) the SDK does not validate call
+arguments against the listed schema, so the wrapper does; (3) a handler that raises reaches the
+client as a bare "Internal server error", so the wrapper never lets one escape.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import time
+import uuid
+from dataclasses import dataclass, field
+from typing import Any
+
+import jsonschema
+from mcp import types
+from mcp.server.lowlevel import Server
+from starlette.applications import Starlette
+from starlette.requests import Request
+from starlette.responses import JSONResponse
+from starlette.routing import Route
+
+from mcp_server.config import Config
+from mcp_server.envelope import Envelope, refused, to_json, unknown
+from mcp_server.logsetup import JsonlLog
+from mcp_server.roles import ROLE_TOOLS
+from mcp_server.tools.registry import REGISTRY, Budget, ToolContext, ToolSpec
+
+_MAX_REASON = 300
+
+
+@dataclass
+class AppContext:
+    config: Config
+    log: JsonlLog
+    version: dict[str, object]
+    backend: Any = None
+    tools: dict[str, ToolSpec] = field(default_factory=dict)
+    # Decision: one lock per process, held for a tool's whole sequence (lookup, write, readback),
+    # so a readback's scope can never leak into another call (contract section 2).
+    lock: asyncio.Lock = field(default_factory=asyncio.Lock)
+
+    def __post_init__(self) -> None:
+        # Decision: the role's registry is built from ROLE_TOOLS, so a tool that is not in the map
+        # does not exist for this process. A name in the map with no handler stops startup rather
+        # than silently shrinking the role.
+        missing = [n for n in ROLE_TOOLS[self.config.role] if n not in REGISTRY]
+        if missing:
+            raise RuntimeError(f"ROLE_TOOLS names tools with no handler: {missing}")
+        self.tools = {n: REGISTRY[n] for n in ROLE_TOOLS[self.config.role]}
+
+
+def _one_line(text: str) -> str:
+    return " ".join(str(text).split())[:_MAX_REASON]
+
+
+def validate_args(spec: ToolSpec, args: Any) -> Envelope | None:
+    """None when the arguments are fine, else a refusal. Never raises."""
+    if args is None:
+        args = {}
+    if not isinstance(args, dict):
+        return refused("INVALID_VALUE", "tool arguments must be a JSON object")
+    required = spec.input_schema.get("required", [])
+    blank = [
+        f for f in required if args.get(f) is None or (isinstance(args.get(f), str) and not args[f].strip())
+    ]
+    if blank:
+        # A missing or blank required input is reported before any other problem (contract section 7).
+        return refused(
+            "MISSING_REQUIRED_FIELD",
+            f"required input missing or blank: {', '.join(blank)}",
+            f"provide a non-blank value for: {', '.join(blank)}",
+            {"fields": blank},
+        )
+    validator = jsonschema.Draft202012Validator(spec.input_schema)
+    errors = sorted(validator.iter_errors(args), key=lambda e: list(e.absolute_path))
+    if errors:
+        first = errors[0]
+        where = ".".join(str(p) for p in first.absolute_path) or "(arguments)"
+        return refused(
+            "INVALID_VALUE",
+            _one_line(f"{where}: {first.message}"),
+            "send arguments that match the tool's input schema",
+            {"field": where},
+        )
+    return None
+
+
+async def run_tool(app: AppContext, name: str, args: Any) -> Envelope:
+    """The one wrapper every call goes through: it always returns an envelope."""
+    t0 = time.monotonic()
+    env: Envelope
+    spec = app.tools.get(name)
+    if spec is None:
+        env = refused(
+            "TOOL_NOT_AVAILABLE",
+            f"tool {name!r} is not available to role {app.config.role!r}",
+            "use a tool from this role's tool list",
+        )
+    elif (bad := validate_args(spec, args)) is not None:
+        env = bad
+    else:
+        async with app.lock:
+            budget = Budget(app.config.tool_budget_s)
+            ctx = ToolContext(app.config, app.log, budget, app.backend)
+            try:
+                async with asyncio.timeout(budget.seconds):
+                    env = await spec.handler(ctx, args or {})
+            except TimeoutError:
+                if budget.write_sent:
+                    env = unknown(f"tool budget of {budget.seconds:g}s ran out after a write was sent")
+                else:
+                    env = refused(
+                        "UPSTREAM_UNAVAILABLE",
+                        f"tool budget of {budget.seconds:g}s ran out before any write was sent",
+                        "retry the call",
+                    )
+            except Exception as exc:  # noqa: BLE001  # Decision: nothing crosses the MCP boundary raw.
+                err_id = uuid.uuid4().hex[:8]
+                app.log.emit("error", id=err_id, line=_one_line(f"{type(exc).__name__}: {exc}"))
+                env = refused("INTERNAL", f"internal error (id {err_id})", "see the server log for this id")
+    if not isinstance(env, dict) or env.get("status") not in ("ok", "refused", "unknown"):
+        err_id = uuid.uuid4().hex[:8]
+        app.log.emit("error", id=err_id, line=f"tool {name} returned a malformed envelope")
+        env = refused("INTERNAL", f"internal error (id {err_id})", "see the server log for this id")
+    app.log.emit(
+        "tool",
+        name=name,
+        status=env["status"],
+        code=env.get("code"),
+        ms=round((time.monotonic() - t0) * 1000),
+    )
+    return env
+
+
+def build_server(app: AppContext) -> Server:
+    async def on_list_tools(ctx: Any, params: Any) -> types.ListToolsResult:
+        return types.ListToolsResult(
+            tools=[
+                types.Tool(
+                    name=s.name,
+                    description=s.description,
+                    input_schema=s.input_schema,
+                    annotations=types.ToolAnnotations(read_only_hint=(s.kind == "read")),
+                )
+                for s in app.tools.values()
+            ]
+        )
+
+    async def on_call_tool(ctx: Any, params: types.CallToolRequestParams) -> types.CallToolResult:
+        env = await run_tool(app, params.name, params.arguments)
+        return types.CallToolResult(
+            content=[types.TextContent(type="text", text=to_json(env))],
+            structured_content=env,
+            is_error=False,  # Decision: the envelope's own `status` carries success or refusal.
+        )
+
+    return Server(f"glpi-mcp-{app.config.role}", on_list_tools=on_list_tools, on_call_tool=on_call_tool)
+
+
+def build_app(app: AppContext, server: Server | None = None) -> Starlette:
+    async def version(request: Request) -> JSONResponse:
+        return JSONResponse(app.version)
+
+    return (server or build_server(app)).streamable_http_app(
+        custom_starlette_routes=[Route("/version", version, methods=["GET"])]
+    )

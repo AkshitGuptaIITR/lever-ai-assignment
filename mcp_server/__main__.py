@@ -1,0 +1,58 @@
+"""`uv run python -m mcp_server`: one server process per role, configured from the environment."""
+
+from __future__ import annotations
+
+import sys
+import threading
+
+import uvicorn
+
+from mcp_server.app import AppContext, build_app
+from mcp_server.config import Config, ConfigError
+from mcp_server.logsetup import JsonlLog, default_log_path
+from mcp_server.version import read_version
+
+
+def _watch_stdin(server: uvicorn.Server) -> None:
+    """Exit on stdin EOF: the launcher's pipe closes when the parent exits or dies.
+
+    uvicorn finishes the call in flight before it stops. Decision: no os.kill(pid, 0) polling of
+    the parent, because on Windows that call terminates the target process.
+    """
+    try:
+        while sys.stdin.buffer.read(4096):
+            pass
+    except (OSError, ValueError):
+        pass
+    server.should_exit = True
+
+
+def main() -> int:
+    try:
+        config = Config.from_env()
+    except ConfigError as exc:
+        print(f"mcp_server: {exc}", file=sys.stderr)
+        return 2
+    log = JsonlLog(config.log_file or default_log_path(config.role))
+    app = AppContext(config=config, log=log, version=read_version())
+    log.emit(
+        "startup",
+        role=config.role,
+        entity=config.entity_path,
+        seed_fingerprint=None,  # filled in once the backend reads /_proxy/health (step 3.2b)
+        commit=app.version["commit"],
+    )
+    # Decision: bind to 127.0.0.1 only. The server has no authentication and holds a bot token.
+    server = uvicorn.Server(uvicorn.Config(build_app(app), host="127.0.0.1", port=config.port, log_level="warning"))
+    if config.exit_on_stdin_eof:
+        threading.Thread(target=_watch_stdin, args=(server,), daemon=True).start()
+    try:
+        server.run()
+    finally:
+        log.emit("shutdown")
+        log.close()
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
