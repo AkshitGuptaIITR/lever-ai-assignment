@@ -119,6 +119,12 @@ def checkpoint(ctx: Ctx, spec: dict[str, Any]) -> list[str]:
     if "ticket_status_all_in" in spec:
         bad = {o["op_id"]: st[o["op_id"]] for o in tick if st[o["op_id"]] not in spec["ticket_status_all_in"]}
         need(not bad, f"ticket ops not in {spec['ticket_status_all_in']}: {bad}")
+    for fld, n in (spec.get("field_targets") or {}).items():
+        have = sum(1 for o in upd if fld in o["target"])
+        need(have == n, f"{have} update ops set {fld}, expected {n}")
+    if "ticket_kinds" in spec:
+        need(sorted(o["ticket_kind"] for o in tick) == sorted(spec["ticket_kinds"]),
+             f"ticket kinds {sorted(o['ticket_kind'] for o in tick)}, expected {sorted(spec['ticket_kinds'])}")
     ids = {o["computer_id"] for o in upd}
     for cid in spec.get("has_ops_for", []):
         need(cid in ids, f"no update op for computer {cid}")
@@ -289,7 +295,7 @@ def proxy_calls_delta(ctx: Ctx, spec: dict[str, Any]) -> list[str]:
 # The keys each kind understands, so a typo in a golden YAML fails the load instead of asserting nothing.
 SPEC_KEYS: dict[str, frozenset[str]] = {
     "transcript": frozenset({"agent", "run", "event", "count", "where"}),
-    "checkpoint": frozenset({"run", "run_number", "run_number_min", "phase", "update_ops", "ticket_ops", "update_status_all_in",
+    "checkpoint": frozenset({"run", "run_number", "run_number_min", "phase", "update_ops", "ticket_ops", "field_targets", "ticket_kinds", "update_status_all_in",
                              "ticket_status_all_in", "has_ops_for", "no_ops_for", "ticket_serials", "serial_only_in_tickets"}),
     "report": frozenset({"file", "agent", "run", "writes", "all", "fields", "counts", "rows", "expected_file", "rerun_of"}),
     "server_log": frozenset({"rule", "run"}),

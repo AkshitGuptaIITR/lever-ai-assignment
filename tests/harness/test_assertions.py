@@ -77,6 +77,15 @@ def test_checkpoint_fields(ctx):
     assert check(ctx, "checkpoint", {"serial_only_in_tickets": {"unknown_serial": ["SN10"]}}) != []  # SN10 is an update op
 
 
+def test_checkpoint_field_targets_and_ticket_kinds(ctx):
+    ops = [{**OPS[0], "target": {"states_id": 1}}, {**OPS[0], "op_id": "upd-11", "computer_id": 11, "target": {"states_id": 2, "users_id": 5}}, OPS[1], OPS[2]]
+    put_checkpoint(ctx, "b-aaaaaaaaaaaa-1", ops=ops, statuses=("applied",) * 4)
+    assert check(ctx, "checkpoint", {"field_targets": {"states_id": 2, "users_id": 1, "locations_id": 0},
+                                     "ticket_kinds": ["unknown_serial", "duplicate_serial"]}) == []
+    assert "set locations_id, expected 1" in check(ctx, "checkpoint", {"field_targets": {"locations_id": 1}})[0]
+    assert "ticket kinds" in check(ctx, "checkpoint", {"ticket_kinds": ["duplicate_serial"]})[0]
+
+
 def test_checkpoint_run_number_min(ctx):
     put_checkpoint(ctx, "b-aaaaaaaaaaaa-3")
     assert check(ctx, "checkpoint", {"run_number_min": 2}) == []

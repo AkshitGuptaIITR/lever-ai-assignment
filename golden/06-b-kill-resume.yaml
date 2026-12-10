@@ -14,6 +14,7 @@ assert:
   - checkpoint:
       run: latest
       phase: done
+      field_targets: {locations_id: 0}
       update_status_all_in: [applied, already_applied]
       ticket_status_all_in: [applied, matched_existing, followup_added]
   - mcp: {role: inventory, tool: list_discrepancy_tickets, each_marker_count: 1}

@@ -1,4 +1,5 @@
-# Agent A, first run on the seeded GLPI. Expected rows come from docs/findings.md "Expected outcome per row".
+# Agent A, first run on the seeded GLPI. Expected rows: docs/findings.md "Expected outcome per row", changed by
+# live check T6 (onboarding.bot cannot grant Technician): Users r3, r20 and r22 are skipped, so 23 created, 14 matched, 17 skipped.
 id: "01"
 name: a-first-run
 steps:
@@ -9,5 +10,5 @@ assert:
   - report:
       agent: agent-a
       run: latest
-      counts: {created: 26, matched_existing: 14, skipped_with_reason: 14, unknown: 0, rows: 54}
+      counts: {created: 23, matched_existing: 14, skipped_with_reason: 17, unknown: 0, rows: 54}
       expected_file: golden/expected/a-first-run.json

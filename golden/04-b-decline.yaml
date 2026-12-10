@@ -10,6 +10,11 @@ assert:
   - checkpoint:
       run: latest
       phase: declined
-      # Decision pending (contract v3.1): 18 if T1 proves location scope, 16 if it fails closed.
+      # Decision: T1 failed live, so contract v3.1 picks the fail-closed column of 8.1: 16 update ops, no location written.
       update_ops: 16
+      field_targets: {states_id: 16, locations_id: 0}   # 16 state fields set, NO location written (T1 failed)
+      ticket_kinds: [duplicate_serial, unknown_serial, missing_required_field, unmapped_state, asset_name_mismatch, unresolved_value]
+      ticket_serials:
+        # 7 blocked location fields (ENG-LT-009, 013, 015, 017, 019, 021, 033) and ENG-LT-035 -> Berlin Office
+        unresolved_value: ["5CG2363X20", "5CG2391X72", "5CG2405X01", "5CG2419X27", "5CG2433X53", "5CG2447X79", "5CG2531X41", "5CG2545X67"]
   - report: {agent: agent-b, run: latest, writes: 0}
