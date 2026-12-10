@@ -27,11 +27,15 @@ def build_audit(
     computers: list[Computer],
     tickets: list[dict[str, Any]],
     writes: int,
+    op_written: dict[str, bool | None] | None = None,
 ) -> dict[str, Any]:
     by_id = {c.id: c for c in computers}
     rows: list[dict[str, Any]] = []
     for op in ops:
         row: dict[str, Any] = {"op_id": op["op_id"], "kind": op["kind"], "status": op_status.get(op["op_id"], "pending")}
+        w = (op_written or {}).get(op["op_id"])
+        if w is not None:
+            row["written"] = w  # a CONFLICT: True = GLPI holds the record but the readback disagreed
         if op["kind"] == "update_computer":
             c = by_id.get(op["computer_id"])
             actual = {f: getattr(c, f) for f in op["target"]} if c else None
@@ -73,7 +77,8 @@ def render_markdown(audit: dict[str, Any]) -> str:
             detail = f"target {json.dumps(r['target'], sort_keys=True)} actual {json.dumps(r['actual'], sort_keys=True)}"
         else:
             detail = f"{r['tickets_with_marker']} ticket(s) with the marker, items marker present: {r['items_marker_present']}"
-        lines.append(f"| {r['op_id']} | {r['status']} | {r['match']} | {detail} |")
+        status = r["status"] if "written" not in r else f"{r['status']} (written: {str(r['written']).lower()})"
+        lines.append(f"| {r['op_id']} | {status} | {r['match']} | {detail} |")
     return "\n".join(lines) + "\n"
 
 

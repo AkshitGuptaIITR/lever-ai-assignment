@@ -89,6 +89,9 @@ class Checkpoint:
     def op_state(self, op_id: str) -> dict[str, Any]:
         return dict(self.data["ops"][op_id])
 
+    def written(self, op_id: str) -> bool | None:
+        return self.data["ops"][op_id].get("written")
+
     def pending_ops(self) -> list[dict[str, Any]]:
         """Plan ops that are not final, in plan order (updates first, then tickets)."""
         return [o for o in self.ops_plan if self.status(o["op_id"]) in NON_FINAL]
@@ -129,7 +132,7 @@ class Checkpoint:
         self.data["phase"] = "approved" if answer == "yes" else "declined"
         self.save()
 
-    def record_op(self, op_id: str, status: str, glpi_id: int | None = None) -> None:
+    def record_op(self, op_id: str, status: str, glpi_id: int | None = None, written: bool | None = None) -> None:
         if op_id not in self.data["ops"]:
             raise CheckpointError(f"unknown op {op_id} in {self.run_id}")
         if status not in OP_STATUSES:
@@ -141,6 +144,8 @@ class Checkpoint:
         gid = glpi_id if glpi_id is not None else cur.get("glpi_id")
         if gid is not None:
             entry["glpi_id"] = gid
+        if written is not None:  # a CONFLICT only: True means GLPI holds the record although the readback disagreed
+            entry["written"] = written
         self.data["ops"][op_id] = entry
         self.save()
 

@@ -258,3 +258,20 @@ def test_a_server_that_cannot_start_is_one_sanitised_line_and_exit_1(h):
     assert "could not be started (RuntimeError): server did not answer /version in 30s" in msg
     assert "Traceback" not in msg and "abc" not in msg  # only the first line, never the rest
     assert not (h.tmp / "state").exists()
+
+
+def test_a_readback_conflict_shows_in_the_audit_and_the_run_still_ends_done(h):
+    # Contract 4.3: the PUT was committed but GLPI lists another value. The op is a final `conflict` with written true,
+    # the audit says the record does not match, and nothing is re-sent on a second start.
+    victim = next(i for i, c in h.glpi.computers.items() if c["states_id"] == 2)
+    h.glpi.readback_wrong.add(victim)
+    assert h.run(answer="yes") == 0
+    (rid,) = h.runs()
+    op = next(o for o in h.report(rid)["ops"] if o.get("computer_id") == victim)
+    assert (op["status"], op["written"], op["match"]) == ("conflict", True, False)
+    assert h.report(rid)["all_match"] is False
+    assert "conflict (written: true)" in (h.tmp / "reports" / "agent-b" / f"{rid}.md").read_text(encoding="utf-8")
+    ev = h.transcript(rid)
+    res = next(e for e in ev if e["event"] == "op_result" and e["op_id"] == f"upd-{victim}")
+    assert res["status"] == "conflict" and res["written"] is True and res["glpi_id"] == victim
+    assert h.glpi.puts[victim] == 1

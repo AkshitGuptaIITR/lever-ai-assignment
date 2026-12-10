@@ -299,3 +299,80 @@ def test_tool_call_shapes_follow_the_contract(plan):
     tool, args = tool_call_for(tk)
     assert tool == "ensure_discrepancy_ticket" and set(args) == {"kind", "title", "items"}
     assert all(set(i) == {"item_key", "line"} for i in args["items"])
+
+
+# ---- contract 4.3: a failed readback is CONFLICT with details.written ---------------------------------------
+
+def conflict_env(written, **extra):
+    details = {"written": written, **extra}
+    return {"status": "refused", "code": "CONFLICT", "reason": "r", "resolve_hint": "h", "details": details}
+
+
+def test_conflict_written_true_keeps_the_id_and_is_not_applied(plan):
+    op = plan.ops[0]
+    env = conflict_env(True, id=op["computer_id"], listed=True, fields_match=False, child_checked=None)
+    assert status_from_envelope(op, env) == ("conflict", op["computer_id"])
+    from agents.agent_b.finalise import written_from_envelope
+
+    assert written_from_envelope(env) is True and written_from_envelope(conflict_env(False)) is False
+    assert written_from_envelope({"status": "refused", "code": "CONFLICT"}) is None  # the envelope does not say
+    assert written_from_envelope({"status": "ok", "result": {}}) is None
+
+
+def test_conflict_written_false_has_no_id(plan):
+    assert status_from_envelope(plan.ops[0], conflict_env(False)) == ("conflict", None)
+
+
+def test_readback_conflict_is_final_recorded_with_written_and_never_retried(plan, computers, approved, glpi_cls):
+    store, cp = approved
+    glpi = glpi_cls(computers)
+    victim = plan.ops[3]
+    glpi.readback_wrong.add(victim["computer_id"])
+    events, emit = new_events()
+    res = finalise(cp, glpi.client().call, emit)
+    assert res.done  # a final refusal ends the run `done`; the audit reports it
+    entry = cp.op_state(victim["op_id"])
+    assert (entry["status"], entry["glpi_id"], entry["written"]) == ("conflict", victim["computer_id"], True)
+    result = next(f for e, f in events if e == "op_result" and f["op_id"] == victim["op_id"])
+    assert result["status"] == "conflict" and result["written"] is True and result["glpi_id"] == victim["computer_id"]
+    assert cp.counts().get("applied") == len(plan.ops) - 1 and "unknown" not in cp.counts()
+    assert glpi.puts[victim["computer_id"]] == 1 and [t for t, a in glpi.calls if t == "update_computer"
+                                                       and a["computer_id"] == victim["computer_id"]] == ["update_computer"]
+    # A resume of the same run does not touch it again.
+    before = len(glpi.calls)
+    cp2 = store.load(cp.run_id)
+    assert cp2.pending_ops() == [] and glpi.puts[victim["computer_id"]] == 1 and len(glpi.calls) == before
+
+
+def test_rejected_write_is_conflict_written_false_and_changes_nothing(plan, computers, approved, glpi_cls):
+    store, cp = approved
+    glpi = glpi_cls(computers)
+    victim = plan.ops[1]
+    glpi.rejected.add(victim["computer_id"])
+    before = dict(glpi.computers[victim["computer_id"]])
+    assert finalise(cp, glpi.client().call, lambda *a, **k: None).done
+    entry = cp.op_state(victim["op_id"])
+    assert entry["status"] == "conflict" and entry["written"] is False and "glpi_id" not in entry
+    assert glpi.computers[victim["computer_id"]] == before and victim["computer_id"] not in glpi.puts
+
+
+def test_an_unmarked_conflict_is_recorded_without_a_written_flag(plan, computers, approved, glpi_cls):
+    store, cp = approved
+    glpi = glpi_cls(computers)
+    glpi.computers[plan.ops[2]["computer_id"]]["states_id"] = 4  # the fake's own CONFLICT carries empty details
+    finalise(cp, glpi.client().call, lambda *a, **k: None)
+    assert "written" not in cp.op_state(plan.ops[2]["op_id"])
+
+
+def test_expected_is_the_current_value_even_when_it_is_zero(csv_file, computers, maps_fail_closed):
+    from dataclasses import replace
+
+    first = next(c for c in computers if c.serial == plan_first_serial(csv_file, computers, maps_fail_closed))
+    unset = [replace(c, states_id=0) if c.id == first.id else c for c in computers]
+    p = build_plan(ENTITY_ID, PATH, csv_file.rows, unset, maps_fail_closed)
+    op = next(o for o in p.ops if o["kind"] == "update_computer" and o["computer_id"] == first.id)
+    assert op["expected"]["states_id"] == 0 and op["target"]["states_id"] >= 1  # contract 5.2
+
+
+def plan_first_serial(csv_file, computers, maps):
+    return build_plan(ENTITY_ID, PATH, csv_file.rows, computers, maps).ops[0]["serial"]

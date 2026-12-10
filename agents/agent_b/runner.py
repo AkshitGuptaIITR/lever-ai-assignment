@@ -196,7 +196,8 @@ def _body(cfg, csv_file, client, rec: _Recorder, log_file, stdin, out, err) -> i
     rep = audit.build_audit(
         run_id=run_id, entity_path=path, phase=cp.phase, ops=cp.ops_plan,
         op_status={o["op_id"]: cp.status(o["op_id"]) for o in cp.ops_plan},
-        computers=computers_after, tickets=tickets_after, writes=writes)
+        computers=computers_after, tickets=tickets_after, writes=writes,
+        op_written={o["op_id"]: cp.written(o["op_id"]) for o in cp.ops_plan})
     jp, _ = audit.write_reports(cfg.reports_dir, rep)
     rec.emit("report_written", path=str(jp), kind="audit", all_match=rep["all_match"])
     return res.exit_code

@@ -70,6 +70,10 @@ class StatefulGlpi:
         self.posts = 0
         self.calls: list[tuple[str, dict]] = []
         self.after_write = None
+        # Contract 4.3 modes, by computer id: `readback_wrong` commits the write but GLPI then lists another value
+        # (CONFLICT, details.written true); `rejected` is a definitive rejection (CONFLICT, details.written false).
+        self.readback_wrong: set[int] = set()
+        self.rejected: set[int] = set()
 
     def call(self, tool: str, args: dict) -> dict:
         self.calls.append((tool, args))
@@ -82,6 +86,16 @@ class StatefulGlpi:
                     "resolve_hint": "", "details": {}}
         cur = self.computers[args["computer_id"]]
         exp, tgt = args["expected"], args["target"]
+        cid = args["computer_id"]
+        if cid in self.rejected and not all(cur[f] == v for f, v in tgt.items()):
+            return {"status": "refused", "code": "CONFLICT", "reason": "GLPI rejected the update", "resolve_hint": "re-plan",
+                    "details": {"written": False}}
+        if cid in self.readback_wrong and not all(cur[f] == v for f, v in tgt.items()):
+            self.puts[cid] = self.puts.get(cid, 0) + 1  # the PUT was forwarded and committed ...
+            cur.update({f: 99 for f in tgt})  # ... but the listing shows another value
+            return {"status": "refused", "code": "CONFLICT", "reason": "the readback does not show the written values",
+                    "resolve_hint": "check the record in the UI",
+                    "details": {"written": True, "id": cid, "listed": True, "fields_match": False, "child_checked": None}}
         if all(cur[f] == v for f, v in tgt.items()):
             return {"status": "ok", "result": {"outcome": "already_applied", "computer_id": args["computer_id"], "changed": []}}
         if not all(cur[f] in (exp.get(f), v) for f, v in tgt.items()):

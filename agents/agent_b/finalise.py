@@ -62,11 +62,25 @@ def status_from_envelope(op: dict[str, Any], env: dict[str, Any]) -> tuple[str, 
         code = env.get("code")
         if code in TRANSIENT_CODES:
             return "unknown", None
-        return ("conflict" if code == "CONFLICT" else "refused"), None
+        if code == "CONFLICT":
+            # Decision: a CONFLICT whose details say written true means the record exists but the readback
+            # disagreed (contract 4.3). It is final, never retried, and its id is kept. It is not `applied`.
+            details = env.get("details") if isinstance(env.get("details"), dict) else {}
+            return "conflict", (details.get("id") if details.get("written") is True else None)
+        return "refused", None
     if status == "unknown":
         gid = env.get("glpi_id")
         return "unknown", gid
     return "unknown", None  # a malformed envelope proves nothing
+
+
+def written_from_envelope(env: dict[str, Any]) -> bool | None:
+    """For a CONFLICT: did GLPI commit the write (details.written)? None when the envelope does not say."""
+    if isinstance(env, dict) and env.get("status") == "refused" and env.get("code") == "CONFLICT":
+        details = env.get("details") if isinstance(env.get("details"), dict) else {}
+        w = details.get("written")
+        return w if isinstance(w, bool) else None
+    return None
 
 
 def _run_op(cp: Checkpoint, op: dict[str, Any], call: Call, emit: Emit) -> str:
@@ -75,8 +89,9 @@ def _run_op(cp: Checkpoint, op: dict[str, Any], call: Call, emit: Emit) -> str:
     tool, args = tool_call_for(op)
     env = call(tool, args)
     status, gid = status_from_envelope(op, env)
-    cp.record_op(op_id, status, gid)
-    emit("op_result", op_id=op_id, status=status, glpi_id=gid)
+    written = written_from_envelope(env)
+    cp.record_op(op_id, status, gid, written=written)
+    emit("op_result", op_id=op_id, status=status, glpi_id=gid, **({} if written is None else {"written": written}))
     return status
 
 
