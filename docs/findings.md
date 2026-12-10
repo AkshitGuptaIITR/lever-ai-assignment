@@ -405,3 +405,7 @@ The client's read timeout must be longer than the proxy's 120 s upstream timeout
 6. `changeActiveEntities` defaults to not recursive.
 
 The 200-on-expiry behaviour comes from the proxy, not GLPI, so don't claim it as a GLPI flaw.
+
+## inventory.bot and `Profile_User` (probe by the MCP teammate, 2026-12-10, GET only)
+
+With session scope Engineering, recursive: `GET /User` gives 22 users; `GET /UserEmail` gives 26 rows and covers the same emails onboarding.bot sees for those users; `GET /Profile_User` is allowed but **partial**, 13 rows for 13 users against 17 rows for 17 users as onboarding.bot (4 authorizations hidden, entities not examined); `GET /Profile` is refused (`GLPI_RIGHT_MISSING`), so profile names are unreadable. Consequence: an empty authorization list read as inventory.bot does not mean "no authorization". Contract decision (§5.5 note): for the inventory role `list_users` returns `authorizations` and `email` as `null` with a note, and does not query them. Source: teammate message, not a rerun by the Lead.
