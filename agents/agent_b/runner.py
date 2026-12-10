@@ -199,5 +199,11 @@ def _body(cfg, csv_file, client, rec: _Recorder, log_file, stdin, out, err) -> i
         computers=computers_after, tickets=tickets_after, writes=writes,
         op_written={o["op_id"]: cp.written(o["op_id"]) for o in cp.ops_plan})
     jp, _ = audit.write_reports(cfg.reports_dir, rep)
-    rec.emit("report_written", path=str(jp), kind="audit", all_match=rep["all_match"])
+    rec.emit("report_written", path=str(jp), kind="audit", all_match=rep["all_match"],
+             written_not_matching=rep["written_not_matching"])
+    counts = ", ".join(f"{k} {v}" for k, v in sorted(cp.counts().items()))
+    print(f"run {run_id}: {cp.phase}; ops {counts}; writes {writes}; report {jp}", file=out)
+    warn = audit.written_not_matching_line(rep)
+    if warn:
+        print(warn, file=out)  # exit stays 0: the run is complete and nothing can be retried (contract 9.1)
     return res.exit_code

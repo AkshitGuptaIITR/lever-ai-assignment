@@ -12,4 +12,4 @@ assert:
       phase: done
       update_ops: 0
       ticket_status_all_in: [matched_existing]
-  - report: {agent: agent-b, run: latest, writes: 0}
+  - report: {agent: agent-b, run: latest, writes: 0, fields: {written_not_matching: 0}}

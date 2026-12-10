@@ -37,7 +37,8 @@ class Harness:
     def run(self, **kw) -> int:
         stdin = kw.pop("stdin", None)
         self.stderr = io.StringIO()
-        return run(self.cfg(**kw), self.connect, stdin=stdin, stdout=io.StringIO(), stderr=self.stderr)
+        self.stdout = io.StringIO()
+        return run(self.cfg(**kw), self.connect, stdin=stdin, stdout=self.stdout, stderr=self.stderr)
 
     def transcript(self, run_id=None):
         files = sorted((self.tmp / "transcripts" / "agent-b").glob("*.jsonl"))
@@ -275,3 +276,32 @@ def test_a_readback_conflict_shows_in_the_audit_and_the_run_still_ends_done(h):
     res = next(e for e in ev if e["event"] == "op_result" and e["op_id"] == f"upd-{victim}")
     assert res["status"] == "conflict" and res["written"] is True and res["glpi_id"] == victim
     assert h.glpi.puts[victim] == 1
+    # Exit stays 0, so the run says it plainly: on the console, in the .md and as a count the goldens can assert.
+    assert rep_ok(h, rid)["written_not_matching"] == 1 and rep_ok(h, rid)["written_not_matching_computers"] == [victim]
+    assert f"1 op written but not matching the plan (computer {victim}): see the audit" in h.stdout.getvalue()
+    assert f"**WARNING: 1 op written but not matching the plan (computer {victim})" in (h.tmp / "reports" / "agent-b" / f"{rid}.md").read_text(encoding="utf-8")
+    assert any(e["event"] == "report_written" and e.get("written_not_matching") == 1 for e in ev)
+
+
+def rep_ok(h, rid):
+    return h.report(rid)
+
+
+def test_a_clean_run_prints_its_summary_and_no_warning(h):
+    assert h.run(answer="yes") == 0
+    (rid,) = h.runs()
+    assert h.report(rid)["written_not_matching"] == 0 and h.report(rid)["written_not_matching_computers"] == []
+    out = h.stdout.getvalue()
+    assert f"run {rid}: done; ops " in out and "writes 22" in out and "written but not matching" not in out
+    assert "WARNING" not in (h.tmp / "reports" / "agent-b" / f"{rid}.md").read_text(encoding="utf-8")
+
+
+def test_the_report_assertion_can_check_the_written_not_matching_count(h, tmp_path):
+    from harness.assertions import Ctx, check
+
+    h.glpi.readback_wrong.add(next(i for i, c in h.glpi.computers.items() if c["states_id"] == 2))
+    assert h.run(answer="yes") == 0
+    ctx = Ctx(state_dir=h.tmp / "state", transcripts_dir=h.tmp / "transcripts", reports_dir=h.tmp / "reports")
+    assert check(ctx, "report", {"agent": "agent-b", "fields": {"written_not_matching": 1}}) == []
+    (msg,) = check(ctx, "report", {"agent": "agent-b", "fields": {"written_not_matching": 0}})
+    assert "written_not_matching is 1, expected 0" in msg

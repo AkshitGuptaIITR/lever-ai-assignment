@@ -49,6 +49,9 @@ def build_audit(
                         "items_marker_present": bool(carrying),
                         "match": len(hits) == 1 and bool(carrying)})
         rows.append(row)
+    # Decision: an op GLPI committed (details.written true) whose readback disagreed is counted on its own, so a
+    # run that ends `done` with exit 0 still says it plainly (Lead decision, contract 4.3 / 9.1).
+    wrong = [r for r in rows if r.get("written") is True]
     return {
         "run_id": run_id,
         "entity_path": entity_path,
@@ -56,7 +59,19 @@ def build_audit(
         "writes": writes,
         "ops": rows,
         "all_match": all(r["match"] for r in rows),
+        "written_not_matching": len(wrong),
+        "written_not_matching_computers": [r["computer_id"] for r in wrong if "computer_id" in r],
     }
+
+
+def written_not_matching_line(audit: dict[str, Any]) -> str | None:
+    """The one plain sentence for the console and the .md, or None when every written op matches."""
+    n = audit.get("written_not_matching", 0)
+    if not n:
+        return None
+    comps = audit.get("written_not_matching_computers") or []
+    where = f" (computer {', '.join(str(c) for c in comps)})" if comps else ""
+    return f"{n} op{'s' if n != 1 else ''} written but not matching the plan{where}: see the audit"
 
 
 def render_markdown(audit: dict[str, Any]) -> str:
@@ -68,6 +83,11 @@ def render_markdown(audit: dict[str, Any]) -> str:
         f"- phase: {audit['phase']}",
         f"- writes this run (forwarded to GLPI): {audit['writes']}",
         f"- ops: {len(audit['ops'])}, matching GLPI: {len(audit['ops']) - len(bad)}, not matching: {len(bad)}",
+    ]
+    warn = written_not_matching_line(audit)
+    if warn:
+        lines += ["", f"**WARNING: {warn}.** GLPI holds these records but their values differ from the plan; nothing was retried."]
+    lines += [
         "",
         "| op | status | match | detail |",
         "|---|---|---|---|",

@@ -18,5 +18,5 @@ assert:
       update_status_all_in: [applied, already_applied]
       ticket_status_all_in: [applied, matched_existing, followup_added]
   - mcp: {role: inventory, tool: list_discrepancy_tickets, each_marker_count: 1}
-  - report: {agent: agent-b, run: latest, all: "match == true"}
+  - report: {agent: agent-b, run: latest, all: "match == true", fields: {written_not_matching: 0}}
   - server_log: {rule: forwarded_puts_per_op}
