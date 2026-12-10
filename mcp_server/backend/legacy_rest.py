@@ -25,6 +25,7 @@ from mcp_server.backend.base import (
 )
 from mcp_server.backend.entities import SEP
 from mcp_server.backend.http import GlpiHttp, Kind, Resp
+from mcp_server.budget import CURRENT_BUDGET
 from mcp_server.config import Config, Credentials
 from mcp_server.logsetup import JsonlLog
 
@@ -33,13 +34,23 @@ BACKOFF_S = (0.5, 1.0, 2.0)
 MAX_ATTEMPTS = 4
 MAX_WRITE_RETRIES = 3  # a write never forwarded is retried up to 3 times
 MAX_REINITS = 2  # per call
-# Decision: GLPI's documented default range is 0-49 (unverified until T4). The page size is a
-# constructor argument, and paging follows the Content-Range total, never an assumed size.
+# Decision: GLPI's default page is 15 rows (live check T4: 206, Content-Range 0-14/33), so an explicit
+# range is always sent. The page size is a constructor argument, and paging follows the
+# Content-Range total, never an assumed size.
 DEFAULT_PAGE_SIZE = 50
 _MAX_PAGES = 1000  # a runaway guard, never reached on a sane listing
 _MAX_REASON = 300
 
 ALL_ENTITIES: Scope = ("all", True)
+
+
+def _recursive_flag(session: dict[str, Any]) -> Any:
+    # Decision (audit 8): one place for the key spelling, used by the scope check and by whoami.
+    # The live test test_whoami_reports_the_real_session_keys pins these names to the real getFullSession.
+    for key in ("glpiactive_entity_recursive", "glpi_active_entity_recursive"):
+        if key in session:
+            return session[key]
+    return None
 
 Sleep = Callable[[float], Awaitable[None]]
 
@@ -107,9 +118,23 @@ class LegacyRestBackend:
         return self._http.writes
 
     async def open(self) -> None:
-        health = await self._http.health()
+        health = None
+        for attempt in range(1, MAX_ATTEMPTS + 1):
+            health = await self._http.health()
+            if health is not None and "seed_fingerprint" in health:
+                break
+            if attempt < MAX_ATTEMPTS:
+                await self._sleep(BACKOFF_S[attempt - 1])
+        # Decision (audit 9): contract section 2 step 1. A URL without /_proxy/health is not the proxy, so the
+        # server refuses to start (fails closed) rather than send traffic around it.
+        if health is None or "seed_fingerprint" not in health:
+            raise BackendError(
+                "UPSTREAM_UNAVAILABLE",
+                "GET /_proxy/health did not answer like the fault proxy; GLPI_URL must be the proxy (http://localhost:8080)",
+                "point GLPI_URL at the proxy and start the stack",
+            )
         # Evidence that the traffic goes through the proxy; the fingerprint is not a secret.
-        self.seed_fingerprint = health.get("seed_fingerprint") if health else None
+        self.seed_fingerprint = health.get("seed_fingerprint")
         await self._init_session()
 
     async def set_session_scope(self, entity_id: int) -> None:
@@ -145,6 +170,12 @@ class LegacyRestBackend:
             "SESSION_FAILED", _one_line(f"initSession failed: {last}"), "check the bot's credentials and that the proxy is up"
         )
 
+    async def _ensure_session(self) -> None:
+        # Decision (BUG 4): a failed re-init leaves no session; the next call must try initSession again
+        # (brief outages happen under an unseen fault schedule) instead of staying dead until restart.
+        if self._session is None:
+            await self._init_session()
+
     async def _reinit(self, st: _Call, reason: str) -> None:
         if st.reinits >= MAX_REINITS:
             raise BackendError(
@@ -165,6 +196,10 @@ class LegacyRestBackend:
             return  # fewer API calls mean fewer faults and fewer expiries (delta 1)
         entity, recursive = scope
         for attempt in range(1, MAX_ATTEMPTS + 1):
+            await self._ensure_session()
+            # Decision (BUG 3): clear the cache BEFORE sending. A cancelled or unclassified failure
+            # mid-call then cannot leave a stale scope cached; success sets it again below.
+            self._scope = None
             r = await self._http.send(
                 "POST",
                 "/changeActiveEntities",
@@ -209,6 +244,7 @@ class LegacyRestBackend:
         while True:
             if scope is not None:
                 await self._set_scope(scope, st)
+            await self._ensure_session()
             r = await self._http.send(
                 "GET", path, session_token=self._session, params=params, attempt=transient + st.reinits + 1
             )
@@ -254,7 +290,7 @@ class LegacyRestBackend:
         if entity != "all":
             if session.get("glpiactive_entity") != entity:
                 return "wrong_scope"
-            flag = session.get("glpiactive_entity_recursive")
+            flag = _recursive_flag(session)
             if flag is not None and bool(flag) != recursive:
                 return "wrong_scope"
         return "ok"
@@ -323,8 +359,12 @@ class LegacyRestBackend:
             f"/{itemtype}/{int(item_id)}", params, scope, _Call(), empty_is_expiry=True, allow_not_found=True
         )
         if r.kind is Kind.GLPI_ERROR:
-            return None
-        return r.body if isinstance(r.body, dict) else None
+            return None  # _read only lets a 404 (ERROR_ITEM_NOT_FOUND) through here
+        if not isinstance(r.body, dict):
+            # Decision (audit 7): contract section 4 allows None only for a 404; any other non-object
+            # body is an unexpected answer and must not read as "not there".
+            raise BackendError("UPSTREAM_UNAVAILABLE", f"GET /{itemtype}/{int(item_id)} returned an unexpected body", "retry the call")
+        return r.body
 
     def forget_scope(self) -> None:
         """Drop the cached scope so the next call sets its own. Used after a raw scope experiment."""
@@ -380,7 +420,7 @@ class LegacyRestBackend:
         profile = session.get("glpiactiveprofile")
         profile = profile if isinstance(profile, dict) else {}
         rights = {k: v for k, v in profile.items() if isinstance(v, int) and not isinstance(v, bool)}
-        flag = session.get("glpi_active_entity_recursive", session.get("glpiactive_entity_recursive"))
+        flag = _recursive_flag(session)
         entity = session.get("glpiactive_entity")
         return SessionInfo(
             alive=True,
@@ -410,6 +450,10 @@ class LegacyRestBackend:
                 await self._set_scope(scope, st)
             except BackendError as exc:
                 return NotApplied(exc.code, exc.reason)  # nothing was sent: scope calls change no record
+            try:
+                await self._ensure_session()
+            except BackendError as exc:
+                return NotApplied(exc.code, exc.reason)  # initSession failed: the write was never sent
             r = await self._http.send(
                 method,
                 path,
@@ -419,7 +463,11 @@ class LegacyRestBackend:
                 attempt=unsent + st.reinits + 1,
             )
             if r.kind is Kind.OK:
-                return parse(r)
+                outcome = parse(r)
+                budget = CURRENT_BUDGET.get()
+                if budget is not None and isinstance(outcome, Applied) and outcome.id:
+                    budget.glpi_id = outcome.id  # a later failure in the tool is `unknown` WITH this id
+                return outcome
             if r.kind is Kind.EXPIRED:
                 try:
                     await self._reinit(st, f"{r.fault} on {method}")
@@ -494,6 +542,7 @@ class LegacyRestBackend:
         for attempt in range(1, MAX_ATTEMPTS + 1):
             if scope is not None:
                 await self._set_scope(scope, st)
+            await self._ensure_session()
             r = await self._http.send(
                 method, path, session_token=self._session, params=params, json=json, attempt=attempt
             )

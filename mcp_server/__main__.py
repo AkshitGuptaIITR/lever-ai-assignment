@@ -43,8 +43,8 @@ def main() -> int:
     except ConfigError as exc:
         print(f"mcp_server: {exc}", file=sys.stderr)
         return 2
-    # Decision: the log masks every credential value visible to this process, as defence in depth.
-    log = JsonlLog(config.log_file or default_log_path(config.role))
+    # Decision: the log masks this process's own credential values (app token and this role's token), as defence in depth.
+    log = JsonlLog(config.log_file or default_log_path(config.role), secrets=credentials.secrets())
     backend = LegacyRestBackend(config, credentials, log)
     app = AppContext(config=config, log=log, version=read_version(), backend=backend)
     # Decision: bind to 127.0.0.1 only. The server has no authentication and holds a bot token.

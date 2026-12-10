@@ -42,6 +42,14 @@ class MockGlpi:
     scope_of: dict[str, tuple[Any, bool]] = field(default_factory=dict)
     calls: list[tuple[str, str, int]] = field(default_factory=list)  # (method, path, status)
     scripts: list[_Script] = field(default_factory=list)
+    expand_names: dict[str, dict[int, str]] = field(default_factory=dict)  # field -> id -> name; missing ids stay unreadable (T8)
+    # "<METHOD> <Itemtype>" -> fn(row, mock), run right after a stored write. A test uses it to make GLPI list a row
+    # with a wrong value or in the wrong entity, which is what a failed readback has to catch.
+    mutate_after: dict[str, Any] = field(default_factory=dict)
+    rights: dict[str, int] | None = None  # integer rights in getFullSession's active profile
+    full_session_dead: bool = False  # getFullSession answers 200 [] (an expired session)
+    proxy_health: bool = True  # False: the URL is not the fault proxy
+    substitute_profile: dict[int, int] = field(default_factory=dict)  # requested profile id -> the one GLPI silently gives (T6)
     _n: int = 0
     _next_id: int = 1000
 
@@ -65,11 +73,52 @@ class MockGlpi:
     def count(self, method: str, path_suffix: str) -> int:
         return sum(1 for m, p, _ in self.calls if m == method and p.endswith(path_suffix))
 
+    # -- entity visibility (just enough for "as the UI lists it") ---------------------------
+
+    def _parent_of(self) -> dict[int, int]:
+        return {e["id"]: e.get("entities_id", -1) for e in self.data.get("Entity", [])}
+
+    def _visible(self, row: dict[str, Any], scope: tuple[Any, bool] | None, itemtype: str = "") -> bool:
+        if scope is None or scope[0] == "all":
+            return True
+        entity, recursive = scope
+        parent = self._parent_of()
+
+        def ancestors(e: int) -> list[int]:
+            out = []
+            while parent.get(e, -1) >= 0:
+                e = parent[e]
+                out.append(e)
+            return out
+
+        if itemtype == "User":
+            # A user is visible through its authorizations (live check T9), not through its own entities_id;
+            # one with no authorization shows only under the root, recursive.
+            auths = [a for a in self.data.get("Profile_User", []) if a.get("users_id") == row.get("id")]
+            if not auths:
+                return entity == 0 and recursive
+            for a in auths:
+                where = a.get("entities_id")
+                if where == entity or (a.get("is_recursive") and where in ancestors(entity)) or (recursive and entity in ancestors(where)):
+                    return True
+            return False
+        if "entities_id" not in row or not isinstance(row["entities_id"], int):
+            return True
+
+        owner = row["entities_id"]
+        if owner == entity:
+            return True
+        if recursive and entity in ancestors(owner):
+            return True  # the owner lies below the active entity
+        return bool(row.get("is_recursive")) and owner in ancestors(entity)  # inherited from an ancestor
+
     # -- the fake itself -------------------------------------------------------------------
 
     def _handle(self, request: httpx.Request) -> httpx.Response:
         url = urlsplit(str(request.url))
         path = url.path
+        if path == "/_proxy/health" and not self.proxy_health:
+            return jr(404, {"error": "not the proxy"})
         if path == "/_proxy/health":
             return jr(200, {"ok": True, "seed_fingerprint": self.seed_fingerprint, "api_calls": len(self.calls)})
         api = path.removeprefix("/apirest.php")
@@ -106,21 +155,26 @@ class MockGlpi:
         if api == "/changeActiveEntities":
             self.scope_of[token] = (body.get("entities_id"), bool(body.get("is_recursive")))
             return jr(200, True)
+        if api == "/getFullSession" and self.full_session_dead:
+            return jr(200, [])  # what the proxy's expiry looks like on a GET
         if api == "/getFullSession":
             entity, rec = self.scope_of.get(token, (0, False))
             return jr(
                 200,
                 {"session": {"glpiactive_entity": entity, "glpiactive_entity_recursive": rec,
-                             "glpiactiveprofile": {"name": "Mock profile", "location": 23, "state": 0}}},
+                             "glpiactiveprofile": {"name": "Mock profile", **(self.rights or {"location": 23, "state": 0})}}},
             )
         parts = [p for p in api.split("/") if p]
         itemtype = parts[0] if parts else ""
         rows = self.data.setdefault(itemtype, [])
         if method == "GET" and len(parts) == 1:
+            rows = [r for r in rows if self._visible(r, self.scope_of.get(token), itemtype)]
             start, end = 0, 49
             if "range" in query:
                 a, _, b = query["range"][0].partition("-")
                 start, end = int(a), int(b)
+            if query.get("expand_dropdowns") == ["true"]:
+                rows = [{**r, **{f: self.expand_names[f].get(r.get(f), r.get(f)) for f in self.expand_names if f in r}} for r in rows]
             page = rows[start : end + 1]
             total = len(rows)
             last = start + len(page) - 1
@@ -133,16 +187,37 @@ class MockGlpi:
                     return jr(200, row)
             return jr(404, ["ERROR_ITEM_NOT_FOUND", "Item not found"])
         if method == "GET" and len(parts) == 3:
-            return jr(200, self.data.setdefault(f"{itemtype}/{parts[1]}/{parts[2]}", []))
+            sub = parts[2]
+            if sub in ("Profile_User", "UserEmail"):
+                found = [r for r in self.data.get(sub, []) if r.get("users_id") == int(parts[1])]
+            elif sub == "ITILFollowup":
+                found = [r for r in self.data.get(sub, []) if r.get("items_id") == int(parts[1]) and r.get("itemtype") == itemtype]
+            else:
+                found = self.data.get(f"{itemtype}/{parts[1]}/{sub}", [])
+            return jr(200, found)
         if method == "POST" and len(parts) == 1:
             self._next_id += 1
-            row = {"id": self._next_id, **body.get("input", {})}
+            given = body.get("input", {})
+            row = {"id": self._next_id, **{k: v for k, v in given.items() if not k.startswith("_")}}
             rows.append(row)
+            if itemtype == "User" and "_profiles_id" in given:
+                wanted = given["_profiles_id"]
+                self._next_id += 1
+                self.data.setdefault("Profile_User", []).append(
+                    {"id": self._next_id, "users_id": row["id"], "profiles_id": self.substitute_profile.get(wanted, wanted),
+                     "entities_id": given.get("_entities_id"), "is_recursive": given.get("_is_recursive", 0)})
+            if itemtype == "User" and given.get("_useremails"):
+                self._next_id += 1
+                self.data.setdefault("UserEmail", []).append({"id": self._next_id, "users_id": row["id"], "is_default": 1, "email": given["_useremails"][0]})
+            if f"POST {itemtype}" in self.mutate_after:
+                self.mutate_after[f"POST {itemtype}"](row, self)
             return jr(201, {"id": row["id"], "message": "Item successfully added"})
         if method == "PUT" and len(parts) == 2:
             for row in rows:
                 if row["id"] == int(parts[1]):
                     row.update(body.get("input", {}))
+                    if f"PUT {itemtype}" in self.mutate_after:
+                        self.mutate_after[f"PUT {itemtype}"](row, self)
                     return jr(200, [{parts[1]: True, "message": ""}])
             return jr(404, ["ERROR_ITEM_NOT_FOUND", "Item not found"])
         if method == "DELETE" and len(parts) == 2:

@@ -56,8 +56,9 @@ class Ctx:
     async def backend(self, role: str) -> LegacyRestBackend:
         if role not in self.backends:
             cfg = Config(role=role, entity_path=ENTITY_OF_ROLE[role])
-            log = JsonlLog(self.log_dir / f"live-checks-{role}.jsonl")
-            backend = LegacyRestBackend(cfg, load_credentials(role), log)
+            creds = load_credentials(role)
+            log = JsonlLog(self.log_dir / f"live-checks-{role}.jsonl", secrets=creds.secrets())
+            backend = LegacyRestBackend(cfg, creds, log)
             await backend.open()
             self.backends[role] = backend
         return self.backends[role]
