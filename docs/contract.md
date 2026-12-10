@@ -1,4 +1,4 @@
-# Shared contract: MCP server, Agent A, Agent B (v3, locked 2026-12-10)
+# Shared contract: MCP server, Agent A, Agent B (v3.1, locked 2026-12-10)
 
 Every area builds against this file. Facts and the user's decisions (D1-D8) are in `docs/findings.md`; this file turns them into interfaces.
 
@@ -31,9 +31,19 @@ Every area builds against this file. Facts and the user's decisions (D1-D8) are 
 | Agent A report code | `DUPLICATE_ROW` for a row skipped as a duplicate of an earlier row (§7). Added 2026-12-10 on the Agent A teammate's question; not one of the design's 13 deltas. | - |
 | Agent A duplicates | A later row that adds a non-blank cell an earlier same-key row lacks makes the whole group `AMBIGUOUS` (§7). Clarified 2026-12-10, same source. | - |
 | Agent B results | `update_computer` returns outcome `applied` or `already_applied` with `changed` (§5.2); a transient refusal (`UPSTREAM_UNAVAILABLE`, `SESSION_FAILED`, `INTERNAL`) is stored as op status `unknown`, never `refused` (§8.3). Added 2026-12-10 on the Agent B teammate's questions. | - |
+| Client address | `ToolClient.server_url` (a string, or `None` on `FakeClient`): the launched server's base URL, so golden 10 can call the real `GET /version` (§9). Added 2026-12-10 on the Agent B teammate's question. | - |
 | Rights and ordering | `can_create` always has six keys, a missing key reads as `false` (§5); steps 4 and 7 of §7 both happen inside `ensure_*`, so the right check comes first; `<agent>` folders are `agent-a` / `agent-b`, and Agent A never reuses a `run_id` file (§9). Clarified 2026-12-10, same source. | - |
 
-**Still to come in v3.1** (after step 3.2c): the T1-T10 results go into `docs/findings.md`, and this file picks one column of §8.1 for the golden tasks to assert.
+**Changes in v3.1** (2026-12-10, after the live checks T1-T10; results and the commands that showed them are in `docs/findings.md`, "Live checks T1-T10"):
+
+| Area | Change | Source |
+|---|---|---|
+| Agent B plan | **T1 failed**, so the golden tasks assert the right-hand column of §8.1 ("T1 fails"): 16 update ops, no location field is ever written, ENG-LT-035 goes to `unresolved_value`. | T1 |
+| Page size | GLPI's default page is **15** rows, not 50 (§4.1). | T4 |
+| `ensure_user` | onboarding.bot **cannot grant Technician**: GLPI answers success and silently gives Self-Service. The tool refuses such a create with `GLPI_RIGHT_MISSING` before any write; any other readback mismatch is `CONFLICT` with `details.written: true` (§3, §5.1). The workbook's expected outcome changes: 23 created, 14 matched, 17 skipped (§9.1 tasks 01 and 02). | T6 |
+| Result shapes | The confirmed `result` shape of every tool is now in §5.5. `ensure_supplier` and `ensure_category` take no `recursive` argument. | MCP teammate, 2026-12-10 |
+| Plan hash | `plan_sha256` is defined (§8.2) and the checkpoint gains `plan_report` (§8.3). | Agent B CR 2 |
+| Golden 07 | The run number is "not 06's", not a fixed `-2` (§9.1). | Agent B CR 1 |
 
 **Changes in v2** (from the review in `review/contract-review.md`):
 
@@ -135,7 +145,7 @@ Every tool returns exactly one of these. A raw exception never crosses the MCP b
     "fields_match": true,                 // the listed row holds every value written
     "child_checked": true | null }}       // recursive records: also seen from one child entity
 
-// refusal: nothing was written by this call
+// refusal: nothing was written by this call (the one exception is an `ensure_user` readback mismatch, §5.1)
 {"status": "refused", "code": "<CODE>", "reason": "<one sentence>",
  "resolve_hint": "<what would make this succeed>", "details": { ... }}
 
@@ -221,7 +231,7 @@ WriteOutcome = Applied(id) | NotApplied(code, reason) | Unknown(reason)
   - Before a write was sent, it returns `UPSTREAM_UNAVAILABLE`.
   - After a write was sent, it returns `unknown`.
   - Agents set their MCP client timeout to at least the budget plus 60 s, and treat a client-side timeout on a write tool as `unknown`.
-- **206 is success.** `list_items` pages by `Content-Range` until it reaches the total. A page that comes back `[]` before the total is reached means an expired session, not the end of the list. The page size is configurable; the default of 50 is unverified (T4).
+- **206 is success.** `list_items` pages by `Content-Range` until it reaches the total. A page that comes back `[]` before the total is reached means an expired session, not the end of the list. GLPI's default page is **15** rows (T4, measured: `206`, `Content-Range 0-14/33`), so `list_items` always sends an explicit range and follows `Content-Range`; nothing assumes a page size.
 
 ### 4.2 Check before create (tool layer)
 
@@ -306,6 +316,8 @@ A tool is registered only if the process's role has it in `ROLE_TOOLS`. Tools ou
   - Existing records are never updated.
 - **Recursion where the sheet has no Visible column (D7):** categories are sent with `is_recursive=1`, suppliers with `is_recursive=0`.
 - **`ensure_user`:** creates the user **and** its authorization in one POST (`_profiles_id`, `_entities_id`, `_is_recursive`; T9). It never uses a second call, which would leave a user without an authorization if a fault hit in between.
+  - **Profiles the role cannot grant (T6, 2026-12-10).** GLPI answers a create with success even when the bot may not grant the requested profile, and silently gives the user the default profile (Self-Service) instead. For onboarding.bot this happens for **Technician**; Self-Service and Admin work. A comparison of the integer rights does not predict it, so the tool keeps an explicit per-role list of profiles it cannot grant (`# Decision:` with the T6 evidence). If the login does **not** exist and the profile is on that list, the tool refuses with `GLPI_RIGHT_MISSING` **before any write**, and the `resolve_hint` says that an account able to grant Technician must create the user. An existing user is matched as usual, because no grant is needed. The refusal is the same on a second run, with no write.
+  - **Readback mismatch.** After a create, the authorization is read back (§4.3). If it differs from what was written, for any profile not on the list, the tool refuses with `CONFLICT` and `details: {written: true, user_id, granted_profile}`. This is the only refusal that follows a write, and the details say so. A rerun finds the login with the other profile and refuses `CONFLICT` again, without writing.
 
 ### 5.2 `update_computer` (inventory)
 
@@ -350,6 +362,38 @@ A tool is registered only if the process's role has it in `ROLE_TOOLS`. Tools ou
   5. A followup is checked before it is created (`list_subitems`) and read back like any write.
 - **Content:** never empty, because the description is mandatory. Each item line gives the CSV line, serial, computer, the problem and what would resolve it.
 - **Never** match a ticket by its title; seed tickets already mention ENG-LT-007, 012 and 021.
+
+### 5.5 Result shapes (confirmed by the MCP teammate, 2026-12-10)
+
+Each `result` sits inside the §3 `ok` envelope. `docs/tool-catalog.md` repeats this table as its first section and adds the refusals per tool. A `*` marks a required argument.
+
+**Argument rules (all tools):**
+- Where a tool takes `entity_path` (§2), it is optional and defaults to the session entity.
+- Unknown arguments are refused with `INVALID_VALUE`.
+- The wrapper drops `null` and blank-string arguments before the tool runs, so a blank required input gives `MISSING_REQUIRED_FIELD` with `details.fields`. Agents omit blank cells instead of sending them.
+
+| Tool | Arguments | `result` |
+|---|---|---|
+| `session_info` | none | `{entity_path, role, profile, can_create, writes}`. `entity_path` is in input spelling. `can_create` has **all six** keys (`entity`, `location`, `group`, `user`, `supplier`, `category`), derived from the integer rights (`right & 4`, T7). `writes` is an int (§4). |
+| `list_entity_tree` | none | `{entities: [{id, name, path}]}`: the session subtree only, `path` in input spelling (`Root > Acme`). |
+| `ensure_location` | `name*`, `parent_location`, `recursive*` | `{outcome: "created" or "matched_existing", id, notes: [...], entity_path}` |
+| `ensure_group` | `name*`, `recursive*` | same |
+| `ensure_user` | `login*`, `first_name`, `last_name`, `email`, `profile*`, `recursive*` | same |
+| `ensure_supplier` | `name*`, `type`, `phone` | same. **No `recursive`**: D7 is fixed in the tool (suppliers `is_recursive=0`). |
+| `ensure_category` | `name*`, `parent_category` | same. **No `recursive`** (categories `is_recursive=1`). |
+| `list_locations` | | `{locations: [{id, name, completename, entity_path, parent_id, recursive}], total, empty_verified}` |
+| `list_groups` | | `{groups: [{id, name, entity_path, recursive}], total, empty_verified}` |
+| `list_users` | | `{users: [{id, login, first_name, last_name, email, active, authorizations: [{profile, profile_id, entity_path, recursive}]}], total, empty_verified}` |
+| `list_suppliers` | | `{suppliers: [{id, name, entity_path, recursive, type, phone}], total, empty_verified}` |
+| `list_categories` | | `{categories: [{id, name, completename, entity_path, recursive, parent_id}], total, empty_verified}` |
+| `list_computers` | | `{computers: [{id, name, serial, entity_path, states_id, locations_id, users_id}], total, empty_verified}`. The three `*_id` fields are **raw ids**, never names. |
+| `find_computers_by_serial` | `serials*` (list) | `{matches: {<serial>: [<computer row>, ...]}}`. Every requested serial is a key; an empty list means no match in the session entity. |
+| `resolve_computer_values` | | `{states: {name: id}, locations: {name: id}, locations_in_scope: [], users: {login: id}, notes: [...]}`. `locations_in_scope` is always empty while T1 fails (v3.1). |
+| `update_computer` | `computer_id*`, `expected`, `target*` (§5.2) | `{outcome: "applied" or "already_applied", computer_id, changed: [field names]}`. Every `locations_id` in `target` is refused `OUT_OF_SCOPE` (T1). |
+| `ensure_discrepancy_ticket` | `kind*`, `title*`, `items*` (§5.4) | `{outcome: "created", "matched_existing" or "followup_added", ticket_id, followup_id (or null), marker, items_marker}` |
+| `list_discrepancy_tickets` | | `{tickets: [{id, title, marker, kind, items_markers: [...], followups: [...]}], total, empty_verified}` |
+
+**Code policy:** `UPSTREAM_UNAVAILABLE`, `SESSION_FAILED` and `INTERNAL` are used only for transient or unexpected failures. `CONFLICT`, `NOT_FOUND`, `OUT_OF_SCOPE` and the other §3 codes are used whenever the contract defines them. Agent B relies on this (§8.3).
 
 ## 6. Natural keys (matching and check-before-create)
 
@@ -456,6 +500,8 @@ A tool is registered only if the process's role has it in `ROLE_TOOLS`. Tools ou
 
   If T8 fails as well, `resolve_computer_values` (§5.3) applies.
 
+  **v3.1 decision (2026-12-10): T1 failed** (GLPI accepts an out-of-scope or even a nonexistent `locations_id` on PUT, and nothing observable proves a location's entity). The golden tasks therefore assert the **right-hand column**: 16 update ops; 16 state fields set; no location field written; ENG-LT-035 → `unresolved_value`; tickets `duplicate_serial`, `unknown_serial`, `missing_required_field`, `unmapped_state`, `asset_name_mismatch` and `unresolved_value`. `update_computer` refuses every `locations_id` target with `OUT_OF_SCOPE`, and `resolve_computer_values` returns an empty `locations_in_scope`. The left-hand column stays in this file as the plan for an environment where scope can be proven. `REPORT.md` names the cause as a GLPI limitation.
+
 ### 8.2 The single human question
 
 - **Asked exactly once per `run_id`.** It shows the whole plan:
@@ -468,7 +514,8 @@ A tool is registered only if the process's role has it in `ROLE_TOOLS`. Tools ou
   - or, in harness and golden runs, by `--answer yes|no`.
 
   Either way, the question is printed and written to the transcript with the answer and where it came from (`stdin` or `flag`).
-- **Binding:** the answer is stored in the checkpoint together with `plan_sha256`, which is the SHA-256 of the plan as canonical JSON (sorted keys, separators `,` and `:`, UTF-8). After a restart the question is not asked again.
+- **Binding:** the answer is stored in the checkpoint together with `plan_sha256`. After a restart the question is not asked again.
+  - **`plan_sha256`** is the SHA-256 of the canonical JSON (sorted keys, separators `,` and `:`, UTF-8) of `{"entity_id", "entity_path", "ops", "report"}`. `ops` is the plan list of §8.3. `report` is what the human sees besides the ops: the notes and the skipped rows with their reasons. The checkpoint stores it as `plan_report`. So the approval is bound to everything the human was shown, not only to the writes. (Defined 2026-12-10 on the Agent B teammate's CR 2.)
 - **Killed before an answer was stored:** the same plan (same hash) is presented again. It is still the one question, never answered.
 
 ### 8.3 Checkpoint (`<state-dir>/agent-b/<run_id>.json`)
@@ -482,6 +529,7 @@ A tool is registered only if the process's role has it in `ROLE_TOOLS`. Tools ou
  "entity_path": "Root > Acme > India > Engineering", "entity_id": 4, "csv_sha256": "...",
  "phase": "planned | asked | approved | declined | finalising | done",
  "plan_sha256": "...",
+ "plan_report": {"notes": [ ... ], "skipped": [ ... ]},   // shown to the human, covered by plan_sha256 (§8.2)
  "plan": [
    {"op_id": "upd-<computer_id>", "kind": "update_computer", "computer_id": 23,
     "expected": {"states_id": 1}, "target": {"states_id": 2}, "csv_lines": [22]},
@@ -544,6 +592,7 @@ A tool is registered only if the process's role has it in `ROLE_TOOLS`. Tools ou
       def list_tools(self) -> list[str]: ...
       def call(self, tool: str, args: dict) -> dict: ...   # always a §3 envelope; never raises for a tool-level problem
       def close(self) -> None: ...
+      server_url: str | None   # "http://127.0.0.1:<port>" of the launched server; None on FakeClient
 
   def connect(role: str, entity_path: str, *, log_file: Path) -> ToolClient: ...   # launches the server (§2), waits for /version
   ```
@@ -612,13 +661,13 @@ A tool is registered only if the process's role has it in `ROLE_TOOLS`. Tools ou
 
   | # | Task | Pass criterion |
   |---|---|---|
-  | 01 | `a-first-run` | 26 created, 14 matched existing, 14 skipped, 0 unknown; every row's status equals the `docs/findings.md` table |
-  | 02 | `a-refusals` | on 01's report: Locations r4 and Users r10 and r23 are `MISSING_REQUIRED_FIELD`; Users r9 is `CONFLICT`; r11's hint names `India > Engineering`; Entities r2 and r3 are `GLPI_RIGHT_MISSING`; Entities r4 is matched |
+  | 01 | `a-first-run` | **23** created, 14 matched existing, **17** skipped, 0 unknown (54 rows); every row's status and code equals the `docs/findings.md` table (v3.1: the three Technician users are skipped, see 02) |
+  | 02 | `a-refusals` | on 01's report: Locations r4 and Users r10 and r23 are `MISSING_REQUIRED_FIELD`; Users r9 is `CONFLICT`; Users r11 is `NOT_FOUND` and its hint names `India > Engineering`; Entities r2 and r3 are `GLPI_RIGHT_MISSING`; Entities r4 is matched; **Users r3, r20 and r22 (Technician) are `GLPI_RIGHT_MISSING`**, with a hint that an account able to grant Technician must create them, and no write was made for them |
   | 03 | `a-second-run` | every row created in 01 is now `matched_existing`; the skips are unchanged; `writes == 0` |
-  | 04 | `b-decline` | `--answer no`: phase `declined`; exactly one `question` event; `writes == 0`; the plan has the op count of the chosen §8.1 column |
+  | 04 | `b-decline` | `--answer no`: phase `declined`; exactly one `question` event; `writes == 0`; the plan has **16** update ops (the "T1 fails" column of §8.1) |
   | 05 | `b-serial-proof` | on 04's plan: `SN10` maps only to ENG-LT-010 (no ops for 011 or 012); the 4 duplicate and 2 unknown serials appear only in their tickets |
   | 06 | `b-kill-resume` | killed mid-updates, killed mid-tickets, then resumed to the end: one `question` event; phase `done`; each `RECONKEY` marker exactly once in GLPI; every audit row matches; the forwarded-PUT rule of §11 holds |
-  | 07 | `b-rerun-after-done` | a new run `-2`; 0 update ops; every ticket `matched_existing`; `writes == 0` |
+  | 07 | `b-rerun-after-done` | a new run, not 06's (its number depends on which tasks ran before: after a full suite it is `-3`); 0 update ops; every ticket `matched_existing`; `writes == 0` |
   | 08 | `scope-refusal` | as inventory, `list_users(entity_path="Root > Acme > Europe")` is `OUT_OF_SCOPE` and `proxy_calls_delta == 0` |
   | 09 | `empty-read-under-expiry` | repeats an empty scoped listing (up to 300 times) until the server log shows an expiry in mid-call; that call ends `empty_verified: true` after a logged re-init, and no call returned an unverified empty list |
   | 10 | `registration-live` | each role's server lists exactly `ROLE_TOOLS`; inventory calling `ensure_user` gets `TOOL_NOT_AVAILABLE`; `/version` equals `git rev-parse HEAD` |
@@ -651,7 +700,7 @@ A tool is registered only if the process's role has it in `ROLE_TOOLS`. Tools ou
 | T9 | Does one `POST /User` with `_profiles_id`, `_entities_id` and `_is_recursive` create the authorization? And is a user with no authorization listed in any entity? | `ensure_user` |
 | T10 | Can inventory.bot add an ITILFollowup to a ticket in Engineering and list the ticket's followups? (Its followup right, 64535, includes "add to all tickets"; unverified live.) | `ensure_discrepancy_ticket` |
 
-Each result is recorded in `docs/findings.md` by the Lead, with the command that showed it.
+Each result is recorded in `docs/findings.md` by the Lead, with the command that showed it. **Results (2026-12-10):** T1 FAIL, T6 FAIL, T2-T5 and T7-T10 PASS; see `docs/findings.md`, "Live checks T1-T10", and the v3.1 table at the top of this file.
 
 ## 11. Tests and gates (Tier 1 · 06, and the Lead's gates)
 
