@@ -25,6 +25,11 @@ def default_log_path(role: str) -> Path:
 class JsonlLog:
     def __init__(self, path: Path, secrets: Iterable[str] | None = None) -> None:
         self.path = path
+        # Decision (audit 10): this DEVIATES from "a role never reads the other role's token". Masking needs
+        # every known secret value (both bot tokens and the app token), and secret_values() loads them
+        # all. They are only used to replace text in a record, never stored, logged or returned. The
+        # credentials the backend uses still come from config.load_credentials, which reads the
+        # role's own token only. A caller that wants the strict reading passes `secrets=` explicitly.
         self._secrets = list(secret_values() if secrets is None else secrets)
         self._lock = threading.Lock()
         path.parent.mkdir(parents=True, exist_ok=True)

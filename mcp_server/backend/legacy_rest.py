@@ -42,6 +42,15 @@ _MAX_REASON = 300
 
 ALL_ENTITIES: Scope = ("all", True)
 
+
+def _recursive_flag(session: dict[str, Any]) -> Any:
+    # Decision (audit 8): one place for the key spelling, used by the scope check and by whoami.
+    # The live test test_whoami_reports_the_real_session_keys pins these names to the real getFullSession.
+    for key in ("glpiactive_entity_recursive", "glpi_active_entity_recursive"):
+        if key in session:
+            return session[key]
+    return None
+
 Sleep = Callable[[float], Awaitable[None]]
 
 
@@ -108,9 +117,23 @@ class LegacyRestBackend:
         return self._http.writes
 
     async def open(self) -> None:
-        health = await self._http.health()
+        health = None
+        for attempt in range(1, MAX_ATTEMPTS + 1):
+            health = await self._http.health()
+            if health is not None and "seed_fingerprint" in health:
+                break
+            if attempt < MAX_ATTEMPTS:
+                await self._sleep(BACKOFF_S[attempt - 1])
+        # Decision (audit 9): contract section 2 step 1. A URL without /_proxy/health is not the proxy, so the
+        # server refuses to start (fails closed) rather than send traffic around it.
+        if health is None or "seed_fingerprint" not in health:
+            raise BackendError(
+                "UPSTREAM_UNAVAILABLE",
+                "GET /_proxy/health did not answer like the fault proxy; GLPI_URL must be the proxy (http://localhost:8080)",
+                "point GLPI_URL at the proxy and start the stack",
+            )
         # Evidence that the traffic goes through the proxy; the fingerprint is not a secret.
-        self.seed_fingerprint = health.get("seed_fingerprint") if health else None
+        self.seed_fingerprint = health.get("seed_fingerprint")
         await self._init_session()
 
     async def set_session_scope(self, entity_id: int) -> None:
@@ -266,7 +289,7 @@ class LegacyRestBackend:
         if entity != "all":
             if session.get("glpiactive_entity") != entity:
                 return "wrong_scope"
-            flag = session.get("glpiactive_entity_recursive")
+            flag = _recursive_flag(session)
             if flag is not None and bool(flag) != recursive:
                 return "wrong_scope"
         return "ok"
@@ -335,8 +358,12 @@ class LegacyRestBackend:
             f"/{itemtype}/{int(item_id)}", params, scope, _Call(), empty_is_expiry=True, allow_not_found=True
         )
         if r.kind is Kind.GLPI_ERROR:
-            return None
-        return r.body if isinstance(r.body, dict) else None
+            return None  # _read only lets a 404 (ERROR_ITEM_NOT_FOUND) through here
+        if not isinstance(r.body, dict):
+            # Decision (audit 7): contract section 4 allows None only for a 404; any other non-object
+            # body is an unexpected answer and must not read as "not there".
+            raise BackendError("UPSTREAM_UNAVAILABLE", f"GET /{itemtype}/{int(item_id)} returned an unexpected body", "retry the call")
+        return r.body
 
     def forget_scope(self) -> None:
         """Drop the cached scope so the next call sets its own. Used after a raw scope experiment."""
@@ -392,7 +419,7 @@ class LegacyRestBackend:
         profile = session.get("glpiactiveprofile")
         profile = profile if isinstance(profile, dict) else {}
         rights = {k: v for k, v in profile.items() if isinstance(v, int) and not isinstance(v, bool)}
-        flag = session.get("glpi_active_entity_recursive", session.get("glpiactive_entity_recursive"))
+        flag = _recursive_flag(session)
         entity = session.get("glpiactive_entity")
         return SessionInfo(
             alive=True,

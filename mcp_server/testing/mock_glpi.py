@@ -43,6 +43,7 @@ class MockGlpi:
     calls: list[tuple[str, str, int]] = field(default_factory=list)  # (method, path, status)
     scripts: list[_Script] = field(default_factory=list)
     expand_names: dict[str, dict[int, str]] = field(default_factory=dict)  # field -> id -> name; missing ids stay unreadable (T8)
+    proxy_health: bool = True  # False: the URL is not the fault proxy
     substitute_profile: dict[int, int] = field(default_factory=dict)  # requested profile id -> the one GLPI silently gives (T6)
     _n: int = 0
     _next_id: int = 1000
@@ -97,6 +98,8 @@ class MockGlpi:
     def _handle(self, request: httpx.Request) -> httpx.Response:
         url = urlsplit(str(request.url))
         path = url.path
+        if path == "/_proxy/health" and not self.proxy_health:
+            return jr(404, {"error": "not the proxy"})
         if path == "/_proxy/health":
             return jr(200, {"ok": True, "seed_fingerprint": self.seed_fingerprint, "api_calls": len(self.calls)})
         api = path.removeprefix("/apirest.php")
