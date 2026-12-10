@@ -88,12 +88,24 @@ def _one_line(text: str) -> str:
     return " ".join(str(text).split())[:_MAX_REASON]
 
 
+def clean_args(args: Any) -> Any:
+    """Drop null and blank-string arguments: a blank means unset, never a value (CLAUDE.md "Inputs").
+
+    # Decision: done once, here, so no tool can read "" as a value, and a blank required input is
+    # reported as missing (MISSING_REQUIRED_FIELD) rather than failing a type check.
+    """
+    if not isinstance(args, dict):
+        return args
+    return {k: v for k, v in args.items() if v is not None and not (isinstance(v, str) and not v.strip())}
+
+
 def validate_args(spec: ToolSpec, args: Any) -> Envelope | None:
     """None when the arguments are fine, else a refusal. Never raises."""
     if args is None:
         args = {}
     if not isinstance(args, dict):
         return refused("INVALID_VALUE", "tool arguments must be a JSON object")
+    args = clean_args(args)
     required = spec.input_schema.get("required", [])
     blank = [
         f for f in required if args.get(f) is None or (isinstance(args.get(f), str) and not args[f].strip())
@@ -124,6 +136,7 @@ async def run_tool(app: AppContext, name: str, args: Any) -> Envelope:
     """The one wrapper every call goes through: it always returns an envelope."""
     t0 = time.monotonic()
     env: Envelope
+    args = clean_args(args)
     spec = app.tools.get(name)
     if spec is None:
         env = refused(

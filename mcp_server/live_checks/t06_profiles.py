@@ -12,7 +12,17 @@ BOT_PROFILE = 9  # "Onboarding admin"
 
 
 def _int_rights(body: dict) -> dict[str, int]:
-    return {k: v for k, v in body.items() if isinstance(v, int) and not isinstance(v, bool) and k not in ("id", "entities_id", "is_recursive", "is_default", "ticket_status", "change_status", "problem_status")}
+    """GLPI returns each right as a numeric string ('1055'); coerce, skip everything that is not a right."""
+    skip = {"id", "entities_id", "is_recursive", "is_default", "ticket_status", "change_status", "problem_status"}
+    out: dict[str, int] = {}
+    for k, v in body.items():
+        if k in skip or isinstance(v, bool):
+            continue
+        if isinstance(v, int):
+            out[k] = v
+        elif isinstance(v, str) and v.lstrip("-").isdigit():
+            out[k] = int(v)
+    return out
 
 
 def _pick_pu(x: dict) -> dict:
@@ -23,8 +33,8 @@ async def run(ctx: Ctx) -> Result:
     onb = await ctx.backend("onboarding")
     scope = SCOPE_OF_ROLE["onboarding"]
 
-    # Does a comparison of the integer rights predict which profiles the bot can grant? Observed
-    # below: it does not (it calls Technician grantable, and GLPI silently refuses it).
+    # Does a comparison of the integer rights predict which profiles the bot can grant? GLPI only
+    # lets a user grant a profile whose rights it holds itself; the observation below tests it.
     bot = (await onb.raw("GET", f"/Profile/{BOT_PROFILE}", scope=scope)).body
     bot_rights = _int_rights(bot) if isinstance(bot, dict) else {}
     predicted: dict[int, bool] = {}

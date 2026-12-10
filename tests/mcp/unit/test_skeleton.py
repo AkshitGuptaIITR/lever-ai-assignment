@@ -167,6 +167,14 @@ def test_wrapper_wrong_type_unknown_value_and_unknown_argument_are_INVALID_VALUE
     assert run(run_tool(app, "probe", "not a dict"))["code"] == "INVALID_VALUE"
 
 
+def test_wrapper_treats_null_and_blank_optional_arguments_as_omitted(tmp_path):
+    app = make_app(tmp_path)
+    _with_tool(app, _object_schema({"name": {"type": "string"}, "phone": {"type": "string"}, "n": {"type": "integer"}}, ["name"]), _ok)
+    env = run(run_tool(app, "probe", {"name": "x", "phone": "", "n": None}))
+    assert env["status"] == "ok" and env["result"]["echo"] == {"name": "x"}  # the handler never sees a blank
+    assert run(run_tool(app, "probe", {"name": None, "phone": "1"}))["details"]["fields"] == ["name"]
+
+
 def test_wrapper_turns_an_exception_into_INTERNAL_without_leaking_it(tmp_path):
     app = make_app(tmp_path)
 

@@ -1,18 +1,18 @@
 == T1: T1 location scope as inventory.bot (location right 0)
   - GET /Location: 403 ERROR_RIGHT_MISSING
-  - GET /Location/12 (Berlin Office): 403 ERROR_RIGHT_MISSING
+  - GET /Location/12 (Berlin Office): 200 ok
   - Computer search options that mention location or entity: {'3': 'Location', '106': 'Location code', '107': 'Location alias', '93': 'Location comments', '80': 'Entity', '139': 'Location'}
   - search Computer id=33 showing option 3 (location) and 80 (entity): data=[{'1': 'ENG-LT-033', '80': 'Root entity > Acme > India > Engineering', '3': 'Berlin Office', '2': 33}]
   - PUT locations_id=Floor 4 Lab (id 10, in scope): Applied ; stored locations_id afterwards=10
   - PUT locations_id=Berlin Office (id 12, out of scope): Applied ; stored locations_id afterwards=12
   - PUT locations_id=nonexistent (id 99999): Applied ; stored locations_id afterwards=99999
-  cleanup Computer #47 as inventory: removed
+  cleanup Computer #49 as inventory: removed
   verdict: FAIL - GLPI accepts an out-of-scope locations_id on PUT, and nothing else observed proves scope. Fail closed: no location is provable (contract 8.1 'T1 fails' column).
 
 == T2: T2 PUT states_id/locations_id the bot cannot read
   - PUT states_id=2 and locations_id=10 in one request: Applied 
   - stored: states_id=2 locations_id=10
-  cleanup Computer #48 as inventory: removed
+  cleanup Computer #50 as inventory: removed
   verdict: PASS - update_computer can write both foreign keys it cannot read.
 
 == T3: T3 changeActiveEntities default recursion
@@ -35,7 +35,7 @@
   - sent:   'RECONKEY-0123456789abcdef | a > b < c & d \'q\' "z"'
   - by id:  'RECONKEY-0123456789abcdef | a > b < c & d \'q\' "z"'
   - listed: 'RECONKEY-0123456789abcdef | a > b < c & d \'q\' "z"'
-  cleanup Ticket #22 as onboarding: removed
+  cleanup Ticket #24 as onboarding: removed
   verdict: PASS - GLPI stores ticket content unchanged; the markers are hex only, so exact comparison works either way.
 
 == T6: T6 granting profiles as onboarding.bot
@@ -49,9 +49,9 @@
     same grant as a separate POST /Profile_User: NotApplied ERROR_GLPI_ADD GLPI answered ERROR_GLPI_ADD: You don't have permission to perform this action.
   - Admin (profile 3) at Acme, recursive, in one POST /User: HTTP success, authorizations=[{'profiles_id': 3, 'entities_id': 1, 'is_recursive': 1}] -> granted
     prediction from the rights comparison: grantable; matches the observation: True
-  cleanup User #53 as onboarding: removed (the delete answer was lost; a read now finds nothing)
-  cleanup User #52 as onboarding: removed (the delete answer was lost; a read now finds nothing)
-  cleanup User #51 as onboarding: removed
+  cleanup User #61 as onboarding: removed
+  cleanup User #60 as onboarding: removed
+  cleanup User #59 as onboarding: removed
   verdict: FAIL - not granted: ['Technician']. GLPI answers the one-POST create with success and silently gives the user the default profile instead, so ensure_user must read the authorization back and refuse. The integer-rights comparison above does NOT predict it (it called Technician grantable), so the readback is the only reliable detector.
 
 == T7: T7 profile rights from getFullSession
@@ -70,18 +70,18 @@
   verdict: PASS - names for states 1-4 and locations 9, 10 and 12 come back, so resolve_computer_values can build its maps from paired reads.
 
 == T9: T9 user + authorization in one POST
-  - user #54 authorizations: [{'profiles_id': 1, 'entities_id': 4, 'is_recursive': 0}]
-  - user without any authorization (#55) listed under Root recursive: True; user with one (#54) listed: True
-  - user without any authorization (#55) listed under Engineering (4) not recursive: False; user with one (#54) listed: True
-  - user without any authorization (#55) listed under Acme (1) recursive: False; user with one (#54) listed: True
-  cleanup User #55 as onboarding: removed
-  cleanup User #54 as onboarding: removed
+  - user #62 authorizations: [{'profiles_id': 1, 'entities_id': 4, 'is_recursive': 0}]
+  - user without any authorization (#63) listed under Root recursive: True; user with one (#62) listed: True
+  - user without any authorization (#63) listed under Engineering (4) not recursive: False; user with one (#62) listed: True
+  - user without any authorization (#63) listed under Acme (1) recursive: False; user with one (#62) listed: True
+  cleanup User #63 as onboarding: removed
+  cleanup User #62 as onboarding: removed (the delete answer was lost; a read now finds nothing)
   verdict: PASS - one POST created the user and its authorization.
 
 == T10: T10 ITILFollowup as inventory.bot
   - POST /ITILFollowup: Applied 
-  - GET /Ticket/23/ITILFollowup: 1 followup(s), empty_verified=False, markers seen=[True]
-  cleanup Ticket #23 as onboarding: removed
+  - GET /Ticket/25/ITILFollowup: 1 followup(s), empty_verified=False, markers seen=[True]
+  cleanup Ticket #25 as onboarding: removed
   verdict: PASS - a followup can be added and listed under its ticket.
 
 == summary
