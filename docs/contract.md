@@ -529,7 +529,7 @@ Each `result` sits inside the §3 `ok` envelope. `docs/tool-catalog.md` repeats 
  "entity_path": "Root > Acme > India > Engineering", "entity_id": 4, "csv_sha256": "...",
  "phase": "planned | asked | approved | declined | finalising | done",
  "plan_sha256": "...",
- "plan_report": {"notes": [ ... ], "skipped": [ ... ]},   // shown to the human, covered by plan_sha256 (§8.2)
+ "plan_report": {"notes": [ ... ], "skipped": [ ... ], "rows": [ ... ]},   // shown to the human, covered by plan_sha256 (§8.2); rows = per-CSV-line disposition (golden 05 reads it), added 2026-12-10 on Agent B's request
  "plan": [
    {"op_id": "upd-<computer_id>", "kind": "update_computer", "computer_id": 23,
     "expected": {"states_id": 1}, "target": {"states_id": 2}, "csv_lines": [22]},
