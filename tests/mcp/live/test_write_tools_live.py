@@ -23,6 +23,7 @@ from mcp_server.live_checks.common import Ctx
 from mcp_server.logsetup import JsonlLog
 from mcp_server.testing.inprocess import connect_inprocess
 from mcp_server.tools.tickets import KINDS
+from tests.mcp.recording import RecordingClient
 
 pytestmark = pytest.mark.live
 
@@ -37,14 +38,14 @@ def name() -> str:
 @pytest.fixture(scope="module")
 def onboarding(tmp_path_factory):
     client = connect_inprocess("onboarding", ONBOARDING_SESSION, log_file=tmp_path_factory.mktemp("lo") / "onboarding.jsonl")
-    yield client
+    yield RecordingClient(client)
     client.close()
 
 
 @pytest.fixture(scope="module")
 def inventory(tmp_path_factory):
     client = connect_inprocess("inventory", ENGINEERING, log_file=tmp_path_factory.mktemp("li") / "inventory.jsonl")
-    yield client
+    yield RecordingClient(client)
     client.close()
 
 
@@ -136,7 +137,8 @@ def test_update_computer_live(inventory, scratch):
 
     async def make():
         cfg = Config(role="inventory", entity_path=ENGINEERING)
-        backend = LegacyRestBackend(cfg, load_credentials("inventory"), JsonlLog(__import__("pathlib").Path("logs") / "mcp" / "live-scratch.jsonl"))
+        creds = load_credentials("inventory")
+        backend = LegacyRestBackend(cfg, creds, JsonlLog(__import__("pathlib").Path("logs") / "mcp" / "live-scratch.jsonl", secrets=creds.secrets()))
         await backend.open()
         try:
             from mcp_server.backend.base import Applied
@@ -192,7 +194,8 @@ def test_ensure_discrepancy_ticket_live(inventory, scratch):
 def test_whoami_reports_the_real_session_keys(tmp_path):
     """Audit 8: pin the key names the backend reads to what the real getFullSession returns."""
     async def go():
-        backend = LegacyRestBackend(Config(role="inventory", entity_path=ENGINEERING), load_credentials("inventory"), JsonlLog(tmp_path / "w.jsonl"))
+        creds = load_credentials("inventory")
+        backend = LegacyRestBackend(Config(role="inventory", entity_path=ENGINEERING), creds, JsonlLog(tmp_path / "w.jsonl", secrets=creds.secrets()))
         await backend.open()
         try:
             await backend.set_session_scope(4)
@@ -203,3 +206,13 @@ def test_whoami_reports_the_real_session_keys(tmp_path):
     info = asyncio.run(go())
     assert info.alive and info.active_entity == 4 and info.recursive is True
     assert isinstance(info.profile_name, str) and isinstance(info.rights.get("user"), int)
+
+
+def test_list_users_for_inventory_is_null_with_a_note_live(inventory):
+    """Shape only, no counts of authorizations: inventory.bot reads a partial Profile_User, so the tool reports null."""
+    env = inventory.call("list_users", {})
+    assert env["status"] == "ok", env
+    users = env["result"]["users"]
+    assert users and env["result"]["total"] == len(users)
+    assert all(u["authorizations"] is None and u["email"] is None for u in users)
+    assert any("does not read authorizations" in n for n in env["result"]["notes"])

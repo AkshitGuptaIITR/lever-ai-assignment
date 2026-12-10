@@ -12,6 +12,7 @@ from mcp_server.backend.legacy_rest import LegacyRestBackend
 from mcp_server.config import Config, Credentials
 from mcp_server.logsetup import JsonlLog
 from mcp_server.testing.mock_glpi import MockGlpi
+from tests.mcp.recording import record
 
 ENTITIES = [
     (0, "Root entity", -1), (1, "Acme", 0), (2, "India", 1), (3, "Sales", 2), (4, "Engineering", 2), (5, "Europe", 1), (6, "Berlin", 5),
@@ -70,7 +71,7 @@ class World:
         await self.app.startup()
 
     def call(self, tool: str, args: dict | None = None) -> dict:
-        return asyncio.run(run_tool(self.app, tool, args or {}))
+        return record("unit", tool, asyncio.run(run_tool(self.app, tool, args or {})))
 
     def calls(self, method: str, suffix: str) -> int:
         return self.mock.count(method, suffix)

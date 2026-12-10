@@ -5,9 +5,19 @@ from __future__ import annotations
 import hashlib
 from typing import Any
 
-from mcp_server.backend.base import Applied, NotApplied, Unknown
+from mcp_server.backend.base import Applied, BackendError, NotApplied, Unknown
 from mcp_server.envelope import Envelope, ok, refused, unknown
-from mcp_server.tools.common import LOOKUPS_AFTER_UNKNOWN, flag, list_result, markers, refusal_from_outcome, same
+from mcp_server.tools.common import (
+    LOOKUPS_AFTER_UNKNOWN,
+    Readback,
+    find_listed,
+    flag,
+    judged,
+    list_result,
+    markers,
+    refusal_from_outcome,
+    same,
+)
 from mcp_server.tools.spec import ToolContext, ToolSpec, _object_schema
 
 KINDS = (
@@ -69,6 +79,7 @@ async def ensure_discrepancy_ticket(ctx: ToolContext, args: dict[str, Any]) -> E
         return refused("INVALID_VALUE", "item_key values must be unique within one call", "merge the repeated items", {"field": "items"})
     marker, imarker = ticket_marker(ctx.session_entity_id, kind), items_marker(keys)
     entity_path = ctx.entities.path_of(ctx.session_entity_id)
+    node = ctx.entities.by_id(ctx.session_entity_id)
 
     found = _with_marker(await _tickets(ctx), marker)
     if len(found) > 1:
@@ -93,13 +104,12 @@ async def ensure_discrepancy_ticket(ctx: ToolContext, args: dict[str, Any]) -> E
         ticket_id = outcome.id
         if ticket_id is None:
             return unknown(f"GLPI accepted the '{kind}' ticket but gave no id", None)
-        for _ in range(3):
-            row = next((t for t in await _tickets(ctx) if same(t.get("id"), ticket_id)), None)
-            if row is not None:
-                match = same(row.get("name"), title) and marker in markers("key", row.get("content"))
-                rb = {"entity_path": entity_path, "id": ticket_id, "listed": True, "fields_match": bool(match), "child_checked": None}
-                return ok({"outcome": "created", "ticket_id": ticket_id, "followup_id": None, **base}, readback=rb)
-        return unknown(f"the '{kind}' ticket was written (id {ticket_id}) but is not in the entity's scoped listing yet", ticket_id)
+        row = await find_listed(ctx, "Ticket", node, ticket_id)
+        rb = None
+        if row is not None:
+            rb = Readback(entity_path, ticket_id, same(row.get("entities_id"), ctx.session_entity_id),
+                          same(row.get("name"), title) and marker in markers("key", row.get("content")), None)
+        return judged({"outcome": "created", "ticket_id": ticket_id, "followup_id": None, **base}, rb, ticket_id, f"the '{kind}' ticket")
 
     ticket = found[0]
     ticket_id = int(ticket["id"])
@@ -122,13 +132,25 @@ async def ensure_discrepancy_ticket(ctx: ToolContext, args: dict[str, Any]) -> E
         if outcome is None:
             return unknown(f"the followup on ticket {ticket_id} got no answer and none with its marker was found yet", ticket_id)
     followup_id = outcome.id
+    ctx.budget.glpi_id = ticket_id
+    fresh: list[dict[str, Any]] = []
     for _ in range(3):
-        fresh = [f for f in await _followups(ctx, ticket_id) if imarker in markers("items", f.get("content"))]
-        listed_ticket = any(same(t.get("id"), ticket_id) for t in await _tickets(ctx))
-        if fresh and listed_ticket:
-            rb = {"entity_path": entity_path, "id": ticket_id, "listed": True, "fields_match": followup_id is None or any(same(f.get("id"), followup_id) for f in fresh), "child_checked": None}
-            return ok({"outcome": "followup_added", "ticket_id": ticket_id, "followup_id": int(fresh[0]["id"]) if followup_id is None else followup_id, **base}, readback=rb)
-    return unknown(f"the followup on ticket {ticket_id} was written but is not listed under it yet", ticket_id)
+        try:
+            fresh = [f for f in await _followups(ctx, ticket_id) if imarker in markers("items", f.get("content"))]
+        except BackendError:
+            continue
+        if fresh:
+            break
+    if not fresh:
+        return unknown(f"the followup on ticket {ticket_id} was written but is not listed under it yet", ticket_id)
+    row = await find_listed(ctx, "Ticket", node, ticket_id)
+    rb = None
+    if row is not None:
+        # fields_match: the followup under the ticket is the one this call wrote (when its id is known).
+        rb = Readback(entity_path, ticket_id, same(row.get("entities_id"), ctx.session_entity_id),
+                      followup_id is None or any(same(f.get("id"), followup_id) for f in fresh), None)
+    shown = int(fresh[0]["id"]) if followup_id is None else followup_id
+    return judged({"outcome": "followup_added", "ticket_id": ticket_id, "followup_id": shown, **base}, rb, ticket_id, f"the followup on ticket {ticket_id}")
 
 
 async def list_discrepancy_tickets(ctx: ToolContext, args: dict[str, Any]) -> Envelope:

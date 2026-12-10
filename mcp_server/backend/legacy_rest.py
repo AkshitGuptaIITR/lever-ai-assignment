@@ -25,6 +25,7 @@ from mcp_server.backend.base import (
 )
 from mcp_server.backend.entities import SEP
 from mcp_server.backend.http import GlpiHttp, Kind, Resp
+from mcp_server.budget import CURRENT_BUDGET
 from mcp_server.config import Config, Credentials
 from mcp_server.logsetup import JsonlLog
 
@@ -462,7 +463,11 @@ class LegacyRestBackend:
                 attempt=unsent + st.reinits + 1,
             )
             if r.kind is Kind.OK:
-                return parse(r)
+                outcome = parse(r)
+                budget = CURRENT_BUDGET.get()
+                if budget is not None and isinstance(outcome, Applied) and outcome.id:
+                    budget.glpi_id = outcome.id  # a later failure in the tool is `unknown` WITH this id
+                return outcome
             if r.kind is Kind.EXPIRED:
                 try:
                     await self._reinit(st, f"{r.fault} on {method}")

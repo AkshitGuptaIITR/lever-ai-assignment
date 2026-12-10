@@ -9,7 +9,17 @@ from typing import Any
 
 from mcp_server.backend.base import Applied, BackendError, NotApplied, Unknown
 from mcp_server.envelope import Envelope, ok, refused, unknown
-from mcp_server.tools.common import LOOKUPS_AFTER_UNKNOWN, entity_path_of, flag, list_result, refusal_from_outcome, same
+from mcp_server.tools.common import (
+    LOOKUPS_AFTER_UNKNOWN,
+    Readback,
+    entity_path_of,
+    find_listed,
+    flag,
+    judged,
+    list_result,
+    refusal_from_outcome,
+    same,
+)
 from mcp_server.tools.spec import ToolContext, ToolSpec, _object_schema
 
 FIELDS = ("states_id", "locations_id", "users_id")  # the only fields update_computer may touch (contract 5.2)
@@ -55,19 +65,34 @@ async def _value_maps(ctx: ToolContext) -> dict[str, Any]:
     """
     raw, _ = await _computers(ctx)
     expanded = {int(r["id"]): r for r in (await _computers(ctx, expand=True))[0]}
-    maps: dict[str, dict[str, int]] = {"states_id": {}, "locations_id": {}}
+    seen: dict[str, dict[str, set[int]]] = {"states_id": {}, "locations_id": {}}
     unresolved: dict[str, set[int]] = {"states_id": set(), "locations_id": set()}
     for row in raw:
         other = expanded.get(int(row["id"]), {})
-        for fld in maps:
+        for fld in seen:
             rid, name = row.get(fld), other.get(fld)
             if isinstance(rid, int) and rid > 0:
                 if isinstance(name, str) and name and not name.isdigit():
-                    maps[fld][name] = rid
+                    seen[fld].setdefault(name, set()).add(rid)
                 else:
                     unresolved[fld].add(rid)
+    # Decision: two ids that share a name are NOT resolved to either (never guess): the name is left out of the
+    # map and reported, so a caller cannot silently get the wrong one.
+    maps = {f: {n: next(iter(ids)) for n, ids in by_name.items() if len(ids) == 1} for f, by_name in seen.items()}
+    ambiguous = [
+        f"{f.removesuffix('_id')} name {n!r} belongs to ids {sorted(ids)}; it is left out of the map"
+        for f, by_name in seen.items()
+        for n, ids in sorted(by_name.items())
+        if len(ids) > 1
+    ]
     users = {u["login"]: u["id"] for u in await _users(ctx)}
-    return {"states": maps["states_id"], "locations": maps["locations_id"], "users": users, "unresolved": {k: sorted(v) for k, v in unresolved.items()}}
+    return {
+        "states": maps["states_id"],
+        "locations": maps["locations_id"],
+        "users": users,
+        "unresolved": {k: sorted(v) for k, v in unresolved.items()},
+        "ambiguous": ambiguous,
+    }
 
 
 async def _users(ctx: ToolContext) -> list[dict[str, Any]]:
@@ -82,6 +107,7 @@ async def resolve_computer_values(ctx: ToolContext, args: dict[str, Any]) -> Env
         # so no location can be proven to be in scope. Fail closed: the proven list is always empty.
         "no location can be proven to be in scope as inventory.bot (live check T1); update_computer refuses every locations_id target",
         "only values some computer already uses can be resolved; any other value is reported, never guessed",
+        *maps["ambiguous"],
     ]
     return ok(
         {
@@ -103,9 +129,7 @@ async def update_computer(ctx: ToolContext, args: dict[str, Any]) -> Envelope:
     computer_id = int(args["computer_id"])
     expected: dict[str, int] = dict(args.get("expected") or {})
     target: dict[str, int] = dict(args["target"])
-    if not target:
-        return refused("MISSING_REQUIRED_FIELD", "target holds no field to change", "give at least one of states_id, locations_id, users_id", {"fields": ["target"]})
-
+    # (An empty `target` never gets here: the schema's minProperties is 1, so it is INVALID_VALUE.)
     rows, _ = await _computers(ctx)
     row = next((r for r in rows if int(r["id"]) == computer_id), None)
     if row is None:
@@ -145,25 +169,24 @@ async def update_computer(ctx: ToolContext, args: dict[str, Any]) -> Envelope:
     outcome = await ctx.backend.update("Computer", computer_id, payload, (ctx.session_entity_id, False))
     if isinstance(outcome, NotApplied):
         return refusal_from_outcome(outcome, what=f"computer {computer_id}")
+    node = ctx.entities.by_id(ctx.session_entity_id)
     if isinstance(outcome, Unknown):
         # Updates are compare-and-set, so looking again is safe: if the values are now the target, it was applied.
+        ctx.budget.glpi_id = computer_id
         for _ in range(LOOKUPS_AFTER_UNKNOWN):
-            now, _v = await _computers(ctx)
-            fresh = next((r for r in now if int(r["id"]) == computer_id), None)
+            fresh = await find_listed(ctx, "Computer", node, computer_id, attempts=1)
             if fresh is not None and _readback_values(fresh, changed) == payload:
                 outcome = Applied(computer_id)
                 break
         if not isinstance(outcome, Applied):
             return unknown(f"the update of computer {computer_id} got no answer and its fields do not hold the target yet", computer_id)
-    # Readback: the entity listing, every written value present.
-    for _ in range(3):
-        now, _v = await _computers(ctx)
-        fresh = next((r for r in now if int(r["id"]) == computer_id), None)
-        if fresh is not None:
-            match = _readback_values(fresh, changed) == payload
-            rb = {"entity_path": ctx.entities.path_of(ctx.session_entity_id), "id": computer_id, "listed": True, "fields_match": match, "child_checked": None}
-            return ok({"outcome": "applied", "computer_id": computer_id, "changed": changed}, readback=rb)
-    return unknown(f"computer {computer_id} was updated but is missing from the entity's scoped listing", computer_id)
+    # Readback (contract 4.3): the entity listing, in the session entity, every written value present.
+    fresh = await find_listed(ctx, "Computer", node, computer_id)
+    rb = None
+    if fresh is not None:
+        rb = Readback(ctx.entities.path_of(ctx.session_entity_id), computer_id, same(fresh.get("entities_id"), ctx.session_entity_id),
+                      _readback_values(fresh, changed) == payload, None)
+    return judged({"outcome": "applied", "computer_id": computer_id, "changed": changed}, rb, computer_id, f"computer {computer_id}")
 
 
 _ID = {"type": "integer", "minimum": 1}
@@ -180,6 +203,6 @@ SPECS = [
         "Name to id maps for states, locations and users, built from the computers' own values (inventory.bot cannot read those dropdowns). No location is ever reported as proven in scope.",
         _object_schema(), resolve_computer_values),
     ToolSpec("update_computer", "write",
-        "Compare-and-set update of states_id, locations_id and users_id of one computer. Writes only the fields that differ; a value that is neither the expected nor the target is a CONFLICT; already-applied is not written twice. Any locations_id target is refused OUT_OF_SCOPE.",
+        "Compare-and-set update of states_id, locations_id and users_id of one computer. Writes only the fields that differ. `expected` is REQUIRED for every field whose current value differs from the target (0 means unset): a current value that is neither the expected nor the target is a CONFLICT. Already-applied is not written twice. Any locations_id target is refused OUT_OF_SCOPE.",
         _object_schema({"computer_id": _ID, "expected": _EXPECTED, "target": {**_TARGET, "minProperties": 1}}, ["computer_id", "target"]), update_computer),
 ]

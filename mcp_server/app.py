@@ -140,13 +140,13 @@ def _emit(app: AppContext, event: str, **fields: Any) -> None:
         pass
 
 
-def _internal(app: AppContext, exc: BaseException | str, *, wrote: bool = False) -> Envelope:
+def _internal(app: AppContext, exc: BaseException | str, *, wrote: bool = False, glpi_id: int | None = None) -> Envelope:
     err_id = uuid.uuid4().hex[:8]
     line = exc if isinstance(exc, str) else f"{type(exc).__name__}: {exc}"
     _emit(app, "error", id=err_id, line=_one_line(line))
     if wrote:
         # Decision (BUG 1): a write was already forwarded, so the outcome is unknown, not a refusal.
-        return unknown(f"an internal error (id {err_id}) happened after a write was sent; check before writing again")
+        return unknown(f"an internal error (id {err_id}) happened after a write was sent; check before writing again", glpi_id)
     return refused("INTERNAL", f"internal error (id {err_id})", "see the server log for this id")
 
 
@@ -188,7 +188,7 @@ async def _run_tool(app: AppContext, name: str, args: Any) -> Envelope:
             if budget.write_sent:
                 # Decision (BUG 1): e.g. a readback that fails after the write went out.
                 _emit(app, "error", id="after-write", line=_one_line(f"{exc.code}: {exc.reason}"))
-                return unknown(f"{exc.code} after a write was sent: {exc.reason}")
+                return unknown(f"{exc.code} after a write was sent: {exc.reason}", budget.glpi_id)
             try:
                 # A read-side refusal raised inside a helper: already one sanitised line.
                 return refused(exc.code, exc.reason, exc.resolve_hint, exc.details)
@@ -197,14 +197,14 @@ async def _run_tool(app: AppContext, name: str, args: Any) -> Envelope:
                 return _internal(app, f"BackendError with undefined code {exc.code!r}")
         except TimeoutError:
             if budget.write_sent:
-                return unknown(f"tool budget of {budget.seconds:g}s ran out after a write was sent")
+                return unknown(f"tool budget of {budget.seconds:g}s ran out after a write was sent", budget.glpi_id)
             return refused(
                 "UPSTREAM_UNAVAILABLE",
                 f"tool budget of {budget.seconds:g}s ran out before any write was sent",
                 "retry the call",
             )
         except Exception as exc:  # noqa: BLE001  # Decision: nothing crosses the MCP boundary raw.
-            return _internal(app, exc, wrote=budget.write_sent)
+            return _internal(app, exc, wrote=budget.write_sent, glpi_id=budget.glpi_id)
 
 
 def build_server(app: AppContext) -> Server:

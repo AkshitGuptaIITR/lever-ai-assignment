@@ -9,8 +9,11 @@ from mcp_server.envelope import Envelope, ok, refused, unknown
 from mcp_server.tools.common import (
     LOOKUPS_AFTER_UNKNOWN,
     EnsurePlan,
+    Readback,
     entity_path_of,
+    find_listed,
     flag,
+    judged,
     list_result,
     norm,
     refusal_from_outcome,
@@ -168,11 +171,13 @@ async def _profiles(ctx: ToolContext) -> dict[str, int]:
 
 def _auth_dict(ctx: ToolContext, a: dict[str, Any], names: dict[int, str]) -> dict[str, Any]:
     pid = a.get("profiles_id")
+    # An entity outside the session subtree is never named: both entity fields become null for it.
+    inside = ctx.entities.in_session_subtree(a.get("entities_id"))
     return {
         "profile": names.get(int(pid)) if pid is not None else None,
         "profile_id": int(pid) if pid is not None else None,
-        "entity_id": int(a["entities_id"]) if a.get("entities_id") is not None else None,
-        "entity_path": entity_path_of(ctx, a.get("entities_id")),
+        "entity_id": int(a["entities_id"]) if inside else None,
+        "entity_path": entity_path_of(ctx, a.get("entities_id")) if inside else None,
         "recursive": flag(a.get("is_recursive")),
     }
 
@@ -275,32 +280,41 @@ async def ensure_user(ctx: ToolContext, args: dict[str, Any]) -> Envelope:
         return unknown(f"GLPI accepted the create of user '{login}' but gave no id", None)
 
     # Readback (contract 4.3, User rule): listed in the authorization's entity, and Profile_User shows
-    # exactly the (profile, entity, recursive) that was written.
-    listed_row = None
-    for _ in range(3):
-        rows = (await ctx.backend.list_items("User", (entity.id, False))).items
-        listed_row = next((u for u in rows if same(u.get("id"), user_id)), None)
-        if listed_row is not None:
-            break
+    # exactly the (profile, entity, recursive) that was written, and the values written are there.
+    ctx.budget.glpi_id = user_id
+    listed_row = await find_listed(ctx, "User", entity, user_id)
     if listed_row is None:
         return unknown(f"user '{login}' was written (id {user_id}) but is not in the entity's scoped listing yet", user_id)
-    auths = await _auth_rows(ctx, user_id)
+    try:
+        auths = await _auth_rows(ctx, user_id)
+        mails = (await ctx.backend.list_subitems("User", user_id, "UserEmail", session_scope(ctx))).items if email else []
+    except BackendError:
+        return unknown(f"user '{login}' was written (id {user_id}) but its authorization could not be read back", user_id)
     if not _has_auth(auths, profile_id, entity.id, rec):
         got = [_auth_dict(ctx, a, names) for a in auths]
-        # The safety net for a profile that is not on UNGRANTABLE_PROFILES: the only refusal after a write.
+        # The safety net for a profile that is not on UNGRANTABLE_PROFILES: a readback mismatch (contract 4.3).
         return refused(
             "CONFLICT",
             f"GLPI created user '{login}' but not with the authorization asked for ({profile}); it holds {got}",
             f"an account that can grant {profile} must set it",
-            {"written": True, "user_id": user_id, "granted_profile": (got[0]["profile"] if got else None), "requested_profile": profile},
+            {"written": True, "id": user_id, "user_id": user_id, "listed": True, "fields_match": False, "child_checked": None,
+             "granted_profile": (got[0]["profile"] if got else None), "requested_profile": profile},
         )
-    fields_ok = (not first or same(listed_row.get("firstname"), first)) and (not last or same(listed_row.get("realname"), last))
-    rb = {"entity_path": ctx.entities.path_of(entity.id), "id": user_id, "listed": True, "fields_match": bool(fields_ok), "child_checked": None}
+    fields_ok = (
+        (not first or same(listed_row.get("firstname"), first))
+        and (not last or same(listed_row.get("realname"), last))
+        and (not email or any(norm(m.get("email")) == norm(email) for m in mails))  # the email written is the email read
+    )
+    child: bool | None = None
     if rec and ctx.entities.children_of(entity.id):
-        child_rows = (await ctx.backend.list_items("User", (ctx.entities.children_of(entity.id)[0].id, False))).items
-        rb["child_checked"] = any(same(u.get("id"), user_id) for u in child_rows)
+        try:
+            child_rows = (await ctx.backend.list_items("User", (ctx.entities.children_of(entity.id)[0].id, False))).items
+            child = any(same(u.get("id"), user_id) for u in child_rows)
+        except BackendError:
+            child = False
+    rb = Readback(ctx.entities.path_of(entity.id), user_id, True, bool(fields_ok), child)
     notes = ["the first attempt's answer was lost; the user was found by lookup and is reported created"] if lost_answer else []
-    return ok({"outcome": "created", "id": user_id, "notes": notes, "entity_path": rb["entity_path"]}, readback=rb)
+    return judged({"outcome": "created", "id": user_id, "notes": notes, "entity_path": rb.entity_path}, rb, user_id, f"user '{login}'")
 
 
 # --- the paired list tools -------------------------------------------------------------------------
@@ -345,37 +359,36 @@ async def list_suppliers(ctx: ToolContext, args: dict[str, Any]) -> Envelope:
     return list_result("suppliers", rows, result.empty_verified)
 
 
+# Decision (contract 5.5 note): inventory.bot sees only part of Profile_User (13 of 17 rows for the same users,
+# measured read-only on 2026-12-10), so for that role a partial list would look like a fact. It is reported as
+# null with a note, and Profile_User, UserEmail and Profile are not queried at all.
+_INVENTORY_USER_NOTE = "this role does not read authorizations or emails; authorizations and email are null, not empty"
+
+
 async def list_users(ctx: ToolContext, args: dict[str, Any]) -> Envelope:
     entity = await resolve_entity(ctx, args)
     result = await ctx.backend.list_items("User", (entity.id, bool(args.get("subtree"))))
     users = [u for u in result.items if not flag(u.get("is_deleted"))]
-    notes: list[str] = []
+    if ctx.config.role == "inventory":
+        rows = [
+            {"id": int(u["id"]), "login": u.get("name"), "first_name": u.get("firstname"), "last_name": u.get("realname"),
+             "email": None, "active": flag(u.get("is_active")), "authorizations": None}
+            for u in users
+        ]
+        env = list_result("users", rows, result.empty_verified)
+        env["result"]["notes"] = [_INVENTORY_USER_NOTE]
+        return env
     auth_by_user: dict[int, list[dict[str, Any]]] = {}
     mail_by_user: dict[int, str] = {}
     names: dict[int, str] = {}
     if users:
         # One paged listing each, not one request per user: fewer API calls mean fewer faults and expiries.
-        try:
-            names = {v: k for k, v in (await _profiles(ctx)).items()}
-        except BackendError as exc:
-            if exc.code != "GLPI_RIGHT_MISSING":
-                raise
-            notes.append("profile names are not readable by this role; profile_id is given")
-        try:
-            for a in (await ctx.backend.list_items("Profile_User", session_scope(ctx))).items:
-                auth_by_user.setdefault(int(a["users_id"]), []).append(a)
-        except BackendError as exc:
-            if exc.code != "GLPI_RIGHT_MISSING":
-                raise
-            notes.append("authorizations are not readable by this role")
-        try:
-            for m in (await ctx.backend.list_items("UserEmail", session_scope(ctx))).items:
-                if flag(m.get("is_default")) or int(m["users_id"]) not in mail_by_user:
-                    mail_by_user[int(m["users_id"])] = m.get("email")
-        except BackendError as exc:
-            if exc.code != "GLPI_RIGHT_MISSING":
-                raise
-            notes.append("emails are not readable by this role")
+        names = {v: k for k, v in (await _profiles(ctx)).items()}
+        for a in (await ctx.backend.list_items("Profile_User", session_scope(ctx))).items:
+            auth_by_user.setdefault(int(a["users_id"]), []).append(a)
+        for m in (await ctx.backend.list_items("UserEmail", session_scope(ctx))).items:
+            if flag(m.get("is_default")) or int(m["users_id"]) not in mail_by_user:
+                mail_by_user[int(m["users_id"])] = m.get("email")
     rows = [
         {
             "id": int(u["id"]),
@@ -384,14 +397,11 @@ async def list_users(ctx: ToolContext, args: dict[str, Any]) -> Envelope:
             "last_name": u.get("realname"),
             "email": mail_by_user.get(int(u["id"])),
             "active": flag(u.get("is_active")),
-            "authorizations": [_auth_dict(ctx, a, names) for a in auth_by_user.get(int(u["id"]), [])] if "authorizations are not readable by this role" not in notes else None,
+            "authorizations": [_auth_dict(ctx, a, names) for a in auth_by_user.get(int(u["id"]), [])],
         }
         for u in users
     ]
-    env = list_result("users", rows, result.empty_verified)
-    if notes:
-        env["result"]["notes"] = notes
-    return env
+    return list_result("users", rows, result.empty_verified)
 
 
 # --- specs ---------------------------------------------------------------------------------------

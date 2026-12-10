@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import socket
 import subprocess
 import sys
@@ -24,8 +25,8 @@ import anyio
 from anyio.from_thread import start_blocking_portal
 from mcp.client.client import Client
 
-from agents.common.transcript import mask, secret_values
-from mcp_server.config import DEFAULT_BUDGET_S
+from agents.common.transcript import mask
+from mcp_server.config import APP_TOKEN_VAR, DEFAULT_BUDGET_S, ROLE_TOKEN_VAR, ConfigError, load_credentials
 from mcp_server.envelope import Envelope, refused, unknown
 from mcp_server.roles import ROLE_TOOLS, WRITE_TOOLS
 from mcp_server.version import REPO_ROOT
@@ -218,7 +219,7 @@ def _free_port() -> int:
         return int(s.getsockname()[1])
 
 
-def _wait_for_version(url: str, process: subprocess.Popen, stderr_path: Path) -> None:
+def _wait_for_version(url: str, process: subprocess.Popen, stderr_path: Path, secrets: list[str] | None = None) -> None:
     wait = ready_timeout_s()
     deadline = time.monotonic() + wait
     while time.monotonic() < deadline:
@@ -227,7 +228,7 @@ def _wait_for_version(url: str, process: subprocess.Popen, stderr_path: Path) ->
             try:
                 # Decision (audit 11): the child's stderr can echo a secret (a traceback with a header), so it
                 # goes through the same masking as the server log before it reaches an exception message.
-                tail = " ".join(str(mask(stderr_path.read_text(errors="replace"), secret_values())).split())[-300:]
+                tail = " ".join(str(mask(stderr_path.read_text(errors="replace"), secrets or [])).split())[-300:]
             except OSError:
                 pass
             raise ConnectError(f"the server exited with code {process.returncode} before it was ready: {tail}")
@@ -241,6 +242,26 @@ def _wait_for_version(url: str, process: subprocess.Popen, stderr_path: Path) ->
     raise ConnectError(f"the server did not answer /version within {wait:g}s")
 
 
+_SECRET_NAME = re.compile(r"TOKEN|PASSWORD|SECRET", re.IGNORECASE)
+
+
+def child_env(role: str) -> dict[str, str]:
+    """The environment for the server child: the parent's, minus every secret except this role's own two.
+
+    Decision (contract section 2): a server for one role never receives the other role's token. Any other
+    variable that looks like a secret is dropped too; the child needs only the app token and its own API token.
+    """
+    keep = {APP_TOKEN_VAR, ROLE_TOKEN_VAR[role]}
+    return {k: v for k, v in os.environ.items() if k in keep or not _SECRET_NAME.search(k)}
+
+
+def _own_secrets(role: str) -> list[str]:
+    try:
+        return load_credentials(role).secrets()  # this role's token and the app token only
+    except ConfigError:
+        return []  # the credentials are in a file only the child reads; nothing to mask here
+
+
 def connect(role: str, entity_path: str, *, log_file: Path) -> ToolClient:
     """Launch this role's MCP server as a child process and connect to it (contract section 2).
 
@@ -252,7 +273,7 @@ def connect(role: str, entity_path: str, *, log_file: Path) -> ToolClient:
     port = _free_port()
     log_file = Path(log_file).resolve()
     log_file.parent.mkdir(parents=True, exist_ok=True)
-    env = dict(os.environ)
+    env = child_env(role)
     env.update(
         GLPI_MCP_ROLE=role,
         GLPI_MCP_ENTITY=entity_path,
@@ -276,7 +297,7 @@ def connect(role: str, entity_path: str, *, log_file: Path) -> ToolClient:
         )
     url = f"http://127.0.0.1:{port}"
     try:
-        _wait_for_version(url, process, stderr_path)
+        _wait_for_version(url, process, stderr_path, _own_secrets(role))
         return McpToolClient(lambda: Client(f"{url}/mcp"), process=process, url=url)
     except BaseException:
         _stop_process(process)

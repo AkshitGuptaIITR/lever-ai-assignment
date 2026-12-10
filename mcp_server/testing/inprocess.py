@@ -40,8 +40,8 @@ def connect_inprocess(
         if tool_budget_s is not None:
             env["GLPI_MCP_TOOL_BUDGET_S"] = str(tool_budget_s)
         config = Config.from_env(env)
-        log = JsonlLog(Path(log_file))
         creds = credentials or load_credentials(role)
+        log = JsonlLog(Path(log_file), secrets=creds.secrets())
         backend = LegacyRestBackend(config, creds, log, transport=transport)
         app = AppContext(config=config, log=log, version=read_version(), backend=backend)
         await app.startup()

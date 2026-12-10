@@ -13,17 +13,17 @@ Envelopes: `ok {status, result, readback?}` · `refused {code, reason, resolve_h
 | Tool | Role | Arguments | `result` |
 |---|---|---|---|
 | `session_info` | both | none | `{entity_path, role, profile, can_create, writes}` + `entity_id` **(extra)**. `can_create` always has all six keys (`entity, location, group, user, supplier, category`; `right & 4`, T7). |
-| `list_entity_tree` | both | `entity_path`, `refresh` **(extra)** | `{entities: [{id, name, path}]}` + `total`, `empty_verified` **(extra)**. Session subtree only, `path` in input spelling. |
+| `list_entity_tree` | both | `entity_path`, `refresh` **(extra)** | `{entities: [{id, name, path}]}` + `total` **(extra)**. Session subtree only, `path` in input spelling. A path outside the subtree is refused before `refresh` reloads anything. |
 | `ensure_location` | onboarding | `entity_path`, `name*`, `parent_location`, `recursive*` | `{outcome: created \| matched_existing, id, notes, entity_path}` |
 | `ensure_group` | onboarding | `entity_path`, `name*`, `recursive*` | same |
 | `ensure_user` | onboarding | `entity_path`, `login*`, `first_name`, `last_name`, `email`, `profile*`, `recursive*` | same |
 | `ensure_supplier` | onboarding | `entity_path`, `name*`, `type`, `phone` | same (no `recursive`: D7, suppliers are `is_recursive=0`) |
 | `ensure_category` | onboarding | `entity_path`, `name*`, `parent_category` | same (no `recursive`: D7, categories are `is_recursive=1`) |
-| `list_locations` | onboarding | `entity_path`, `subtree` | `{locations: [{id, name, completename, entity_path, parent_id, recursive}], total, empty_verified}` |
-| `list_groups` | onboarding | `entity_path`, `subtree` | `{groups: [{id, name, entity_path, recursive}], total, empty_verified}` |
-| `list_users` | both (per contract) | `entity_path`, `subtree` | `{users: [{id, login, first_name, last_name, email, active, authorizations: [{profile, profile_id, entity_path, recursive}]}], total, empty_verified}`. Authorizations also carry `entity_id`, and `entity_path` is `null` when the role cannot see that entity **(extra)**. |
-| `list_suppliers` | onboarding | `entity_path`, `subtree` | `{suppliers: [{id, name, entity_path, recursive, type, phone}], total, empty_verified}` |
-| `list_categories` | onboarding | `entity_path`, `subtree` | `{categories: [{id, name, completename, entity_path, recursive, parent_id}], total, empty_verified}` |
+| `list_locations` | onboarding | `entity_path`, `subtree` **(extra)** | `{locations: [{id, name, completename, entity_path, parent_id, recursive}], total, empty_verified}` |
+| `list_groups` | onboarding | `entity_path`, `subtree` **(extra)** | `{groups: [{id, name, entity_path, recursive}], total, empty_verified}` |
+| `list_users` | both | `entity_path`, `subtree` **(extra)** | `{users: [{id, login, first_name, last_name, email, active, authorizations: [{profile, profile_id, entity_path, recursive}]}], total, empty_verified}`. Authorizations also carry `entity_id`, and `entity_id` and `entity_path` are `null` for an entity outside the session subtree **(extra)**. **For `inventory`, `email` and `authorizations` are always `null`**, with `notes: [...]` **(extra)** saying the role does not read them; `Profile_User`, `UserEmail` and `Profile` are not queried for that role. |
+| `list_suppliers` | onboarding | `entity_path`, `subtree` **(extra)** | `{suppliers: [{id, name, entity_path, recursive, type, phone}], total, empty_verified}` |
+| `list_categories` | onboarding | `entity_path`, `subtree` **(extra)** | `{categories: [{id, name, completename, entity_path, recursive, parent_id}], total, empty_verified}` |
 | `list_computers` | inventory | none (session entity) | `{computers: [{id, name, serial, entity_path, states_id, locations_id, users_id}], total, empty_verified}`; raw ids |
 | `find_computers_by_serial` | inventory | `serials*` (list of strings) | `{matches: {<serial>: [<computer row>]}}` + `total_computers` **(extra)**. Every requested serial is a key; `[]` = none. |
 | `resolve_computer_values` | inventory | none | `{states: {name: id}, locations: {name: id}, locations_in_scope: [], users: {login: id}, notes}` + `unresolved_ids` **(extra)**. `locations_in_scope` is always `[]` (T1). |
@@ -35,12 +35,17 @@ Envelopes: `ok {status, result, readback?}` · `refused {code, reason, resolve_h
 
 `readback` (on a write that changed something): `{entity_path, id, listed, fields_match, child_checked}`. It comes from listing the itemtype with the active entity set to the record's **own** entity, non-recursive, which is how the UI lists it; a read by id proves nothing about visibility. `child_checked` is `true`/`false` for a recursive record in an entity that has children (it is looked for from the first child entity), else `null`.
 
+**A readback is never `ok` unless every requirement holds (contract §4.3).** `ok` carries a readback with `listed`, `fields_match` true and `child_checked` not false. If the id is listed but one of them is false, the answer is `refused` `CONFLICT` with `details {written: true, id, listed, fields_match, child_checked}` (the record exists: do not create it again). If the id is not listed at all after 3 attempts, or the listing itself fails after the write, the answer is `unknown` and carries the id in `glpi_id`.
+
+**A rejected write is never `INTERNAL` (contract §4.3).** A GLPI message about a permission or right (T6: `ERROR_GLPI_ADD` "You don't have permission") is `GLPI_RIGHT_MISSING`. Any other definitive rejection (e.g. a `PUT` answered `{id: false}`) is `CONFLICT` with `details.written: false`. `INTERNAL` is only for unexpected failures with no GLPI answer behind them.
+
 ## 2. Rules that hold for every tool
 
 - **Scope.** The session is started with its entity (`GLPI_MCP_ENTITY`). The tenant never comes from the prompt. A path is checked by string work only (no GLPI call) against the session subtree; a miss reloads the entity tree once, then refuses `NOT_FOUND` and names near candidates in `resolve_hint` (never used on the caller's behalf).
 - **Check before create.** Every write first lists the natural key inside the exact entity; a found record is `matched_existing` (a differing value is `CONFLICT`, never an update); several matches or a case/whitespace near-match is `AMBIGUOUS`.
 - **Lost write answers.** A `504 injected_timeout` on a write means GLPI committed it. The backend never retries a lost write; the tool looks the record up (up to 3 times). Found once → reported as applied (with a note); found more than once → `AMBIGUOUS`; not found → `unknown` with `safe_to_retry: true` (the retry checks first).
-- **After a forwarded write, no refusal.** If a write left the process and anything later fails (readback error, tool budget), the answer is `unknown`, never `refused`. The one refusal that follows a write is `ensure_user`'s `CONFLICT` with `details.written: true`.
+- **After a forwarded write, only `CONFLICT written: true` or `unknown`.** If a write left the process and anything later fails (readback error, tool budget), the answer is `unknown` and carries the id once it is known. The one refusal that follows a write is the failed-readback `CONFLICT` with `details.written: true`, for every write tool.
+- **Credentials.** A server holds only the app token and its own role's API token. The launcher passes the child no other secret from its environment, and the log masks only those two values.
 - **Empty reads.** `empty_verified: true` only after `getFullSession` (read after the empty answer) shows a live session with the right active entity. An expired session or a wrong scope is retried, never reported as "none".
 - **Budget.** Every call has a 300 s budget (`GLPI_MCP_TOOL_BUDGET_S`). A budget that runs out before any write was sent is `UPSTREAM_UNAVAILABLE`; after one was sent it is `unknown`.
 - **Process.** `GET /version` returns the git commit. One lock per process, so tool calls never interleave.
@@ -69,7 +74,7 @@ Create the record in `entity_path` if it is not there, else report it.
 | `ensure_supplier` | (entity, name) | `type` resolved by name (`SupplierType`); `phone` → GLPI field `phonenumber`. A blank phone/type never clears GLPI's value; a note says what GLPI keeps. |
 | `ensure_category` | (entity, completename) | The key is `Parent > Name`, so `Laptop` under two parents are two records. |
 
-- Refusals: `OUT_OF_SCOPE`, `NOT_FOUND` (path, or parent not visible), `AMBIGUOUS` (duplicates, near match, several parents), `CONFLICT` (existing record differs; `details.field/existing/input`), `INVALID_VALUE` (unknown supplier type, with the valid names in `resolve_hint`), `GLPI_RIGHT_MISSING`, `UPSTREAM_UNAVAILABLE`.
+- Refusals: `OUT_OF_SCOPE`, `NOT_FOUND` (path, or parent not visible), `AMBIGUOUS` (duplicates, near match, several parents), `CONFLICT` (existing record differs, `details.field/existing/input`; or the failed readback above, `details.written: true`), `INVALID_VALUE` (unknown supplier type, with the valid names in `resolve_hint`), `GLPI_RIGHT_MISSING`, `UPSTREAM_UNAVAILABLE`.
 - Readback: the entity's own listing; `fields_match` compares name, recursion flag and parent; `child_checked` for recursive records.
 - Unit tests: `tests/mcp/unit/test_tools_onboarding.py`. Live: `test_write_tools_live.py::test_ensure_{location,group,supplier,category}_live`.
 - **Flaws compensated:**
@@ -83,7 +88,7 @@ Create the record in `entity_path` if it is not there, else report it.
 Creates the user and its authorization in one `POST /User` (`_profiles_id`, `_entities_id`, `_is_recursive`), or reports the existing user.
 - Natural key: the login (global in GLPI). A match requires an authorization with exactly (profile, entity, recursive); otherwise `CONFLICT` with `details.written: false` (existing users are never modified).
 - Refusals: `OUT_OF_SCOPE`, `NOT_FOUND`, `INVALID_VALUE` (unknown profile name), `AMBIGUOUS` (near-match login, duplicates), `CONFLICT`, `GLPI_RIGHT_MISSING` (profile not grantable by this role, **before any write**; `details.written: false`; `resolve_hint`: "an account that can grant Technician must create this user"), `UPSTREAM_UNAVAILABLE`.
-- Safety net: after the write, the authorization is read back. A profile that differs from the request returns `CONFLICT` with `details {written: true, user_id, granted_profile, requested_profile}`; this is the only refusal that follows a write.
+- Safety net: after the write, the authorization, the names and the email written are read back. A profile that differs from the request returns `CONFLICT` with `details {written: true, id, user_id, granted_profile, requested_profile, listed, fields_match, child_checked}`; a wrong stored name or email is the same `CONFLICT` with `fields_match: false`; a user not in the entity listing is `unknown` with the id.
 - The ungrantable list is `UNGRANTABLE_PROFILES` in `tools/onboarding.py` (`onboarding`: `Technician`), from live check T6 (`test-output/live-checks.txt`).
 - Tests: `test_tools_onboarding.py` (Technician makes zero write calls; the second run is identical with `writes == 0`; Self-Service and Admin create; safety net). Live: `test_ensure_user_live_self_service_and_technician_refusal`.
 - **Flaws compensated:**
@@ -94,7 +99,8 @@ Creates the user and its authorization in one `POST /User` (`_profiles_id`, `_en
 ### list_locations / list_groups / list_users / list_suppliers / list_categories (read, onboarding; `list_users` also inventory per contract)
 The entity listing as the UI shows it (the entity's own rows plus recursive rows inherited from ancestors); `subtree: true` lists below it too.
 - Refusals: `OUT_OF_SCOPE`, `NOT_FOUND`, `UPSTREAM_UNAVAILABLE`, `SESSION_FAILED`, `GLPI_RIGHT_MISSING` only where the role has no read right at all.
-- `list_users`: authorizations and emails come from one paged `Profile_User` and one `UserEmail` listing, not one request per user. A part the role cannot read is reported in `notes` and as `null`.
+- `list_users` (onboarding): authorizations and emails come from one paged `Profile_User` and one `UserEmail` listing, not one request per user.
+- `list_users` (inventory): `authorizations` and `email` are `null` and `notes` says why; those listings are not queried. Measured read-only on 2026-12-10: `inventory.bot` reads 13 of the 17 `Profile_User` rows that `onboarding.bot` sees for the same users, and cannot read `Profile`, so a partial list would look like a fact.
 - **Flaws compensated:** a 200 `[]` after session expiry looks like "no rows" (verified empty, above); a 206 partial page; deleted rows are filtered; the same name in a parent entity is shown with its own `entity_path`.
 
 ### list_computers (read, inventory)
@@ -112,12 +118,13 @@ Name → id maps for states, locations and users, built from paired raw and `exp
 - Refusals: `UPSTREAM_UNAVAILABLE`, `SESSION_FAILED`.
 - **Flaws:**
   - `inventory.bot` has no read right on `State` and `Location` (a 403 from the dropdown listing), yet the foreign key can be written (T2, T8). Names are therefore learned from values already in use; ids with no readable name are returned in `unresolved_ids`.
+  - Two ids that share a name are never resolved to either: the name is left out of the map and a `notes` entry names the ids.
   - **`locations_in_scope` is always `[]` (T1):** GLPI stores any `locations_id` on a PUT (including a location of another entity or a nonexistent id), and the bot cannot prove one is in scope. Fail closed.
 
 ### update_computer (write, inventory)
 Compare-and-set of `states_id`, `locations_id`, `users_id` on one computer of the session entity.
-- Rules: only fields that differ are sent; `already_applied` when every target already holds; `CONFLICT` when a field is neither the expected nor the target value. `expected` may hold `0` (unset); a target may not.
-- Refusals: `NOT_FOUND` (computer not in the entity listing, state not resolvable, user not visible), `OUT_OF_SCOPE` (**every** `locations_id` target), `CONFLICT`, `GLPI_RIGHT_MISSING`, `UPSTREAM_UNAVAILABLE`.
+- Rules: only fields that differ are sent; `already_applied` when every target already holds; `CONFLICT` when a field is neither the expected nor the target value. **`expected` is required for every field whose current value differs from the target**: without it the current value is "neither", so the call is a `CONFLICT` and nothing is written. `expected` may hold `0` (unset); a target may not, and an empty `target` is `INVALID_VALUE`.
+- Refusals: `NOT_FOUND` (computer not in the entity listing, state not resolvable, user not visible), `OUT_OF_SCOPE` (**every** `locations_id` target), `CONFLICT` (value moved, PUT answered false, or the failed readback), `GLPI_RIGHT_MISSING`, `UPSTREAM_UNAVAILABLE`.
 - Lost answer: the computer is re-read up to 3 times; equal to the target → `applied`; otherwise `unknown` with `glpi_id` = the computer id (a retry is safe because it is compare-and-set).
 - Readback: the entity listing; `fields_match` over the written fields.
 - Tests: `test_tools_inventory.py`. Live: `test_update_computer_live` (a scratch computer; no seed computer is changed).

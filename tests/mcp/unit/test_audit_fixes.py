@@ -304,7 +304,6 @@ def test_connect_error_tail_is_masked(tmp_path, monkeypatch):
     import mcp_server.client as client_mod
 
     secret = "s3cr3t-token-value-123"
-    monkeypatch.setattr(client_mod, "secret_values", lambda: [secret])
     err_file = tmp_path / "child.stderr"
     err_file.write_text(f"Traceback ... Authorization: user_token {secret} ... boom", encoding="utf-8")
 
@@ -315,7 +314,7 @@ def test_connect_error_tail_is_masked(tmp_path, monkeypatch):
             return 3
 
     with pytest.raises(client_mod.ConnectError) as err:
-        client_mod._wait_for_version("http://127.0.0.1:1", Dead(), err_file)  # type: ignore[arg-type]
+        client_mod._wait_for_version("http://127.0.0.1:1", Dead(), err_file, [secret])  # type: ignore[arg-type]
     assert secret not in str(err.value) and "[REDACTED]" in str(err.value)
 
 
@@ -349,7 +348,11 @@ def test_client_timeout_follows_the_tool_budget_for_the_inprocess_client(tmp_pat
     assert seen["timeout"] == 80.0
 
 
-def test_launcher_passes_secrets_only_through_the_environment(tmp_path, monkeypatch):
+@pytest.mark.parametrize("role, own, other", [
+    ("onboarding", "GLPI_API_TOKEN_ONBOARDING", "GLPI_API_TOKEN_INVENTORY"),
+    ("inventory", "GLPI_API_TOKEN_INVENTORY", "GLPI_API_TOKEN_ONBOARDING"),
+])
+def test_launcher_passes_the_child_only_its_own_role_token(tmp_path, monkeypatch, role, own, other):
     import mcp_server.client as client_mod
 
     captured = {}
@@ -368,11 +371,29 @@ def test_launcher_passes_secrets_only_through_the_environment(tmp_path, monkeypa
     monkeypatch.setattr(client_mod, "_wait_for_version", lambda *a, **k: None)
     monkeypatch.setattr(client_mod, "McpToolClient", lambda *a, **k: "client")
     monkeypatch.setenv("GLPI_APP_TOKEN", "app-secret-xyz")
-    monkeypatch.setenv("GLPI_ONBOARDING_API_TOKEN", "api-secret-xyz")
-    assert client_mod.connect("onboarding", "Root > Acme", log_file=tmp_path / "x.jsonl") == "client"
+    monkeypatch.setenv(own, "own-secret-xyz")
+    monkeypatch.setenv(other, "other-secret-xyz")
+    monkeypatch.setenv("SOME_OTHER_TOKEN", "unrelated-secret-xyz")
+    monkeypatch.setenv("DB_PASSWORD", "db-secret-xyz")
+    assert client_mod.connect(role, "Root > Acme", log_file=tmp_path / "x.jsonl") == "client"
     assert captured["argv"] == [sys.executable, "-m", "mcp_server"]
     assert not any("secret" in a for a in captured["argv"])
     env = captured["env"]
-    assert env["GLPI_MCP_ROLE"] == "onboarding" and env["GLPI_MCP_ENTITY"] == "Root > Acme"
+    assert env[own] == "own-secret-xyz" and env["GLPI_APP_TOKEN"] == "app-secret-xyz"
+    assert other not in env and "SOME_OTHER_TOKEN" not in env and "DB_PASSWORD" not in env
+    assert "other-secret-xyz" not in env.values() and "unrelated-secret-xyz" not in env.values()
+    assert env["GLPI_MCP_ROLE"] == role and env["GLPI_MCP_ENTITY"] == "Root > Acme"
     assert env["GLPI_MCP_EXIT_ON_STDIN_EOF"] == "1" and env["GLPI_MCP_PORT"].isdigit()
     assert captured["stdin"] is not None
+
+
+def test_a_server_log_masks_only_the_secrets_it_was_given(tmp_path):
+    # The log never reads the environment: another role's token in the env is simply not its business.
+    import os
+
+    os.environ["GLPI_API_TOKEN_INVENTORY"] = "inventory-only-secret-123"
+    try:
+        log = JsonlLog(tmp_path / "m.jsonl", secrets=["onboarding-own-secret-123"])
+        assert log._secrets == ["onboarding-own-secret-123"]
+    finally:
+        del os.environ["GLPI_API_TOKEN_INVENTORY"]

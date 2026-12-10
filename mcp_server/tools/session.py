@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from mcp_server.backend.entities import node_path
+from mcp_server.backend.entities import check_in_scope, node_path
 from mcp_server.envelope import Envelope, ok
 from mcp_server.tools.common import resolve_entity
 from mcp_server.tools.spec import ToolContext, ToolSpec, _object_schema
@@ -48,13 +48,15 @@ async def session_info(ctx: ToolContext, args: dict[str, Any]) -> Envelope:
 
 
 async def list_entity_tree(ctx: ToolContext, args: dict[str, Any]) -> Envelope:
+    # The scope check is pure string work and comes first, so a refused path never causes a refresh call.
+    check_in_scope(args.get("entity_path") or ctx.config.entity_path, ctx.entities.session_path)
     if args.get("refresh"):
         await ctx.entities.load(refresh=True)
-    root = await resolve_entity(ctx, args)  # refuses OUT_OF_SCOPE before any GLPI call
+    root = await resolve_entity(ctx, args)
     base = node_path(root)
     nodes = [n for n in ctx.entities.subtree() if node_path(n) == base or node_path(n).startswith(base + " > ")]
     entities = [{"id": n.id, "name": n.name, "path": node_path(n)} for n in nodes]
-    return ok({"entities": entities, "total": len(entities), "empty_verified": False})
+    return ok({"entities": entities, "total": len(entities)})
 
 
 SPECS = [

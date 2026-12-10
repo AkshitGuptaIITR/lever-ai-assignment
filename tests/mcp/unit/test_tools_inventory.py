@@ -155,7 +155,7 @@ def test_update_computer_input_refusals(inventory):
     assert inventory.call("update_computer", {"target": {"states_id": 2}})["code"] == "MISSING_REQUIRED_FIELD"
     assert inventory.call("update_computer", {"computer_id": 2})["code"] == "MISSING_REQUIRED_FIELD"
     assert inventory.call("update_computer", {"computer_id": 2, "target": {"name": "x"}})["code"] == "INVALID_VALUE"
-    assert inventory.call("update_computer", {"computer_id": 2, "target": {}})["code"] in ("INVALID_VALUE", "MISSING_REQUIRED_FIELD")
+    assert inventory.call("update_computer", {"computer_id": 2, "target": {}})["code"] == "INVALID_VALUE"
 
 
 def test_update_computer_lost_answer_that_did_commit_is_applied_by_lookup(inventory):

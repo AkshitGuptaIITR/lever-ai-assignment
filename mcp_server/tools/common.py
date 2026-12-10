@@ -66,15 +66,36 @@ def visible_from(ctx: ToolContext, entity: EntityNode, rows: list[dict[str, Any]
     ]
 
 
+_RIGHT_WORDS = ("permission", "right_missing", "rights", "not allowed")
+
+
 def refusal_from_outcome(outcome: NotApplied, *, what: str) -> Envelope:
-    """A write GLPI (or the retries) did not apply, as a structured refusal."""
-    if outcome.code in ("UPSTREAM_UNAVAILABLE", "GLPI_RIGHT_MISSING", "OUT_OF_SCOPE", "NOT_FOUND", "SESSION_FAILED"):
-        hint = "retry the call" if outcome.code == "UPSTREAM_UNAVAILABLE" else "use an account whose profile holds this right"
-        return refused(outcome.code, outcome.reason, hint if outcome.code != "NOT_FOUND" else "")
+    """A write that was not applied, as a structured refusal (contract 4.3 "Rejected writes").
+
+    A write GLPI definitively refused is never INTERNAL: a message about a permission or right is
+    GLPI_RIGHT_MISSING, any other rejection is CONFLICT with details.written false. INTERNAL is for
+    failures with no GLPI answer behind them.
+    """
+    if outcome.code in ("UPSTREAM_UNAVAILABLE", "SESSION_FAILED"):
+        # Transient: the write was provably never forwarded.
+        return refused(outcome.code, outcome.reason, "retry the call; if it keeps failing, check that the proxy and GLPI are up")
+    if outcome.code in ("OUT_OF_SCOPE", "NOT_FOUND"):
+        return refused(outcome.code, outcome.reason, "", {"written": False})
     text = f"{outcome.glpi_code} {outcome.reason}".lower()
+    # Decision: T6 showed ERROR_GLPI_ADD with "You don't have permission" for a right problem, so the
+    # message is read, not only the GLPI code.
+    if outcome.code == "GLPI_RIGHT_MISSING" or any(w in text for w in _RIGHT_WORDS):
+        return refused("GLPI_RIGHT_MISSING", outcome.reason, "an account whose profile holds this right must do it", {"written": False})
     if "already" in text and ("used" in text or "exist" in text):
-        return refused("CONFLICT", f"GLPI says {what} already exists: {outcome.reason}", "look the record up; it was created by someone else")
-    return refused("INTERNAL", f"GLPI did not apply the write for {what}: {outcome.reason}", "see the server log")
+        return refused("CONFLICT", f"GLPI says {what} already exists: {outcome.reason}", "look the record up; it was created by someone else", {"written": False})
+    if outcome.glpi_code or (outcome.code == "INTERNAL" and "GLPI" in outcome.reason):
+        return refused(
+            "CONFLICT",
+            f"GLPI rejected the write for {what}: {outcome.reason}",
+            "GLPI refused this change; correct the input or the record in GLPI",
+            {"written": False, "glpi_code": outcome.glpi_code or None},
+        )
+    return refused("INTERNAL", f"the write for {what} failed unexpectedly: {outcome.reason}", "see the server log")
 
 
 @dataclass
@@ -85,6 +106,11 @@ class Readback:
     fields_match: bool
     child_checked: bool | None
 
+    @property
+    def ok(self) -> bool:
+        # Contract 4.3: every requirement that applies must hold; child_checked None means "not applicable".
+        return self.listed and self.fields_match and self.child_checked is not False
+
     def as_dict(self) -> dict[str, Any]:
         return {
             "entity_path": self.entity_path,
@@ -93,6 +119,24 @@ class Readback:
             "fields_match": self.fields_match,
             "child_checked": self.child_checked,
         }
+
+
+async def find_listed(ctx: ToolContext, itemtype: str, entity: EntityNode, item_id: int, *, attempts: int = 3) -> dict[str, Any] | None:
+    """The row with this id in the entity's own scoped listing, or None after `attempts` tries.
+
+    A listing that fails is a missed attempt, not an error: the write already happened, so the caller
+    answers `unknown` with the id rather than a refusal (contract 4.3).
+    """
+    ctx.budget.glpi_id = int(item_id)
+    for _ in range(attempts):
+        try:
+            rows = (await ctx.backend.list_items(itemtype, (entity.id, False))).items
+        except BackendError:
+            continue
+        row = next((r for r in rows if same(r.get("id"), item_id)), None)
+        if row is not None:
+            return row
+    return None
 
 
 async def readback(
@@ -107,23 +151,42 @@ async def readback(
 ) -> Readback | None:
     """Contract 4.3: list with the active entity set to the record's OWN entity, non-recursive.
 
-    None when the record never shows up (the caller then answers `unknown`, never a read by id).
+    None when the record never shows up (the caller then answers `unknown` with the id, never a read by id).
     """
-    for _ in range(attempts):
-        rows = (await ctx.backend.list_items(itemtype, (entity.id, False))).items
-        row = next((r for r in rows if same(r.get("id"), item_id)), None)
-        if row is None:
-            continue
-        listed = same(row.get("entities_id"), entity.id)
-        match = all(same(row.get(k), v) for k, v in expected.items())
-        child: bool | None = None
-        if recursive:
-            kids = ctx.entities.children_of(entity.id)
-            if kids:
+    row = await find_listed(ctx, itemtype, entity, item_id, attempts=attempts)
+    if row is None:
+        return None
+    listed = same(row.get("entities_id"), entity.id)
+    match = all(same(row.get(k), v) for k, v in expected.items())
+    child: bool | None = None
+    if recursive:
+        kids = ctx.entities.children_of(entity.id)
+        if kids:
+            try:
                 child_rows = (await ctx.backend.list_items(itemtype, (kids[0].id, False))).items
                 child = any(same(r.get("id"), item_id) for r in child_rows)
-        return Readback(ctx.entities.path_of(entity.id), int(item_id), listed, match, child)
-    return None
+            except BackendError:
+                child = False  # could not confirm from the child entity: not confirmed
+    return Readback(ctx.entities.path_of(entity.id), int(item_id), listed, match, child)
+
+
+def judged(result: dict[str, Any], rb: Readback | None, item_id: int | None, what: str) -> Envelope:
+    """The one place a readback becomes an answer (contract 4.3, decided on the M2 audit).
+
+    Not listed at all -> unknown WITH the id; listed but a requirement failed -> CONFLICT written true
+    (the record exists, so a retry must not create it again); otherwise ok with the readback.
+    """
+    if rb is None:
+        return unknown(f"{what} was written (id {item_id}) but is not in the entity's scoped listing yet", item_id)
+    if not rb.ok:
+        return refused(
+            "CONFLICT",
+            f"{what} was written (id {item_id}) but the entity listing does not show it as written "
+            f"(entity ok: {rb.listed}, values ok: {rb.fields_match}, child ok: {rb.child_checked})",
+            "do not create it again; correct or remove it in GLPI, and report the mismatch",
+            {"written": True, "id": item_id, "listed": rb.listed, "fields_match": rb.fields_match, "child_checked": rb.child_checked},
+        )
+    return ok(result, readback=rb.as_dict())
 
 
 # ---------------------------------------------------------------------------------------------
@@ -214,13 +277,8 @@ async def run_ensure(ctx: ToolContext, plan: EnsurePlan) -> Envelope:
     if new_id is None:
         return unknown(f"GLPI accepted the create of {plan.label} but gave no id", None)
     rb = await readback(ctx, plan.itemtype, plan.entity, new_id, plan.expect, recursive=plan.recursive)
-    if rb is None:
-        return unknown(f"{plan.label} was written (id {new_id}) but is not in the entity's scoped listing yet", new_id)
     notes = ["the first attempt's answer was lost; the record was found by lookup and is reported created"] if lost_answer else []
-    return ok(
-        {"outcome": "created", "id": new_id, "notes": notes, "entity_path": rb.entity_path},
-        readback=rb.as_dict(),
-    )
+    return judged({"outcome": "created", "id": new_id, "notes": notes, "entity_path": ctx.entities.path_of(plan.entity.id)}, rb, new_id, plan.label)
 
 
 # ---------------------------------------------------------------------------------------------

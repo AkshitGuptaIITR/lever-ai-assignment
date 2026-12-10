@@ -135,6 +135,13 @@ class EntityDirectory:
     def children_of(self, entity_id: int) -> list[EntityNode]:
         return [n for n in self._nodes if n.parent_id == entity_id]
 
+    def in_session_subtree(self, entity_id: Any) -> bool:
+        """True only for an entity inside this session's subtree (the session entity included)."""
+        try:
+            return int(entity_id) in {n.id for n in self.subtree()}
+        except (TypeError, ValueError):
+            return False
+
     def subtree(self) -> list[EntityNode]:
         return sorted(
             (n for n in self._nodes if is_within(node_path(n), self.session_path)), key=node_path
