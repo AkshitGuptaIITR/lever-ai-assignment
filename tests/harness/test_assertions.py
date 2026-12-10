@@ -77,6 +77,12 @@ def test_checkpoint_fields(ctx):
     assert check(ctx, "checkpoint", {"serial_only_in_tickets": {"unknown_serial": ["SN10"]}}) != []  # SN10 is an update op
 
 
+def test_checkpoint_run_number_min(ctx):
+    put_checkpoint(ctx, "b-aaaaaaaaaaaa-3")
+    assert check(ctx, "checkpoint", {"run_number_min": 2}) == []
+    assert check(ctx, "checkpoint", {"run_number_min": 4}) != []
+
+
 def test_checkpoint_serial_in_two_kinds_fails(ctx):
     ops = [OPS[1], {"op_id": "ticket-unknown_serial", "kind": "ticket", "ticket_kind": "unknown_serial",
                     "items": [{"item_key": "D1|unknown_serial"}]}]
@@ -190,6 +196,17 @@ def test_mcp_expectation_and_proxy_delta(ctx):
     assert check(Ctx(ctx.state_dir, ctx.transcripts_dir, ctx.reports_dir), "proxy_calls_delta", {"equals": 0}) != []
     ctx.mcp = lambda r, t, a: ({"status": "ok"}, 0)
     assert "expected 'refused'" in check(ctx, "mcp", spec)[0]
+
+
+def test_mcp_counts_reconitems_markers_too(ctx):
+    key, a, b = "RECONKEY-" + "a" * 16, "RECONITEMS-" + "1" * 16, "RECONITEMS-" + "2" * 16
+    one = {"status": "ok", "result": {"tickets": [{"id": 1, "content": f"{key} {a}", "followups": [{"id": 1, "content": b}]}]}}
+    two = {"status": "ok", "result": {"tickets": [one["result"]["tickets"][0], {"id": 2, "content": f"x {a}", "followups": []}]}}
+    spec = {"role": "inventory", "tool": "list_discrepancy_tickets", "each_marker_count": 1}
+    ctx.mcp = lambda r, t, x: (one, 0)
+    assert check(ctx, "mcp", spec) == []
+    ctx.mcp = lambda r, t, x: (two, 0)  # the same items marker on two tickets
+    assert a in check(ctx, "mcp", spec)[0]
 
 
 def test_mcp_each_marker_count(ctx):

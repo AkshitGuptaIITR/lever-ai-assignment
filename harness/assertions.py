@@ -103,6 +103,10 @@ def checkpoint(ctx: Ctx, spec: dict[str, Any]) -> list[str]:
 
     if "run_number" in spec:
         need(rid.endswith(f"-{spec['run_number']}"), f"run is {rid}, expected run number {spec['run_number']}")
+    if "run_number_min" in spec:
+        # Decision: in a full suite 04's declined run is -1 and 06's is -2, so 07 is -3. Asserting the
+        # number would depend on which earlier tasks ran; "a new run, numbered at least N" does not.
+        need(int(rid.rsplit("-", 1)[1]) >= spec["run_number_min"], f"run is {rid}, expected a run number of at least {spec['run_number_min']}")
     if "phase" in spec:
         need(cp["phase"] == spec["phase"], f"phase is {cp['phase']}, expected {spec['phase']}")
     if "update_ops" in spec:
@@ -261,7 +265,7 @@ def mcp(ctx: Ctx, spec: dict[str, Any]) -> list[str]:
             return [f"mcp {spec['tool']}: {exc}"]
         counts: dict[str, int] = {}
         for t in tickets:
-            for k in t["keys"]:
+            for k in t["keys"] + t["item_markers"]:  # RECONKEY and RECONITEMS (contract section 11)
                 counts[k] = counts.get(k, 0) + 1
         bad = {k: n for k, n in counts.items() if n != spec["each_marker_count"]}
         if bad:
@@ -285,7 +289,7 @@ def proxy_calls_delta(ctx: Ctx, spec: dict[str, Any]) -> list[str]:
 # The keys each kind understands, so a typo in a golden YAML fails the load instead of asserting nothing.
 SPEC_KEYS: dict[str, frozenset[str]] = {
     "transcript": frozenset({"agent", "run", "event", "count", "where"}),
-    "checkpoint": frozenset({"run", "run_number", "phase", "update_ops", "ticket_ops", "update_status_all_in",
+    "checkpoint": frozenset({"run", "run_number", "run_number_min", "phase", "update_ops", "ticket_ops", "update_status_all_in",
                              "ticket_status_all_in", "has_ops_for", "no_ops_for", "ticket_serials", "serial_only_in_tickets"}),
     "report": frozenset({"file", "agent", "run", "writes", "all", "fields", "counts", "rows", "expected_file", "rerun_of"}),
     "server_log": frozenset({"rule", "run"}),

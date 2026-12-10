@@ -244,3 +244,15 @@ def test_changed_csv_starts_an_independent_run(h, tmp_path):
     h.run(csv_path=other, answer="no")
     a, b = h.runs()
     assert a.split("-")[1] != b.split("-")[1]
+
+
+def test_a_server_that_cannot_start_is_one_sanitised_line_and_exit_1(h):
+    def boom(role, entity, *, log_file):
+        raise RuntimeError("server did not answer /version in 30s\nTraceback with GLPI_API_TOKEN_INVENTORY=abc")
+
+    code = run(h.cfg(answer="yes"), boom, stdin=None, stdout=io.StringIO(), stderr=h.stderr)
+    assert code == 1
+    msg = h.stderr.getvalue()
+    assert "could not be started (RuntimeError): server did not answer /version in 30s" in msg
+    assert "Traceback" not in msg and "abc" not in msg  # only the first line, never the rest
+    assert not (h.tmp / "state").exists()

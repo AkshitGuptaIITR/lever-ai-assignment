@@ -1,4 +1,4 @@
-# Agent B again after task 06: a new run -2 with nothing left to update, every ticket matched, nothing written.
+# Agent B again after task 06: a new run (not 06's) with nothing left to update, every ticket matched, nothing written.
 id: "07"
 name: b-rerun-after-done
 steps:
@@ -8,7 +8,7 @@ assert:
   - transcript: {run: latest, event: question, count: 1}
   - checkpoint:
       run: latest
-      run_number: 2
+      run_number_min: 2   # a new run: -2 after a reset, -3 when 04's declined run came first
       phase: done
       update_ops: 0
       ticket_status_all_in: [matched_existing]

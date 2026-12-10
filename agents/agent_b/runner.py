@@ -98,7 +98,12 @@ def run(
 
     rec = _Recorder()
     log_file = cfg.logs_dir / f"{ROLE}-{_utc_stamp()}-{os.getpid()}.jsonl"
-    client = connect_fn(ROLE, cfg.entity, log_file=log_file)
+    try:
+        client = connect_fn(ROLE, cfg.entity, log_file=log_file)
+    except Exception as exc:  # noqa: BLE001 - one sanitised line, never a traceback (it could carry environment detail)
+        first = (str(exc).splitlines() or [""])[0][:200]
+        print(f"error: the MCP server could not be started ({type(exc).__name__}): {first}", file=err)
+        return EXIT_INTERNAL
     try:
         return _run(cfg, csv_file, client, rec, log_file, stdin, out, err)
     finally:
