@@ -1,0 +1,127 @@
+warning: `VIRTUAL_ENV=D:\Software Development\assignment-pack\.venv` does not match the project environment path `.venv` and will be ignored; use `--active` to target the active environment instead
+============================= test session starts =============================
+platform win32 -- Python 3.11.8, pytest-9.2.0, pluggy-1.7.0 -- D:\wt\agent-a\.venv\Scripts\python.exe
+cachedir: .pytest_cache
+rootdir: D:\wt\agent-a
+configfile: pytest.ini
+plugins: anyio-4.16.0
+collecting ... collected 57 items
+
+tests/agent_a/test_report.py::test_run_id_format PASSED                  [  1%]
+tests/agent_a/test_report.py::test_counts_cover_all_four_statuses_even_when_zero PASSED [  3%]
+tests/agent_a/test_report.py::test_every_row_carries_the_contract_keys PASSED [  5%]
+tests/agent_a/test_report.py::test_writes_none_is_kept_as_null_not_zero PASSED [  7%]
+tests/agent_a/test_report.py::test_an_unknown_status_is_refused PASSED   [  8%]
+tests/agent_a/test_report.py::test_markdown_lists_each_row_and_escapes_pipes PASSED [ 10%]
+tests/agent_a/test_report.py::test_write_report_writes_json_and_md_that_agree PASSED [ 12%]
+tests/agent_a/test_report.py::test_the_same_inputs_give_the_same_report_bytes PASSED [ 14%]
+tests/agent_a/test_rules.py::test_exactly_the_three_rows_with_a_blank_required_cell_are_stopped PASSED [ 15%]
+tests/agent_a/test_rules.py::test_locations_r4_hyderabad_hub_is_missing_visible_first PASSED [ 17%]
+tests/agent_a/test_rules.py::test_users_r10_is_missing_profile_not_a_duplicate_of_r2 PASSED [ 19%]
+tests/agent_a/test_rules.py::test_users_r23_is_missing_visible PASSED    [ 21%]
+tests/agent_a/test_rules.py::test_users_r9_and_r11_pass_the_offline_rules PASSED [ 22%]
+tests/agent_a/test_rules.py::test_no_row_of_workbook_xlsx_is_a_step_2_duplicate_or_conflict PASSED [ 24%]
+tests/agent_a/test_rules.py::test_same_name_in_different_scope_is_not_a_duplicate PASSED [ 26%]
+tests/agent_a/test_rules.py::test_step_1_lists_every_blank_required_field_in_column_order PASSED [ 28%]
+tests/agent_a/test_rules.py::test_a_blank_optional_cell_is_fine PASSED   [ 29%]
+tests/agent_a/test_rules.py::test_step_1_wins_over_step_2 PASSED         [ 31%]
+tests/agent_a/test_rules.py::test_a_row_with_a_missing_required_field_is_never_a_candidate_for_step_2 PASSED [ 33%]
+tests/agent_a/test_rules.py::test_zero_and_none_text_are_values_not_blanks PASSED [ 35%]
+tests/agent_a/test_rules.py::test_an_identical_later_row_is_a_duplicate_of_the_first PASSED [ 36%]
+tests/agent_a/test_rules.py::test_a_later_row_with_fewer_cells_is_a_duplicate_subset PASSED [ 38%]
+tests/agent_a/test_rules.py::test_three_identical_rows_are_both_duplicates_of_the_first PASSED [ 40%]
+tests/agent_a/test_rules.py::test_conflicting_rows_are_all_ambiguous_and_name_every_row PASSED [ 42%]
+tests/agent_a/test_rules.py::test_a_repeat_in_a_conflicting_group_is_ambiguous_too PASSED [ 43%]
+tests/agent_a/test_rules.py::test_a_later_row_that_adds_information_is_ambiguous_never_merged PASSED [ 45%]
+tests/agent_a/test_rules.py::test_keys_are_exact_case_and_inner_whitespace_matter PASSED [ 47%]
+tests/agent_a/test_rules.py::test_the_same_name_in_another_entity_is_not_a_duplicate PASSED [ 49%]
+tests/agent_a/test_rules.py::test_the_parent_is_part_of_a_location_key PASSED [ 50%]
+tests/agent_a/test_rules.py::test_display_keys PASSED                    [ 52%]
+tests/agent_a/test_rules.py::test_a_row_with_a_blank_required_key_cell_has_no_key PASSED [ 54%]
+tests/agent_a/test_workbook.py::test_the_six_sheets_load_in_contract_order PASSED [ 56%]
+tests/agent_a/test_workbook.py::test_row_counts_per_sheet_match_the_workbook PASSED [ 57%]
+tests/agent_a/test_workbook.py::test_row_numbers_are_the_excel_row_numbers PASSED [ 59%]
+tests/agent_a/test_workbook.py::test_required_columns_come_from_the_star_in_the_header PASSED [ 61%]
+tests/agent_a/test_workbook.py::test_a_blank_cell_is_none_and_is_not_filled_from_a_neighbour PASSED [ 63%]
+tests/agent_a/test_workbook.py::test_users_r10_has_no_profile_and_no_email_even_though_r2_has_both PASSED [ 64%]
+tests/agent_a/test_workbook.py::test_users_r23_has_no_visible_flag PASSED [ 66%]
+tests/agent_a/test_workbook.py::test_workbook_hash_is_the_sha256_of_the_file PASSED [ 68%]
+tests/agent_a/test_workbook.py::test_clean_cell[None-None] PASSED        [ 70%]
+tests/agent_a/test_workbook.py::test_clean_cell[-None] PASSED            [ 71%]
+tests/agent_a/test_workbook.py::test_clean_cell[   -None] PASSED         [ 73%]
+tests/agent_a/test_workbook.py::test_clean_cell[\t\n-None] PASSED        [ 75%]
+tests/agent_a/test_workbook.py::test_clean_cell[  Yes -Yes] PASSED       [ 77%]
+tests/agent_a/test_workbook.py::test_clean_cell[0-0_0] PASSED            [ 78%]
+tests/agent_a/test_workbook.py::test_clean_cell[0-0_1] PASSED            [ 80%]
+tests/agent_a/test_workbook.py::test_clean_cell[12.0-12] PASSED          [ 82%]
+tests/agent_a/test_workbook.py::test_clean_cell[none-none] PASSED        [ 84%]
+tests/agent_a/test_workbook.py::test_clean_cell[same as above-same as above] PASSED [ 85%]
+tests/agent_a/test_workbook.py::test_clean_cell[Mumbai  Office-Mumbai  Office] PASSED [ 87%]
+tests/agent_a/test_workbook.py::test_clean_cell[mumbai office-mumbai office] PASSED [ 89%]
+tests/agent_a/test_workbook.py::test_fully_blank_rows_are_not_records_but_keep_row_numbers PASSED [ 91%]
+tests/agent_a/test_workbook.py::test_a_missing_sheet_is_a_workbook_error PASSED [ 92%]
+tests/agent_a/test_workbook.py::test_a_missing_column_is_a_workbook_error PASSED [ 94%]
+tests/agent_a/test_workbook.py::test_a_duplicate_column_is_a_workbook_error PASSED [ 96%]
+tests/agent_a/test_workbook.py::test_a_file_that_is_not_a_workbook_is_a_workbook_error PASSED [ 98%]
+tests/agent_a/test_workbook.py::test_a_missing_file_is_a_workbook_error PASSED [100%]
+
+=================================== PASSES ====================================
+=========================== short test summary info ===========================
+PASSED tests/agent_a/test_report.py::test_run_id_format
+PASSED tests/agent_a/test_report.py::test_counts_cover_all_four_statuses_even_when_zero
+PASSED tests/agent_a/test_report.py::test_every_row_carries_the_contract_keys
+PASSED tests/agent_a/test_report.py::test_writes_none_is_kept_as_null_not_zero
+PASSED tests/agent_a/test_report.py::test_an_unknown_status_is_refused
+PASSED tests/agent_a/test_report.py::test_markdown_lists_each_row_and_escapes_pipes
+PASSED tests/agent_a/test_report.py::test_write_report_writes_json_and_md_that_agree
+PASSED tests/agent_a/test_report.py::test_the_same_inputs_give_the_same_report_bytes
+PASSED tests/agent_a/test_rules.py::test_exactly_the_three_rows_with_a_blank_required_cell_are_stopped
+PASSED tests/agent_a/test_rules.py::test_locations_r4_hyderabad_hub_is_missing_visible_first
+PASSED tests/agent_a/test_rules.py::test_users_r10_is_missing_profile_not_a_duplicate_of_r2
+PASSED tests/agent_a/test_rules.py::test_users_r23_is_missing_visible
+PASSED tests/agent_a/test_rules.py::test_users_r9_and_r11_pass_the_offline_rules
+PASSED tests/agent_a/test_rules.py::test_no_row_of_workbook_xlsx_is_a_step_2_duplicate_or_conflict
+PASSED tests/agent_a/test_rules.py::test_same_name_in_different_scope_is_not_a_duplicate
+PASSED tests/agent_a/test_rules.py::test_step_1_lists_every_blank_required_field_in_column_order
+PASSED tests/agent_a/test_rules.py::test_a_blank_optional_cell_is_fine
+PASSED tests/agent_a/test_rules.py::test_step_1_wins_over_step_2
+PASSED tests/agent_a/test_rules.py::test_a_row_with_a_missing_required_field_is_never_a_candidate_for_step_2
+PASSED tests/agent_a/test_rules.py::test_zero_and_none_text_are_values_not_blanks
+PASSED tests/agent_a/test_rules.py::test_an_identical_later_row_is_a_duplicate_of_the_first
+PASSED tests/agent_a/test_rules.py::test_a_later_row_with_fewer_cells_is_a_duplicate_subset
+PASSED tests/agent_a/test_rules.py::test_three_identical_rows_are_both_duplicates_of_the_first
+PASSED tests/agent_a/test_rules.py::test_conflicting_rows_are_all_ambiguous_and_name_every_row
+PASSED tests/agent_a/test_rules.py::test_a_repeat_in_a_conflicting_group_is_ambiguous_too
+PASSED tests/agent_a/test_rules.py::test_a_later_row_that_adds_information_is_ambiguous_never_merged
+PASSED tests/agent_a/test_rules.py::test_keys_are_exact_case_and_inner_whitespace_matter
+PASSED tests/agent_a/test_rules.py::test_the_same_name_in_another_entity_is_not_a_duplicate
+PASSED tests/agent_a/test_rules.py::test_the_parent_is_part_of_a_location_key
+PASSED tests/agent_a/test_rules.py::test_display_keys
+PASSED tests/agent_a/test_rules.py::test_a_row_with_a_blank_required_key_cell_has_no_key
+PASSED tests/agent_a/test_workbook.py::test_the_six_sheets_load_in_contract_order
+PASSED tests/agent_a/test_workbook.py::test_row_counts_per_sheet_match_the_workbook
+PASSED tests/agent_a/test_workbook.py::test_row_numbers_are_the_excel_row_numbers
+PASSED tests/agent_a/test_workbook.py::test_required_columns_come_from_the_star_in_the_header
+PASSED tests/agent_a/test_workbook.py::test_a_blank_cell_is_none_and_is_not_filled_from_a_neighbour
+PASSED tests/agent_a/test_workbook.py::test_users_r10_has_no_profile_and_no_email_even_though_r2_has_both
+PASSED tests/agent_a/test_workbook.py::test_users_r23_has_no_visible_flag
+PASSED tests/agent_a/test_workbook.py::test_workbook_hash_is_the_sha256_of_the_file
+PASSED tests/agent_a/test_workbook.py::test_clean_cell[None-None]
+PASSED tests/agent_a/test_workbook.py::test_clean_cell[-None]
+PASSED tests/agent_a/test_workbook.py::test_clean_cell[   -None]
+PASSED tests/agent_a/test_workbook.py::test_clean_cell[\t\n-None]
+PASSED tests/agent_a/test_workbook.py::test_clean_cell[  Yes -Yes]
+PASSED tests/agent_a/test_workbook.py::test_clean_cell[0-0_0]
+PASSED tests/agent_a/test_workbook.py::test_clean_cell[0-0_1]
+PASSED tests/agent_a/test_workbook.py::test_clean_cell[12.0-12]
+PASSED tests/agent_a/test_workbook.py::test_clean_cell[none-none]
+PASSED tests/agent_a/test_workbook.py::test_clean_cell[same as above-same as above]
+PASSED tests/agent_a/test_workbook.py::test_clean_cell[Mumbai  Office-Mumbai  Office]
+PASSED tests/agent_a/test_workbook.py::test_clean_cell[mumbai office-mumbai office]
+PASSED tests/agent_a/test_workbook.py::test_fully_blank_rows_are_not_records_but_keep_row_numbers
+PASSED tests/agent_a/test_workbook.py::test_a_missing_sheet_is_a_workbook_error
+PASSED tests/agent_a/test_workbook.py::test_a_missing_column_is_a_workbook_error
+PASSED tests/agent_a/test_workbook.py::test_a_duplicate_column_is_a_workbook_error
+PASSED tests/agent_a/test_workbook.py::test_a_file_that_is_not_a_workbook_is_a_workbook_error
+PASSED tests/agent_a/test_workbook.py::test_a_missing_file_is_a_workbook_error
+============================= 57 passed in 0.98s ==============================
