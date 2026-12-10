@@ -28,6 +28,7 @@ Every area builds against this file. Facts and the user's decisions (D1-D8) are 
 | Agent A | One in-run retry of `unknown`; dependent rows name their parent row; `run_id` format (§7). | 11 |
 | Credentials | `GLPI_ENV_FILE`, so worktrees share one credentials file without copying it (§2). | 12 |
 | Agents | Both agents are deterministic Python programs, not LLM-driven (§9). | 13 |
+| Agent A report code | `DUPLICATE_ROW` for a row skipped as a duplicate of an earlier row (§7). Added 2026-12-10 on the Agent A teammate's question; not one of the design's 13 deltas. | - |
 
 **Still to come in v3.1** (after step 3.2c): the T1-T10 results go into `docs/findings.md`, and this file picks one column of §8.1 for the golden tasks to assert.
 
@@ -366,7 +367,7 @@ A tool is registered only if the process's role has it in `ROLE_TOOLS`. Tools ou
 - **Per-row check order** (the first failure decides the status):
   1. **Required fields.** An absent one is reported first, before anything else about the row (D6; Users r10 and r23).
   2. **Duplicate key in the same sheet:**
-     - A later row that equals an earlier row on every non-blank cell (identical, or a subset) is skipped as a "duplicate of row N".
+     - A later row that equals an earlier row on every non-blank cell (identical, or a subset) is skipped as a "duplicate of row N", with report code `DUPLICATE_ROW`. This is an agent-side code: no tool returns it, so it is not in the §3 table. The report's `code` field holds either a §3 code or `DUPLICATE_ROW`.
      - Rows with the same key that **conflict** on any non-blank cell are all skipped with `AMBIGUOUS`, naming every row.
   3. **The entity path** resolves exactly and lies within the session subtree.
   4. **References resolve:** parent location or category, profile, supplier type.

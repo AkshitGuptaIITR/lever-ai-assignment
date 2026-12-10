@@ -33,7 +33,7 @@ The Lead owns these shared files, written in step 3.0: `pyproject.toml`, `uv.loc
 
 Every message between sessions, copied here with time, from → to, tag and the text or a faithful summary. Tags are defined in design §5.3.
 
-Session names (from `ListAgents`, 2026-12-10 15:30 UTC): Lead `assignment-pack-ce`, MCP `mcp-b2`, Agent A `agent-a-9b`, Agent B `agent-b-88`. Four older sessions (`assignment-pack-df`, `-e8`, `-ea` and a CLAUDE.md fork) were already running and are not part of the team.
+Session names (from `ListAgents`): Lead `assignment-pack-ce`. At 15:30 UTC: MCP `mcp-b2`, Agent A `agent-a-9b`, Agent B `agent-b-88`. From 15:39 UTC, after the resume described in §8: MCP `mcp-68`, Agent A `agent-a-13`, Agent B `agent-b-5a`. Four older sessions (`assignment-pack-df`, `-e8`, `-ea` and a CLAUDE.md fork) were already running and are not part of the team.
 
 | Time (UTC) | From → to | Tag | Message |
 |---|---|---|---|
@@ -44,6 +44,13 @@ Session names (from `ListAgents`, 2026-12-10 15:30 UTC): Lead `assignment-pack-c
 | 2026-12-10 15:30 | `agent-b-88` → Lead | ACK | cwd `D:\wt\agent-b`, branch `feat/agent-b`, HEAD `b64104f`, `import yaml` works (PyYAML 6.0.4). Starting offline work: csvfile, planner on a snapshot fixture, checkpoint, question, harness skeleton. Will not run `--answer yes` without a slot; stays off `agents/common/`. |
 | 2026-12-10 15:30 | `agent-a-9b` → Lead | ACK | cwd `D:\wt\agent-a`, branch `feat/agent-a`, HEAD `b64104f`, `import openpyxl` works (3.1.5). Reports a uv warning: `VIRTUAL_ENV` points at the main checkout's `.venv`, uv ignores it. Starting offline work: workbook.py, rules.py (steps 1-2), report.py, tests on `workbook.xlsx`. |
 | 2026-12-10 15:30 | `mcp-b2` → Lead | ACK | cwd `D:\wt\mcp`, branch `feat/mcp-server`, HEAD `b64104f`, `import mcp` works (2.3.0). Starting 3.2a: the `/version` route beside `/mcp`, the SDK's unknown-tool behaviour, `Client(server)` in-process. |
+
+| 2026-12-10 15:39 | Lead → `mcp-68`, `agent-a-13`, `agent-b-5a` | (plain nudge, no tag) | After the sessions were resumed (see §8): "Your session was resumed after the earlier one dropped off the session list; please continue your KICKOFF work. Nothing changed in the plan or contract. Reply with a one-line re-ACK (cwd, branch, short sha). Keep this session running; don't switch conversations in the panel." One message per teammate, naming that teammate's first task. |
+
+| 2026-12-10 15:40 | `agent-a-13` → Lead | ACK (re-ACK) | cwd `D:\wt\agent-a`, branch `feat/agent-a`, HEAD `b64104f`; main is at `21a4094`, not merged (docs only, no need). Has read the design and contract and dumped `workbook.xlsx`. Next: `workbook.py`, `rules.py` steps 1-2, `report.py`, tests. **Question:** a step-2 subset duplicate has no refusal code in contract §3; plans `DUPLICATE_ROW` with a `# Decision:` comment unless told otherwise. |
+| 2026-12-10 15:40 | `agent-b-5a` → Lead | ACK (re-ACK) | cwd `D:\wt\agent-b`, branch `feat/agent-b`, sha `b64104f`. Offline work: has read the design, contract and findings, extracted the seed computer and user fields for the planner fixture. Next: `csvfile.py`, the planner. |
+| 2026-12-10 15:40 | `mcp-68` → Lead | ACK (re-ACK) with 3.2a findings | cwd `D:\wt\mcp`, branch `feat/mcp-server`, HEAD `b64104f`, clean. SDK probes on mcp 2.3.0 done; no CR needed. (1) `/version` works beside `/mcp` through `Server.streamable_http_app(custom_starlette_routes=[Route(...)])`, checked over real uvicorn on 127.0.0.1 and with `Client("http://127.0.0.1:<port>/mcp")`. (2) An unknown tool name reaches our own `on_call_tool` unchanged, so we return `TOOL_NOT_AVAILABLE` ourselves; a handler that raises gives the client `MCPError: Internal server error`, so every handler needs the wrapper. (3) `Client(server)` works in-process. Extra: the SDK does not validate call args against the listed input schema (an extra arg was accepted), so the wrapper must validate inputs itself. Next: skeleton (config, version, logsetup, roles, app, `__main__`, registration tests). |
+| 2026-12-10 15:42 | Lead → all three | CONTRACT | Contract v3 amended in §7: a row skipped as a duplicate of an earlier row gets report code `DUPLICATE_ROW` (agent-side, no tool returns it). Approved as Agent A proposed. Affects Agent A only; MCP and Agent B need do nothing. The text is in `docs/contract.md` on `main`; merging `main` is optional until the next `MERGED`. |
 
 All three KICKOFFs were sent with `SendMessage` and reported as delivered to each session's inbox. Common to all three: replies go to `assignment-pack-ce`; rules repeated: never read or print `.env`, all traffic via the proxy, stage by explicit path, never pipe test output through `tail`/`head`, HANDOFF format `Task -> Files touched -> Exact command -> Pass criterion`.
 
@@ -73,9 +80,9 @@ Raw Claude Code sessions live in `~/.claude/projects/`. Never delete them; recor
 | Session | Folder under `~/.claude/projects/` | Status |
 |---|---|---|
 | Lead (main checkout) | `d--Software-Development-assignment-pack` | exists |
-| MCP teammate (`mcp-b2`) | `D--wt-mcp` | exists, 1 session file (checked 2026-12-10, step 3.1) |
-| Agent A teammate (`agent-a-9b`) | `D--wt-agent-a` | exists, 1 session file |
-| Agent B teammate (`agent-b-88`) | `D--wt-agent-b` | exists, 1 session file |
+| MCP teammate (`mcp-b2`, then `mcp-68` after the resume) | `D--wt-mcp` | exists, 1 session file `0103ba52-8243-4d72-a3bc-8e9b69a3a1bf` (checked 2026-12-10, step 3.1; still 1 file after the resume) |
+| Agent A teammate (`agent-a-9b`, then `agent-a-13`) | `D--wt-agent-a` | exists, 1 session file `7a977700-c7c5-4115-ab72-71ff53ce80ef` |
+| Agent B teammate (`agent-b-88`, then `agent-b-5a`) | `D--wt-agent-b` | exists, 1 session file `43dccef8-cefb-4e4a-a5ec-33890b264198` |
 | Recorded agent turn (`claude -p`) | to be recorded in 3.4 | |
 
 Messaging channel in use: **separate sessions with `SendMessage`** (decision U2). The step 3.1 smoke check worked: `ListAgents` showed all three sessions, each KICKOFF was delivered, and each teammate replied with an ACK. No manual relay was needed. Agent Teams was not tried.
@@ -95,7 +102,7 @@ Honest record of interface mismatches, merge friction, and work that had to be s
 
 | Date | What happened | Cost | Fix |
 |---|---|---|---|
-| | | | |
+| 2026-12-10 | The three teammate sessions ACKed, then dropped off `ListAgents` within minutes. Their session files showed the KICKOFF had been received, and the worktrees were still unchanged at `b64104f`. The user reported that the windows showed a different Claude Code conversation. Cause not confirmed: a session only receives messages while it is running, and switching the panel to another conversation ended the live one. | About 10 minutes of no teammate progress, plus two extra Lead turns. No work lost. | The user resumed each original conversation with `claude --resume <session-id>` in its worktree. The resumed sessions have new names: MCP `mcp-68`, Agent A `agent-a-13`, Agent B `agent-b-5a` (previously `mcp-b2`, `agent-a-9b`, `agent-b-88`). The session files, and so the transcript folders in §6, are unchanged: one file per teammate. Rule going forward: keep each teammate window on its own conversation. |
 
 ## 9. Resets of the shared GLPI
 
