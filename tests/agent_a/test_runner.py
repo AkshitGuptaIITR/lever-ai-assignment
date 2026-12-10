@@ -1,0 +1,301 @@
+"""The runner on FakeClient: the whole workbook against a stateful fake GLPI (contract v3.1)."""
+
+import json
+import time
+from pathlib import Path
+
+import openpyxl
+import pytest
+
+from agents.agent_a import runner
+from agents.common.transcript import read_transcript
+from mcp_server.testing.fake_client import FakeClient, fixture, ok, refused, unknown
+
+WORKBOOK = Path(__file__).resolve().parents[2] / "workbook.xlsx"
+
+
+def do_run(client, tmp_path, workbook=WORKBOOK, **kw):
+    code = runner.run(
+        client, workbook, reports_dir=tmp_path / "reports", transcripts_dir=tmp_path / "transcripts", **kw
+    )
+    reports = sorted((tmp_path / "reports").glob("*.json"))
+    report = json.loads(reports[-1].read_text(encoding="utf-8")) if reports else None
+    return code, report
+
+
+def rows_by(report):
+    return {(r["sheet"], r["row"]): r for r in report["rows"]}
+
+
+@pytest.fixture()
+def first(glpi, tmp_path):
+    client = glpi.client()
+    code, report = do_run(client, tmp_path)
+    return code, report, rows_by(report), client
+
+
+# --- first run, against the seed -----------------------------------------------------------------
+
+
+def test_first_run_totals_match_contract_v31(first):
+    code, report, _, _ = first
+    assert code == 0
+    assert report["counts"] == {"created": 23, "matched_existing": 14, "skipped_with_reason": 17, "unknown": 0, "rows": 54}
+
+
+def test_first_run_totals_per_sheet(first):
+    c = first[1]["counts_by_sheet"]
+
+    def pick(s):
+        return (c[s]["created"], c[s]["matched_existing"], c[s]["skipped_with_reason"])
+
+    assert pick("Entities") == (0, 1, 2)
+    assert pick("Locations") == (4, 2, 3)
+    assert pick("Groups") == (2, 3, 1)
+    assert pick("Users") == (10, 3, 11)
+    assert pick("Suppliers") == (2, 3, 0)
+    assert pick("Categories") == (5, 2, 0)
+
+
+def test_the_report_has_one_entry_per_workbook_row_in_order(first):
+    rows = first[1]["rows"]
+    assert len(rows) == 54
+    assert [r["sheet"] for r in rows][:3] == ["Entities"] * 3
+    assert [r["row"] for r in rows if r["sheet"] == "Users"] == list(range(2, 26))
+
+
+def test_missing_required_fields_are_reported_first(first):
+    by = first[2]
+    for sheet, row, field in [
+        ("Locations", 4, "Visible to child entities"),
+        ("Users", 10, "Profile"),
+        ("Users", 23, "Visible to child entities"),
+    ]:
+        r = by[(sheet, row)]
+        assert (r["status"], r["code"]) == ("skipped_with_reason", "MISSING_REQUIRED_FIELD")
+        assert field in r["reason"]
+
+
+def test_entities_r2_r3_cannot_be_created_and_r4_is_matched(first):
+    by = first[2]
+    assert by[("Entities", 2)]["code"] == by[("Entities", 3)]["code"] == "GLPI_RIGHT_MISSING"
+    assert (by[("Entities", 4)]["status"], by[("Entities", 4)]["glpi_id"]) == ("matched_existing", 4)
+
+
+def test_rows_in_entities_that_do_not_exist_name_the_entities_row(first):
+    by = first[2]
+    cases = [
+        (("Locations", 10), 2), (("Groups", 6), 2), (("Users", 12), 2), (("Users", 13), 2),
+        (("Locations", 7), 3), (("Users", 14), 3), (("Users", 15), 3),
+    ]
+    for key, entities_row in cases:
+        r = by[key]
+        assert r["code"] == "NOT_FOUND", key
+        assert f"Entities row {entities_row}" in r["resolve_hint"], key
+
+
+def test_users_r11_misspelt_entity_names_engineering_as_the_likely_fix(first):
+    r = first[2][("Users", 11)]
+    assert r["code"] == "NOT_FOUND"
+    assert "Root > Acme > India > Engineering" in r["resolve_hint"]
+
+
+def test_users_r9_is_a_conflict_and_technicians_are_right_missing(first):
+    by = first[2]
+    assert by[("Users", 9)]["code"] == "CONFLICT"
+    for row in (3, 20, 22):  # rajesh.menon, sameer.qureshi, felix.braun: T6
+        r = by[("Users", row)]
+        assert (r["status"], r["code"]) == ("skipped_with_reason", "GLPI_RIGHT_MISSING"), row
+        assert "Technician" in r["resolve_hint"]
+
+
+def test_maya_iyer_is_created_as_admin(first):
+    assert first[2][("Users", 21)]["status"] == "created"
+
+
+def test_same_name_in_another_scope_is_created_not_matched(first):
+    by = first[2]
+    assert by[("Locations", 3)]["status"] == "created"  # Pune Lab in Engineering
+    assert by[("Groups", 2)]["status"] == "created"  # Support in India
+    assert by[("Locations", 2)]["status"] == "matched_existing"  # Mumbai Office in India
+
+
+def test_a_child_is_created_after_its_parent(first):
+    by, client = first[2], first[3]
+    assert by[("Locations", 5)]["status"] == by[("Locations", 6)]["status"] == "created"
+    order = [a["name"] for a in client.calls_to("ensure_location")]
+    assert order.index("Floor 5 Lab") < order.index("Server Room")
+    cats = [a["name"] for a in client.calls_to("ensure_category")]
+    assert cats.index("Security") < cats.index("Phishing")
+
+
+def test_blank_workbook_phone_keeps_glpis_value_and_says_so(first):
+    r = first[2][("Suppliers", 3)]  # Redington
+    assert r["status"] == "matched_existing"
+    assert r["notes"] == ["blank phone in the input; GLPI keeps its value"]
+
+
+def test_blank_cells_are_never_sent(first):
+    client = first[3]
+    assert all(v not in (None, "") for _, args in client.calls for v in args.values())
+    redington = next(a for a in client.calls_to("ensure_supplier") if a["name"] == "Redington Distribution")
+    assert "phone" not in redington and "type" not in redington
+
+
+def test_recursive_is_sent_only_where_the_sheet_has_a_visible_column(first):
+    client = first[3]
+    for tool in ("ensure_supplier", "ensure_category"):
+        assert all("recursive" not in a for a in client.calls_to(tool)), tool
+    for tool in ("ensure_location", "ensure_group", "ensure_user"):
+        assert all(isinstance(a["recursive"], bool) for a in client.calls_to(tool)), tool
+
+
+def test_rows_stopped_by_a_rule_or_the_entity_check_never_reach_a_tool(first):
+    client = first[3]
+    sent = [a["login"] for a in client.calls_to("ensure_user")]
+    assert not set(sent) & {"harish.babu", "zara.ahmed", "pranav.desai", "elena.novak", "tom.becker", "nandini.rao"}
+    assert sent.count("neha.kapoor") == 1  # r2 only: r10 is missing its Profile
+
+
+def test_writes_is_the_delta_of_session_info_writes(first, glpi):
+    assert first[1]["writes"] == 23 == glpi.writes
+
+
+def test_the_report_files_and_transcript_exist(first, tmp_path):
+    report = first[1]
+    assert (tmp_path / "reports" / f"{report['run_id']}.json").is_file()
+    assert (tmp_path / "reports" / f"{report['run_id']}.md").is_file()
+    t = read_transcript(tmp_path / "transcripts" / f"{report['run_id']}.jsonl")
+    events = [e["event"] for e in t.events]
+    assert events[0] == "run_start" and events[-1] == "run_end" and "report_written" in events
+    assert t.events[-1]["exit_code"] == 0
+    assert events.count("tool_call") == events.count("tool_result") == len(first[3].calls)
+
+
+# --- second run: nothing changes -----------------------------------------------------------------
+
+
+def test_second_run_changes_nothing(glpi, tmp_path):
+    _, r1 = do_run(glpi.client(), tmp_path)
+    time.sleep(1.1)  # the second run needs its own run_id
+    code, r2 = do_run(glpi.client(), tmp_path)
+    assert code == 0
+    assert r2["run_id"] != r1["run_id"]
+    assert r2["writes"] == 0
+    assert r2["counts"] == {"created": 0, "matched_existing": 37, "skipped_with_reason": 17, "unknown": 0, "rows": 54}
+    b1, b2 = rows_by(r1), rows_by(r2)
+    for key, row in b1.items():
+        if row["status"] == "created":
+            assert b2[key]["status"] == "matched_existing", key
+            assert b2[key]["glpi_id"] == row["glpi_id"], key
+        else:
+            assert (b2[key]["status"], b2[key]["code"]) == (row["status"], row["code"]), key
+
+
+# --- unknown, refusals and exit codes ------------------------------------------------------------
+
+
+def one_location_workbook(tmp_path):
+    wb = openpyxl.load_workbook(WORKBOOK)
+    for name in wb.sheetnames:
+        ws = wb[name]
+        ws.delete_rows(2, ws.max_row)
+    wb["Locations"].append(["Root > Acme > India", "Kolkata Office", None, "Yes"])
+    path = tmp_path / "one.xlsx"
+    wb.save(path)
+    return path
+
+
+def session_client(handler):
+    return FakeClient(
+        {
+            "session_info": fixture("session_info"),
+            "list_entity_tree": fixture("list_entity_tree"),
+            "ensure_location": handler,
+        }
+    )
+
+
+def test_unknown_then_found_on_the_retry_is_created_with_a_note(tmp_path):
+    client = session_client([fixture("ensure_location", "unknown"), fixture("ensure_location", "ok_matched")])
+    code, report = do_run(client, tmp_path, one_location_workbook(tmp_path))
+    row = report["rows"][0]
+    assert code == 0 and len(client.calls_to("ensure_location")) == 2
+    assert row["status"] == "created" and row["glpi_id"] == 5
+    assert any("in-run retry" in n for n in row["notes"])
+
+
+def test_unknown_twice_is_unknown_and_exit_4(tmp_path):
+    client = session_client(unknown("504 injected_timeout", 77))
+    code, report = do_run(client, tmp_path, one_location_workbook(tmp_path))
+    row = report["rows"][0]
+    assert code == 4 and len(client.calls_to("ensure_location")) == 2
+    assert (row["status"], row["glpi_id"]) == ("unknown", 77)
+    assert report["counts"]["unknown"] == 1
+
+
+def test_unknown_then_created_stays_created_without_the_note(tmp_path):
+    client = session_client([fixture("ensure_location", "unknown"), fixture("ensure_location", "ok")])
+    _, report = do_run(client, tmp_path, one_location_workbook(tmp_path))
+    assert report["rows"][0]["status"] == "created" and report["rows"][0]["notes"] == []
+
+
+def test_a_refusal_is_copied_over_with_its_details_in_the_notes(tmp_path):
+    env = refused("CONFLICT", "readback differs", "check it by hand", {"written": True, "id": 9})
+    code, report = do_run(session_client(env), tmp_path, one_location_workbook(tmp_path))
+    row = report["rows"][0]
+    assert code == 0
+    assert (row["status"], row["code"], row["resolve_hint"]) == ("skipped_with_reason", "CONFLICT", "check it by hand")
+    assert row["notes"] == ['details: {"id":9,"written":true}']
+
+
+def test_a_refusal_without_details_adds_no_note(tmp_path):
+    client = session_client(fixture("ensure_location", "refused_not_found"))
+    _, report = do_run(client, tmp_path, one_location_workbook(tmp_path))
+    assert report["rows"][0]["code"] == "NOT_FOUND" and report["rows"][0]["notes"] == []
+
+
+def test_a_malformed_ok_result_is_unknown_not_created(tmp_path):
+    code, report = do_run(session_client(ok({"id": 3})), tmp_path, one_location_workbook(tmp_path))
+    assert code == 4 and report["rows"][0]["status"] == "unknown"
+
+
+def test_exit_3_for_an_unreadable_workbook(glpi, tmp_path):
+    bad = tmp_path / "bad.xlsx"
+    bad.write_bytes(b"nope")
+    client = glpi.client()
+    code, report = do_run(client, tmp_path, bad)
+    assert code == 3 and report is None and client.calls == []
+
+
+def test_exit_3_when_the_session_entity_is_not_the_configured_one(glpi, tmp_path):
+    code, report = do_run(glpi.client(), tmp_path, entity="Root > Acme > Europe")
+    assert code == 3 and report is None
+
+
+def test_exit_1_when_session_info_fails(tmp_path):
+    client = FakeClient({"session_info": refused("SESSION_FAILED", "cannot log in", "check credentials")})
+    code, report = do_run(client, tmp_path)
+    assert code == 1 and report is None
+
+
+def test_exit_1_and_a_run_end_event_when_the_client_blows_up(tmp_path):
+    def boom(_args):
+        raise RuntimeError("transport died")
+
+    code, _ = do_run(FakeClient({"session_info": boom}), tmp_path)
+    assert code == 1
+    t = read_transcript(next((tmp_path / "transcripts").glob("*.jsonl")))
+    assert t.events[-1]["event"] == "run_end" and t.events[-1]["exit_code"] == 1
+
+
+def test_writes_is_null_not_zero_when_session_info_cannot_be_read_at_the_end(tmp_path):
+    client = FakeClient(
+        {
+            "session_info": [fixture("session_info"), refused("UPSTREAM_UNAVAILABLE", "down", "retry")],
+            "list_entity_tree": fixture("list_entity_tree"),
+            "ensure_location": fixture("ensure_location", "ok"),
+        }
+    )
+    _, report = do_run(client, tmp_path, one_location_workbook(tmp_path))
+    assert report["writes"] is None

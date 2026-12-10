@@ -1,8 +1,8 @@
 """Agent A's run: contract section 7 steps 3-7 on top of rules.py (steps 1-2), through ToolClient only.
 
-DRAFT until merge M1: the tool argument names and result keys below follow contract sections 3 and
-5 and are collected in the few helpers marked ASSUMED. They must be checked against
-mcp_server/testing/fake_client.py and docs/tool-catalog.md before the runner tests are written.
+Tool arguments and result keys follow contract section 5.5 (confirmed by the MCP teammate) and
+the fixtures in mcp_server/testing/fixtures; the helpers marked "contract 5.5" are the only places
+that know those shapes.
 
 Deterministic, no LLM (decision U1). A row is decided by the first step that stops it.
 """
@@ -27,7 +27,7 @@ ROLE = "onboarding"
 DEFAULT_ENTITY = "Root > Acme"
 EXIT_DONE, EXIT_INTERNAL, EXIT_REFUSED_AT_START, EXIT_UNKNOWN_OPS = 0, 1, 3, 4
 
-# ASSUMED (verify at M1): sheet -> tool, and sheet -> key in session_info.result.can_create.
+# Contract 5.5: sheet -> tool, and sheet -> key in session_info.result.can_create.
 ENSURE_TOOL = {
     "Locations": "ensure_location",
     "Groups": "ensure_group",
@@ -107,7 +107,7 @@ def _ok(env: Any) -> bool:
     return isinstance(env, dict) and env.get("status") == "ok"
 
 
-# ASSUMED result shapes (verify at M1) -----------------------------------------------------------
+# Result shapes of contract 5.5 -----------------------------------------------------------
 
 
 def _tree_index(env: dict) -> dict[str, Any]:
@@ -158,7 +158,7 @@ def _yes_no(row: Row) -> bool | None:
 def _args(row: Row, flag: bool | None) -> dict:
     """The full desired record. Blank cells are left out, never sent as null, "" or a default."""
     c = row.cells
-    # ASSUMED argument names (verify at M1).
+    # Contract 5.5 argument names.
     names = {
         "Locations": {"Entity path": "entity_path", "Name": "name", "Parent location": "parent_location"},
         "Groups": {"Entity path": "entity_path", "Name": "name"},

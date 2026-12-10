@@ -8,21 +8,18 @@ from pathlib import Path
 
 import pytest
 
-from agents.agent_a.runner import Run, _Traced, unique_run_id
+from agents.agent_a.runner import Run, unique_run_id
 from agents.agent_a.workbook import load_workbook
+from mcp_server.testing.fake_client import FakeClient
 
 WORKBOOK = Path(__file__).resolve().parents[2] / "workbook.xlsx"
-
-
-class NeverCalled:
-    def call(self, tool, args):
-        raise AssertionError(f"no tool call expected, got {tool}")
 
 
 @pytest.fixture()
 def state():
     wb = load_workbook(WORKBOOK)
-    run = Run(NeverCalled(), wb, "Root > Acme")
+    client = FakeClient()  # no handlers: any tool call would be TOOL_NOT_AVAILABLE and show in .calls
+    run = Run(client, wb, "Root > Acme")
     run.tree = {
         "Root > Acme": 1,
         "Root > Acme > India": 2,
@@ -32,7 +29,8 @@ def state():
         "Root > Acme > Europe > Berlin": 6,
     }
     run.tree_refreshed = True
-    return run
+    yield run
+    assert client.calls == [], "these rows must be decided without calling a tool"
 
 
 def row_result(run, sheet, row_no):
