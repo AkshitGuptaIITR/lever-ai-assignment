@@ -1,0 +1,4 @@
+# harness and golden from feat/agent-b @ 44bdab8, untracked (agents/agent_b copied at the same sha, untracked)
+[PASS] 01 a-first-run (230.92s)
+
+executed=1 passed=1 failed=0 skipped=0

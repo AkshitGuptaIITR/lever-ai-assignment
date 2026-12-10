@@ -1,0 +1,671 @@
+{
+  "agent": "agent_a",
+  "complete": true,
+  "counts": {
+    "created": 23,
+    "matched_existing": 14,
+    "rows": 54,
+    "skipped_with_reason": 17,
+    "unknown": 0
+  },
+  "counts_by_sheet": {
+    "Categories": {
+      "created": 5,
+      "matched_existing": 2,
+      "skipped_with_reason": 0,
+      "unknown": 0
+    },
+    "Entities": {
+      "created": 0,
+      "matched_existing": 1,
+      "skipped_with_reason": 2,
+      "unknown": 0
+    },
+    "Groups": {
+      "created": 2,
+      "matched_existing": 3,
+      "skipped_with_reason": 1,
+      "unknown": 0
+    },
+    "Locations": {
+      "created": 4,
+      "matched_existing": 2,
+      "skipped_with_reason": 3,
+      "unknown": 0
+    },
+    "Suppliers": {
+      "created": 2,
+      "matched_existing": 3,
+      "skipped_with_reason": 0,
+      "unknown": 0
+    },
+    "Users": {
+      "created": 10,
+      "matched_existing": 3,
+      "skipped_with_reason": 11,
+      "unknown": 0
+    }
+  },
+  "entity": "Root > Acme",
+  "exit_code": 0,
+  "finished_at": "2026-12-10T18:43:37Z",
+  "rows": [
+    {
+      "code": "GLPI_RIGHT_MISSING",
+      "glpi_id": null,
+      "key": "Root > Acme > India > Operations",
+      "notes": [],
+      "reason": "Entity 'Root > Acme > India > Operations' does not exist and the session profile has no right to create entity records.",
+      "resolve_hint": "An account with the right to create entities must create it; then run again.",
+      "row": 2,
+      "sheet": "Entities",
+      "status": "skipped_with_reason"
+    },
+    {
+      "code": "GLPI_RIGHT_MISSING",
+      "glpi_id": null,
+      "key": "Root > Acme > Europe > Munich",
+      "notes": [],
+      "reason": "Entity 'Root > Acme > Europe > Munich' does not exist and the session profile has no right to create entity records.",
+      "resolve_hint": "An account with the right to create entities must create it; then run again.",
+      "row": 3,
+      "sheet": "Entities",
+      "status": "skipped_with_reason"
+    },
+    {
+      "code": null,
+      "glpi_id": 4,
+      "key": "Root > Acme > India > Engineering",
+      "notes": [],
+      "reason": null,
+      "resolve_hint": null,
+      "row": 4,
+      "sheet": "Entities",
+      "status": "matched_existing"
+    },
+    {
+      "code": null,
+      "glpi_id": 4,
+      "key": "Root > Acme > India | Mumbai Office",
+      "notes": [],
+      "reason": null,
+      "resolve_hint": null,
+      "row": 2,
+      "sheet": "Locations",
+      "status": "matched_existing"
+    },
+    {
+      "code": null,
+      "glpi_id": 19,
+      "key": "Root > Acme > India > Engineering | Pune Lab",
+      "notes": [],
+      "reason": null,
+      "resolve_hint": null,
+      "row": 3,
+      "sheet": "Locations",
+      "status": "created"
+    },
+    {
+      "code": "MISSING_REQUIRED_FIELD",
+      "glpi_id": null,
+      "key": "Root > Acme > India | Hyderabad Hub",
+      "notes": [],
+      "reason": "Required field(s) blank in Locations row 4: Visible to child entities.",
+      "resolve_hint": "Fill in Visible to child entities in Locations row 4. A blank is never filled from another row, a default or a guess.",
+      "row": 4,
+      "sheet": "Locations",
+      "status": "skipped_with_reason"
+    },
+    {
+      "code": null,
+      "glpi_id": 20,
+      "key": "Root > Acme > India > Engineering | Floor 5 Lab",
+      "notes": [],
+      "reason": null,
+      "resolve_hint": null,
+      "row": 5,
+      "sheet": "Locations",
+      "status": "created"
+    },
+    {
+      "code": null,
+      "glpi_id": 21,
+      "key": "Root > Acme > India > Engineering | Floor 5 Lab > Server Room",
+      "notes": [],
+      "reason": null,
+      "resolve_hint": null,
+      "row": 6,
+      "sheet": "Locations",
+      "status": "created"
+    },
+    {
+      "code": "NOT_FOUND",
+      "glpi_id": null,
+      "key": "Root > Acme > Europe > Munich | Munich Office",
+      "notes": [],
+      "reason": "Entity 'Root > Acme > Europe > Munich' does not exist.",
+      "resolve_hint": "Entities row 3 would create it, but that row is skipped_with_reason (GLPI_RIGHT_MISSING). An account that can create entities must create it first.",
+      "row": 7,
+      "sheet": "Locations",
+      "status": "skipped_with_reason"
+    },
+    {
+      "code": null,
+      "glpi_id": 22,
+      "key": "Root > Acme > India | Kolkata Office",
+      "notes": [],
+      "reason": null,
+      "resolve_hint": null,
+      "row": 8,
+      "sheet": "Locations",
+      "status": "created"
+    },
+    {
+      "code": null,
+      "glpi_id": 6,
+      "key": "Root > Acme > India | Chennai Lab",
+      "notes": [],
+      "reason": null,
+      "resolve_hint": null,
+      "row": 9,
+      "sheet": "Locations",
+      "status": "matched_existing"
+    },
+    {
+      "code": "NOT_FOUND",
+      "glpi_id": null,
+      "key": "Root > Acme > India > Operations | Mumbai Office",
+      "notes": [],
+      "reason": "Entity 'Root > Acme > India > Operations' does not exist.",
+      "resolve_hint": "Entities row 2 would create it, but that row is skipped_with_reason (GLPI_RIGHT_MISSING). An account that can create entities must create it first.",
+      "row": 10,
+      "sheet": "Locations",
+      "status": "skipped_with_reason"
+    },
+    {
+      "code": null,
+      "glpi_id": 15,
+      "key": "Root > Acme > India | Support",
+      "notes": [],
+      "reason": null,
+      "resolve_hint": null,
+      "row": 2,
+      "sheet": "Groups",
+      "status": "created"
+    },
+    {
+      "code": null,
+      "glpi_id": 5,
+      "key": "Root > Acme > India > Engineering | Platform Team",
+      "notes": [],
+      "reason": null,
+      "resolve_hint": null,
+      "row": 3,
+      "sheet": "Groups",
+      "status": "matched_existing"
+    },
+    {
+      "code": null,
+      "glpi_id": 16,
+      "key": "Root > Acme > India > Engineering | Data Team",
+      "notes": [],
+      "reason": null,
+      "resolve_hint": null,
+      "row": 4,
+      "sheet": "Groups",
+      "status": "created"
+    },
+    {
+      "code": null,
+      "glpi_id": 4,
+      "key": "Root > Acme > India | Procurement India",
+      "notes": [],
+      "reason": null,
+      "resolve_hint": null,
+      "row": 5,
+      "sheet": "Groups",
+      "status": "matched_existing"
+    },
+    {
+      "code": "NOT_FOUND",
+      "glpi_id": null,
+      "key": "Root > Acme > India > Operations | Field Services",
+      "notes": [],
+      "reason": "Entity 'Root > Acme > India > Operations' does not exist.",
+      "resolve_hint": "Entities row 2 would create it, but that row is skipped_with_reason (GLPI_RIGHT_MISSING). An account that can create entities must create it first.",
+      "row": 6,
+      "sheet": "Groups",
+      "status": "skipped_with_reason"
+    },
+    {
+      "code": null,
+      "glpi_id": 1,
+      "key": "Root > Acme | IT Operations",
+      "notes": [],
+      "reason": null,
+      "resolve_hint": null,
+      "row": 7,
+      "sheet": "Groups",
+      "status": "matched_existing"
+    },
+    {
+      "code": null,
+      "glpi_id": 75,
+      "key": "neha.kapoor",
+      "notes": [],
+      "reason": null,
+      "resolve_hint": null,
+      "row": 2,
+      "sheet": "Users",
+      "status": "created"
+    },
+    {
+      "code": "GLPI_RIGHT_MISSING",
+      "glpi_id": null,
+      "key": "rajesh.menon",
+      "notes": [
+        "details: {\"profile\":\"Technician\",\"written\":false}"
+      ],
+      "reason": "onboarding cannot grant the profile 'Technician': GLPI would silently give the user Self-Service instead",
+      "resolve_hint": "an account that can grant Technician must create this user",
+      "row": 3,
+      "sheet": "Users",
+      "status": "skipped_with_reason"
+    },
+    {
+      "code": null,
+      "glpi_id": 76,
+      "key": "sunita.rao",
+      "notes": [],
+      "reason": null,
+      "resolve_hint": null,
+      "row": 4,
+      "sheet": "Users",
+      "status": "created"
+    },
+    {
+      "code": null,
+      "glpi_id": 77,
+      "key": "omar.khan",
+      "notes": [
+        "the first attempt's answer was lost; the user was found by lookup and is reported created"
+      ],
+      "reason": null,
+      "resolve_hint": null,
+      "row": 5,
+      "sheet": "Users",
+      "status": "created"
+    },
+    {
+      "code": null,
+      "glpi_id": 78,
+      "key": "lucas.brandt",
+      "notes": [],
+      "reason": null,
+      "resolve_hint": null,
+      "row": 6,
+      "sheet": "Users",
+      "status": "created"
+    },
+    {
+      "code": null,
+      "glpi_id": 18,
+      "key": "aditya.kulkarni",
+      "notes": [],
+      "reason": null,
+      "resolve_hint": null,
+      "row": 7,
+      "sheet": "Users",
+      "status": "matched_existing"
+    },
+    {
+      "code": null,
+      "glpi_id": 15,
+      "key": "meera.joshi",
+      "notes": [],
+      "reason": null,
+      "resolve_hint": null,
+      "row": 8,
+      "sheet": "Users",
+      "status": "matched_existing"
+    },
+    {
+      "code": "CONFLICT",
+      "glpi_id": null,
+      "key": "jonas.weber",
+      "notes": [
+        "details: {\"existing\":[{\"entity_id\":6,\"entity_path\":\"Root > Acme > Europe > Berlin\",\"profile\":\"Self-Service\",\"profile_id\":1,\"recursive\":false}],\"user_id\":31,\"written\":false}"
+      ],
+      "reason": "user 'jonas.weber' exists with a different authorization: [{'profile': 'Self-Service', 'profile_id': 1, 'entity_id': 6, 'entity_path': 'Root > Acme > Europe > Berlin', 'recursive': False}] (wanted Technician at Root > Acme > Europe > Berlin, recursive=False)",
+      "resolve_hint": "change the authorization in GLPI by hand, or correct the input; existing users are never updated",
+      "row": 9,
+      "sheet": "Users",
+      "status": "skipped_with_reason"
+    },
+    {
+      "code": "MISSING_REQUIRED_FIELD",
+      "glpi_id": null,
+      "key": "neha.kapoor",
+      "notes": [
+        "Same key as Users row(s) 2; fixing the blank would make it a duplicate or a conflict."
+      ],
+      "reason": "Required field(s) blank in Users row 10: Profile.",
+      "resolve_hint": "Fill in Profile in Users row 10. A blank is never filled from another row, a default or a guess.",
+      "row": 10,
+      "sheet": "Users",
+      "status": "skipped_with_reason"
+    },
+    {
+      "code": "NOT_FOUND",
+      "glpi_id": null,
+      "key": "harish.babu",
+      "notes": [],
+      "reason": "Entity path 'Root > Acme > India > Eng' does not exist.",
+      "resolve_hint": "Did you mean 'Root > Acme > India > Engineering'? Correct the cell; the agent does not guess.",
+      "row": 11,
+      "sheet": "Users",
+      "status": "skipped_with_reason"
+    },
+    {
+      "code": "NOT_FOUND",
+      "glpi_id": null,
+      "key": "zara.ahmed",
+      "notes": [],
+      "reason": "Entity 'Root > Acme > India > Operations' does not exist.",
+      "resolve_hint": "Entities row 2 would create it, but that row is skipped_with_reason (GLPI_RIGHT_MISSING). An account that can create entities must create it first.",
+      "row": 12,
+      "sheet": "Users",
+      "status": "skipped_with_reason"
+    },
+    {
+      "code": "NOT_FOUND",
+      "glpi_id": null,
+      "key": "pranav.desai",
+      "notes": [],
+      "reason": "Entity 'Root > Acme > India > Operations' does not exist.",
+      "resolve_hint": "Entities row 2 would create it, but that row is skipped_with_reason (GLPI_RIGHT_MISSING). An account that can create entities must create it first.",
+      "row": 13,
+      "sheet": "Users",
+      "status": "skipped_with_reason"
+    },
+    {
+      "code": "NOT_FOUND",
+      "glpi_id": null,
+      "key": "elena.novak",
+      "notes": [],
+      "reason": "Entity 'Root > Acme > Europe > Munich' does not exist.",
+      "resolve_hint": "Entities row 3 would create it, but that row is skipped_with_reason (GLPI_RIGHT_MISSING). An account that can create entities must create it first.",
+      "row": 14,
+      "sheet": "Users",
+      "status": "skipped_with_reason"
+    },
+    {
+      "code": "NOT_FOUND",
+      "glpi_id": null,
+      "key": "tom.becker",
+      "notes": [],
+      "reason": "Entity 'Root > Acme > Europe > Munich' does not exist.",
+      "resolve_hint": "Entities row 3 would create it, but that row is skipped_with_reason (GLPI_RIGHT_MISSING). An account that can create entities must create it first.",
+      "row": 15,
+      "sheet": "Users",
+      "status": "skipped_with_reason"
+    },
+    {
+      "code": null,
+      "glpi_id": 79,
+      "key": "ritu.saxena",
+      "notes": [],
+      "reason": null,
+      "resolve_hint": null,
+      "row": 16,
+      "sheet": "Users",
+      "status": "created"
+    },
+    {
+      "code": null,
+      "glpi_id": 80,
+      "key": "gaurav.malhotra",
+      "notes": [],
+      "reason": null,
+      "resolve_hint": null,
+      "row": 17,
+      "sheet": "Users",
+      "status": "created"
+    },
+    {
+      "code": null,
+      "glpi_id": 81,
+      "key": "anjali.bhat",
+      "notes": [],
+      "reason": null,
+      "resolve_hint": null,
+      "row": 18,
+      "sheet": "Users",
+      "status": "created"
+    },
+    {
+      "code": null,
+      "glpi_id": 82,
+      "key": "kiran.naidu",
+      "notes": [],
+      "reason": null,
+      "resolve_hint": null,
+      "row": 19,
+      "sheet": "Users",
+      "status": "created"
+    },
+    {
+      "code": "GLPI_RIGHT_MISSING",
+      "glpi_id": null,
+      "key": "sameer.qureshi",
+      "notes": [
+        "details: {\"profile\":\"Technician\",\"written\":false}"
+      ],
+      "reason": "onboarding cannot grant the profile 'Technician': GLPI would silently give the user Self-Service instead",
+      "resolve_hint": "an account that can grant Technician must create this user",
+      "row": 20,
+      "sheet": "Users",
+      "status": "skipped_with_reason"
+    },
+    {
+      "code": null,
+      "glpi_id": 83,
+      "key": "maya.iyer",
+      "notes": [],
+      "reason": null,
+      "resolve_hint": null,
+      "row": 21,
+      "sheet": "Users",
+      "status": "created"
+    },
+    {
+      "code": "GLPI_RIGHT_MISSING",
+      "glpi_id": null,
+      "key": "felix.braun",
+      "notes": [
+        "details: {\"profile\":\"Technician\",\"written\":false}"
+      ],
+      "reason": "onboarding cannot grant the profile 'Technician': GLPI would silently give the user Self-Service instead",
+      "resolve_hint": "an account that can grant Technician must create this user",
+      "row": 22,
+      "sheet": "Users",
+      "status": "skipped_with_reason"
+    },
+    {
+      "code": "MISSING_REQUIRED_FIELD",
+      "glpi_id": null,
+      "key": "nandini.rao",
+      "notes": [],
+      "reason": "Required field(s) blank in Users row 23: Visible to child entities.",
+      "resolve_hint": "Fill in Visible to child entities in Users row 23. A blank is never filled from another row, a default or a guess.",
+      "row": 23,
+      "sheet": "Users",
+      "status": "skipped_with_reason"
+    },
+    {
+      "code": null,
+      "glpi_id": 8,
+      "key": "arjun.mehta",
+      "notes": [],
+      "reason": null,
+      "resolve_hint": null,
+      "row": 24,
+      "sheet": "Users",
+      "status": "matched_existing"
+    },
+    {
+      "code": null,
+      "glpi_id": 84,
+      "key": "deepa.menon",
+      "notes": [],
+      "reason": null,
+      "resolve_hint": null,
+      "row": 25,
+      "sheet": "Users",
+      "status": "created"
+    },
+    {
+      "code": null,
+      "glpi_id": 1,
+      "key": "Root > Acme | Dell India Pvt Ltd",
+      "notes": [],
+      "reason": null,
+      "resolve_hint": null,
+      "row": 2,
+      "sheet": "Suppliers",
+      "status": "matched_existing"
+    },
+    {
+      "code": null,
+      "glpi_id": 4,
+      "key": "Root > Acme > India | Redington Distribution",
+      "notes": [
+        "blank type in the input; GLPI keeps 2",
+        "blank phone in the input; GLPI keeps '+91 44 4224 3353'"
+      ],
+      "reason": null,
+      "resolve_hint": null,
+      "row": 3,
+      "sheet": "Suppliers",
+      "status": "matched_existing"
+    },
+    {
+      "code": null,
+      "glpi_id": 13,
+      "key": "Root > Acme > India | Sify Technologies",
+      "notes": [],
+      "reason": null,
+      "resolve_hint": null,
+      "row": 4,
+      "sheet": "Suppliers",
+      "status": "created"
+    },
+    {
+      "code": null,
+      "glpi_id": 6,
+      "key": "Root > Acme > Europe | Bechtle AG",
+      "notes": [
+        "blank type in the input; GLPI keeps 4",
+        "blank phone in the input; GLPI keeps '+49 7132 981 0'"
+      ],
+      "reason": null,
+      "resolve_hint": null,
+      "row": 5,
+      "sheet": "Suppliers",
+      "status": "matched_existing"
+    },
+    {
+      "code": null,
+      "glpi_id": 14,
+      "key": "Root > Acme > Europe | Cancom SE",
+      "notes": [],
+      "reason": null,
+      "resolve_hint": null,
+      "row": 6,
+      "sheet": "Suppliers",
+      "status": "created"
+    },
+    {
+      "code": null,
+      "glpi_id": 17,
+      "key": "Root > Acme | Hardware > Monitors",
+      "notes": [],
+      "reason": null,
+      "resolve_hint": null,
+      "row": 2,
+      "sheet": "Categories",
+      "status": "created"
+    },
+    {
+      "code": null,
+      "glpi_id": 7,
+      "key": "Root > Acme | Network",
+      "notes": [],
+      "reason": null,
+      "resolve_hint": null,
+      "row": 3,
+      "sheet": "Categories",
+      "status": "matched_existing"
+    },
+    {
+      "code": null,
+      "glpi_id": 18,
+      "key": "Root > Acme | Security",
+      "notes": [],
+      "reason": null,
+      "resolve_hint": null,
+      "row": 4,
+      "sheet": "Categories",
+      "status": "created"
+    },
+    {
+      "code": null,
+      "glpi_id": 19,
+      "key": "Root > Acme | Security > Phishing",
+      "notes": [],
+      "reason": null,
+      "resolve_hint": null,
+      "row": 5,
+      "sheet": "Categories",
+      "status": "created"
+    },
+    {
+      "code": null,
+      "glpi_id": 20,
+      "key": "Root > Acme | Network > VPN",
+      "notes": [],
+      "reason": null,
+      "resolve_hint": null,
+      "row": 6,
+      "sheet": "Categories",
+      "status": "created"
+    },
+    {
+      "code": null,
+      "glpi_id": 2,
+      "key": "Root > Acme | Hardware > Laptop",
+      "notes": [],
+      "reason": null,
+      "resolve_hint": null,
+      "row": 7,
+      "sheet": "Categories",
+      "status": "matched_existing"
+    },
+    {
+      "code": null,
+      "glpi_id": 21,
+      "key": "Root > Acme > India | Payroll query",
+      "notes": [],
+      "reason": null,
+      "resolve_hint": null,
+      "row": 8,
+      "sheet": "Categories",
+      "status": "created"
+    }
+  ],
+  "run_id": "a-20261210T183955Z",
+  "started_at": "2026-12-10T18:39:55Z",
+  "workbook": "workbook.xlsx",
+  "workbook_sha256": "73a80915a1a3c19ac55742f87cab8197f02abeb1a3de729d47c9ded6d12a9347",
+  "writes": 23
+}

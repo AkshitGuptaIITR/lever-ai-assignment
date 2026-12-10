@@ -129,7 +129,7 @@ tests/agent_a/test_workbook.py::test_a_missing_file_is_a_workbook_error PASSED [
 =================================== PASSES ====================================
 ___________________ test_exit_3_for_an_unreadable_workbook ____________________
 ---------------------------- Captured stderr call -----------------------------
-agent-a: cannot read workbook 'C:\\Users\\Asus\\AppData\\Local\\Temp\\pytest-of-Asus\\pytest-92\\test_exit_3_for_an_unreadable_0\\bad.xlsx': BadZipFile: File is not a zip file
+agent-a: cannot read workbook 'C:\\Users\\Asus\\AppData\\Local\\Temp\\pytest-of-Asus\\pytest-107\\test_exit_3_for_an_unreadable_0\\bad.xlsx': BadZipFile: File is not a zip file
 ________ test_exit_3_when_the_session_entity_is_not_the_configured_one ________
 ---------------------------- Captured stderr call -----------------------------
 agent-a: session entity 'Root > Acme' is not the configured entity 'Root > Acme > Europe'
@@ -262,4 +262,4 @@ PASSED tests/agent_a/test_workbook.py::test_a_missing_column_is_a_workbook_error
 PASSED tests/agent_a/test_workbook.py::test_a_duplicate_column_is_a_workbook_error
 PASSED tests/agent_a/test_workbook.py::test_a_file_that_is_not_a_workbook_is_a_workbook_error
 PASSED tests/agent_a/test_workbook.py::test_a_missing_file_is_a_workbook_error
-============================= 119 passed in 7.04s =============================
+============================= 119 passed in 8.68s =============================
