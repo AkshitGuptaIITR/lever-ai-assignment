@@ -186,7 +186,31 @@ Profile 9's rights are the same as the built-in Admin profile (3).
   - **Unverified, check live:**
     1. Does `PUT /Computer/:id` as inventory.bot accept a `states_id` or `locations_id` the bot cannot read?
     2. What does `expand_dropdowns` return for ENG-LT-033's out-of-scope location?
-- **Probably, unverified:** `onboarding.bot` can give new users the Self-Service (1), Technician (6) and Admin (3) profiles. All three are bitwise subsets of profile 9, and GLPI only lets a user grant profiles up to its own. Check this live, especially `maya.iyer` as Admin at Acme.
+- **Checked live (T6, 2026-12-10), and the guess was half wrong:** `onboarding.bot` can give new users Self-Service (1) and Admin (3) (so `maya.iyer` as Admin at Acme works), but **not Technician (6)**. GLPI answers success and silently gives Self-Service. The rights comparison ("bitwise subsets of profile 9") did not predict it. See "Live checks T1-T10" below.
+
+## Live checks T1-T10 (2026-12-10)
+
+Run by the MCP teammate on branch `feat/mcp-server` @ `b7c5c98`, and rerun by the Lead from a clean clone of that commit on the default seed (proxy seed fingerprint `4c388ec9`). Both runs use the same command and give the same ten verdicts; every scratch record was removed afterwards.
+
+```
+uv run python -m mcp_server.live_checks --all > test-output/live-checks.txt 2>&1        (teammate, committed on the branch)
+uv run python -m mcp_server.live_checks --all > live.txt 2>&1                           (Lead; saved as test-output/live-checks-lead-rerun.txt)
+```
+
+| # | Verdict | What was observed |
+|---|---|---|
+| T1 | **FAIL** | inventory.bot cannot prove a location is in scope. `GET /Location` and `GET /Location/12` return 403. `PUT locations_id` is stored as sent for 10 (in scope), 12 (Berlin Office, out of scope) and 99999 (nonexistent). The search options expose the computer's own entity (option 80) and the location name (option 3), but nothing exposes the location's entity. **Fail closed:** contract §8.1 picks the "T1 fails" column. A GLPI flaw for `REPORT.md`. |
+| T2 | PASS | inventory.bot can write `states_id` and `locations_id` ids it cannot read. |
+| T3 | PASS | `changeActiveEntities` without `is_recursive` gives a **non-recursive** scope. The backend always sends it explicitly. |
+| T4 | PASS | The default page is **15** rows, not 50 (`206`, `Content-Range 0-14/33`); `range=0-99` returns everything. Paging follows `Content-Range`. |
+| T5 | PASS | Ticket content is stored and listed unchanged (no HTML encoding). The markers are hex anyway. |
+| T6 | **FAIL** | onboarding.bot **cannot grant Technician**. One `POST /User` with `_profiles_id`, `_entities_id`, `_is_recursive` grants Self-Service and Admin. For Technician (profile 6) GLPI answers **success** and **silently** gives the user the default profile (Self-Service, profile 1) at the requested entity. A separate `POST /Profile_User` for profile 6 is refused (`ERROR_GLPI_ADD`, "You don't have permission"). Comparing the integer rights does not predict this: profile 6's rights are a bit-subset of the bot's profile 9. Only a readback shows it. A GLPI flaw for `REPORT.md`. |
+| T7 | PASS | `getFullSession` exposes the integer rights, so `can_create` derives from `right & 4`: onboarding `{entity: false, location, group, user, supplier, category: true}`; inventory `{entity, location, group, supplier, category: false, user: true}`. inventory.bot's user right (1055) includes CREATE, although no inventory tool creates users. |
+| T8 | PASS | As inventory.bot, `expand_dropdowns` returns names for states 1-4 (Certified 2026-Q4, In use, In repair, Retired) and locations 9, 10 and 12 (Floor 3 Lab, Floor 4 Lab, Berlin Office). |
+| T9 | PASS | One `POST /User` with `_profiles_id`, `_entities_id`, `_is_recursive` creates the authorization. A user with no authorization is listed under Root (recursive) but **not** under Acme or Engineering. |
+| T10 | PASS | inventory.bot can `POST /ITILFollowup` (`itemtype: Ticket`, `items_id`, `content`) and list it under `GET /Ticket/{id}/ITILFollowup`. |
+
+**Handling of T6 (Lead decision, 2026-12-10; the user may overrule it).** The workbook's Users sheet has 5 Technician rows (r3, r9, r13, r20, r22). `ensure_user` keeps an explicit per-role list of profiles it cannot grant, and for a login that does not exist it refuses a Technician create with `GLPI_RIGHT_MISSING` **before any write**. A readback mismatch for any other profile is `CONFLICT` with `details.written: true`. Why not "create, read back, then refuse" (the first idea): the refusal would leave a user with the wrong profile behind, which contradicts "a refusal writes nothing" (contract §3). Effect on the expected outcome: r9 stays `CONFLICT` (D5) and r13 stays `NOT_FOUND` (Operations); **r3, r20 and r22 change from created to skipped (`GLPI_RIGHT_MISSING`)**. See the corrected table below.
 
 ## Agent A: `workbook.xlsx`
 
@@ -245,11 +269,11 @@ Groups r7 "IT Operations" in `Root > Acme` is **not** dependent; it only shares 
 | Entities (3) | none | r4 Engineering (4) | r2 Operations, r3 Munich: no right to create entities. An account with that right must create them. |
 | Locations (9) | r3 Pune Lab (Engineering), r5 Floor 5 Lab, r6 Server Room (after r5), r8 Kolkata Office | r2 Mumbai Office (4), r9 Chennai Lab (6) | r4 missing Visible* (D6); r7 Munich; r10 Operations |
 | Groups (6) | r2 Support (India), r4 Data Team | r3 Platform Team (5), r5 Procurement India (4), r7 IT Operations (1) | r6 Operations |
-| Users (24) | r2 neha.kapoor, r3 rajesh.menon, r4 sunita.rao, r5 omar.khan, r6 lucas.brandt, r16 ritu.saxena, r17 gaurav.malhotra, r18 anjali.bhat, r19 kiran.naidu, r20 sameer.qureshi, r21 maya.iyer (Admin), r22 felix.braun, r25 deepa.menon | r7 aditya.kulkarni (18), r8 meera.joshi (15), r24 arjun.mehta (8) | r9 profile conflict (D5); r10 missing Profile* (duplicates r2); r11 entity path not found; r12, r13 Operations; r14, r15 Munich; r23 missing Visible* |
+| Users (24) | r2 neha.kapoor, r4 sunita.rao, r5 omar.khan, r6 lucas.brandt, r16 ritu.saxena, r17 gaurav.malhotra, r18 anjali.bhat, r19 kiran.naidu, r21 maya.iyer (Admin), r25 deepa.menon | r7 aditya.kulkarni (18), r8 meera.joshi (15), r24 arjun.mehta (8) | r3 rajesh.menon, r20 sameer.qureshi, r22 felix.braun: Technician, `GLPI_RIGHT_MISSING` (T6, v3.1); r9 profile conflict (D5); r10 missing Profile* (duplicates r2); r11 entity path not found (`NOT_FOUND`, hint names `India > Engineering`); r12, r13 Operations; r14, r15 Munich; r23 missing Visible* |
 | Suppliers (5) | r4 Sify Technologies (type 3), r6 Cancom SE (type 4) | r2 Dell (1), r3 Redington (4; seed phone kept), r5 Bechtle (6; seed phone kept) | none |
 | Categories (7) | r2 Monitors (under Hardware), r4 Security, r5 Phishing (after r4), r6 VPN (under Network), r8 Payroll query (India) | r3 Network (7), r7 Laptop (2) | none |
 
-**Totals:** 26 created, 14 matched and 14 skipped, which makes 54 rows. On a second run, every "created" row becomes "matched existing" and nothing else changes.
+**Totals (v3.1, after T6):** 23 created, 14 matched and 17 skipped, which makes 54 rows. (Before T6 this read 26 / 14 / 14: the three Technician users r3, r20 and r22 were expected to be created.) On a second run, every "created" row becomes "matched existing" and nothing else changes; the three Technician rows are refused again with no write.
 
 ## Agent B: `inventory.csv`
 

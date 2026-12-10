@@ -1,0 +1,272 @@
+============================= test session starts =============================
+platform win32 -- Python 3.11.8, pytest-9.2.0, pluggy-1.7.0 -- d:\Software Development\assignment-pack\.venv\Scripts\python.exe
+cachedir: .pytest_cache
+rootdir: D:\Software Development\assignment-pack
+configfile: pytest.ini
+plugins: anyio-4.16.0
+collecting ... collected 128 items / 4 deselected / 124 selected
+
+tests/common/test_jsonio.py::test_canonical_json_sorts_keys_and_uses_compact_separators PASSED [  0%]
+tests/common/test_jsonio.py::test_canonical_json_is_independent_of_insertion_order PASSED [  1%]
+tests/common/test_jsonio.py::test_canonical_json_keeps_unicode_as_utf8_not_escapes PASSED [  2%]
+tests/common/test_jsonio.py::test_sha256_known_vector PASSED             [  3%]
+tests/common/test_jsonio.py::test_sha256_of_json_matches_hash_of_canonical_text PASSED [  4%]
+tests/common/test_jsonio.py::test_sha256_file PASSED                     [  4%]
+tests/common/test_jsonio.py::test_atomic_write_creates_parent_folders_and_leaves_no_temp_file PASSED [  5%]
+tests/common/test_jsonio.py::test_atomic_write_replaces_existing_content PASSED [  6%]
+tests/common/test_jsonio.py::test_atomic_write_of_unserialisable_object_leaves_the_old_file_untouched PASSED [  7%]
+tests/common/test_jsonio.py::test_atomic_write_removes_its_temp_file_when_the_replace_is_interrupted PASSED [  8%]
+tests/common/test_transcript.py::test_line_shape_and_sequence PASSED     [  8%]
+tests/common/test_transcript.py::test_each_line_is_on_disk_before_the_writer_is_closed PASSED [  9%]
+tests/common/test_transcript.py::test_unknown_event_and_reserved_fields_are_rejected PASSED [ 10%]
+tests/common/test_transcript.py::test_secrets_are_masked_in_values_keys_and_nested_containers PASSED [ 11%]
+tests/common/test_transcript.py::test_secret_that_only_appears_after_stringifying_an_object_is_masked PASSED [ 12%]
+tests/common/test_transcript.py::test_very_short_secrets_are_ignored_rather_than_mangling_every_line PASSED [ 12%]
+tests/common/test_transcript.py::test_mask_without_secrets_returns_the_input_unchanged PASSED [ 13%]
+tests/common/test_transcript.py::test_secret_values_reads_the_env_and_the_env_file_but_only_secret_keys PASSED [ 14%]
+tests/common/test_transcript.py::test_secret_values_with_no_env_file_does_not_fail PASSED [ 15%]
+tests/common/test_transcript.py::test_reader_drops_a_torn_last_line_and_says_so PASSED [ 16%]
+tests/common/test_transcript.py::test_reader_reports_a_bad_line_in_the_middle_without_failing PASSED [ 16%]
+tests/common/test_transcript.py::test_reader_on_a_missing_file_is_empty PASSED [ 17%]
+tests/common/test_transcript.py::test_resume_appends_to_the_same_file_and_carries_seq_on PASSED [ 18%]
+tests/common/test_transcript.py::test_resume_after_a_torn_write_cuts_the_fragment_and_records_the_repair PASSED [ 19%]
+tests/mcp/unit/test_backend.py::test_classify_every_response_shape[response0-Kind.OK-ok] PASSED [ 20%]
+tests/mcp/unit/test_backend.py::test_classify_every_response_shape[response1-Kind.OK-ok] PASSED [ 20%]
+tests/mcp/unit/test_backend.py::test_classify_every_response_shape[response2-Kind.NOT_FORWARDED-injected_502] PASSED [ 21%]
+tests/mcp/unit/test_backend.py::test_classify_every_response_shape[response3-Kind.LOST-injected_timeout] PASSED [ 22%]
+tests/mcp/unit/test_backend.py::test_classify_every_response_shape[response4-Kind.LOST-upstream_timeout] PASSED [ 23%]
+tests/mcp/unit/test_backend.py::test_classify_every_response_shape[response5-Kind.LOST-upstream_unreachable] PASSED [ 24%]
+tests/mcp/unit/test_backend.py::test_classify_every_response_shape[response6-Kind.EXPIRED-expired_proxy_401] PASSED [ 25%]
+tests/mcp/unit/test_backend.py::test_classify_every_response_shape[response7-Kind.EXPIRED-expired_glpi_401] PASSED [ 25%]
+tests/mcp/unit/test_backend.py::test_classify_every_response_shape[response8-Kind.LOST-glpi_5xx] PASSED [ 26%]
+tests/mcp/unit/test_backend.py::test_classify_every_response_shape[response9-Kind.LOST-glpi_5xx] PASSED [ 27%]
+tests/mcp/unit/test_backend.py::test_classify_every_response_shape[response10-Kind.GLPI_ERROR-glpi_error] PASSED [ 28%]
+tests/mcp/unit/test_backend.py::test_classify_every_response_shape[response11-Kind.GLPI_ERROR-glpi_error] PASSED [ 29%]
+tests/mcp/unit/test_backend.py::test_classify_every_response_shape[response12-Kind.GLPI_ERROR-http_400] PASSED [ 29%]
+tests/mcp/unit/test_backend.py::test_open_logs_the_seed_fingerprint_and_inits_a_session PASSED [ 30%]
+tests/mcp/unit/test_backend.py::test_open_with_bad_credentials_is_SESSION_FAILED PASSED [ 31%]
+tests/mcp/unit/test_backend.py::test_scope_is_cached_so_the_second_call_sends_no_changeActiveEntities PASSED [ 32%]
+tests/mcp/unit/test_backend.py::test_scope_cache_is_cleared_by_a_reinit PASSED [ 33%]
+tests/mcp/unit/test_backend.py::test_changeActiveEntities_is_retried_on_a_dropped_answer_and_never_unknown_or_counted PASSED [ 33%]
+tests/mcp/unit/test_backend.py::test_read_retries_injected_502_with_backoff_then_succeeds PASSED [ 34%]
+tests/mcp/unit/test_backend.py::test_read_gives_up_after_four_attempts_with_UPSTREAM_UNAVAILABLE PASSED [ 35%]
+tests/mcp/unit/test_backend.py::test_paging_follows_content_range_to_the_end PASSED [ 36%]
+tests/mcp/unit/test_backend.py::test_session_expiring_mid_listing_restarts_the_listing_and_returns_every_row PASSED [ 37%]
+tests/mcp/unit/test_backend.py::test_empty_list_is_verified_only_after_a_live_session_and_the_right_scope PASSED [ 37%]
+tests/mcp/unit/test_backend.py::test_empty_answer_from_an_expired_session_is_never_reported_as_none PASSED [ 38%]
+tests/mcp/unit/test_backend.py::test_empty_after_expiry_is_verified_on_the_new_session PASSED [ 39%]
+tests/mcp/unit/test_backend.py::test_empty_with_the_wrong_active_entity_is_retried_not_reported PASSED [ 40%]
+tests/mcp/unit/test_backend.py::test_unverifiable_empty_is_UPSTREAM_UNAVAILABLE_not_an_empty_list PASSED [ 41%]
+tests/mcp/unit/test_backend.py::test_get_item_returns_none_only_on_404_and_treats_empty_as_expiry PASSED [ 41%]
+tests/mcp/unit/test_backend.py::test_a_right_missing_answer_is_GLPI_RIGHT_MISSING PASSED [ 42%]
+tests/mcp/unit/test_backend.py::test_at_most_two_reinits_per_call PASSED [ 43%]
+tests/mcp/unit/test_backend.py::test_create_applied_returns_the_new_id_and_counts_one_forwarded_write PASSED [ 44%]
+tests/mcp/unit/test_backend.py::test_injected_502_on_a_write_is_retried_and_not_counted PASSED [ 45%]
+tests/mcp/unit/test_backend.py::test_write_never_forwarded_four_times_is_NotApplied_UPSTREAM_UNAVAILABLE PASSED [ 45%]
+tests/mcp/unit/test_backend.py::test_dropped_write_is_Unknown_not_failed_and_is_never_retried PASSED [ 46%]
+tests/mcp/unit/test_backend.py::test_write_with_an_expired_token_reinits_restores_scope_and_retries PASSED [ 47%]
+tests/mcp/unit/test_backend.py::test_glpi_rejecting_a_write_is_NotApplied_with_the_glpi_code PASSED [ 48%]
+tests/mcp/unit/test_backend.py::test_right_missing_on_a_write_is_NotApplied_GLPI_RIGHT_MISSING PASSED [ 49%]
+tests/mcp/unit/test_backend.py::test_update_false_in_the_answer_is_not_reported_as_applied PASSED [ 50%]
+tests/mcp/unit/test_backend.py::test_budget_write_sent_flag_follows_what_was_provably_sent PASSED [ 50%]
+tests/mcp/unit/test_backend.py::test_server_log_holds_no_token_and_no_body PASSED [ 51%]
+tests/mcp/unit/test_backend.py::test_whoami_reports_integer_rights_and_the_write_count PASSED [ 52%]
+tests/mcp/unit/test_backend.py::test_entity_tree_builds_nodes_and_caches PASSED [ 53%]
+tests/mcp/unit/test_backend.py::test_entity_tree_falls_back_to_the_default_scope_when_all_entities_cannot_be_made_active PASSED [ 54%]
+tests/mcp/unit/test_backend.py::test_root_mapping_only_touches_the_first_segment PASSED [ 54%]
+tests/mcp/unit/test_backend.py::test_subtree_check_is_exact_segments[Root > Acme > India > Engineering-True] PASSED [ 55%]
+tests/mcp/unit/test_backend.py::test_subtree_check_is_exact_segments[Root > Acme > India > Engineering > Floor-True] PASSED [ 56%]
+tests/mcp/unit/test_backend.py::test_subtree_check_is_exact_segments[Root > Acme > India-False] PASSED [ 57%]
+tests/mcp/unit/test_backend.py::test_subtree_check_is_exact_segments[Root > Acme > Europe-False] PASSED [ 58%]
+tests/mcp/unit/test_backend.py::test_subtree_check_is_exact_segments[Root > Acme > India > Engineering2-False] PASSED [ 58%]
+tests/mcp/unit/test_backend.py::test_subtree_check_is_exact_segments[root > acme > india > engineering-False] PASSED [ 59%]
+tests/mcp/unit/test_backend.py::test_subtree_check_is_exact_segments[  Root > Acme > India > Engineering  -True] PASSED [ 60%]
+tests/mcp/unit/test_backend.py::test_out_of_scope_is_refused_by_pure_string_work PASSED [ 61%]
+tests/mcp/unit/test_backend.py::test_directory_resolves_exactly_refreshes_once_and_names_candidates_without_using_them PASSED [ 62%]
+tests/mcp/unit/test_client.py::test_fake_client_logs_calls_and_answers_fixed_function_and_sequence_handlers PASSED [ 62%]
+tests/mcp/unit/test_client.py::test_fake_client_answers_TOOL_NOT_AVAILABLE_for_a_tool_without_a_handler PASSED [ 63%]
+tests/mcp/unit/test_client.py::test_fake_client_does_not_let_a_caller_mutate_its_fixed_answers PASSED [ 64%]
+tests/mcp/unit/test_client.py::test_fake_client_rejects_a_handler_that_is_not_an_envelope PASSED [ 65%]
+tests/mcp/unit/test_client.py::test_fake_client_lets_a_simulated_kill_pass_through PASSED [ 66%]
+tests/mcp/unit/test_client.py::test_envelope_builders_have_the_section_3_shapes PASSED [ 66%]
+tests/mcp/unit/test_client.py::test_there_is_one_fixture_file_per_tool_and_every_variant_is_a_valid_envelope PASSED [ 67%]
+tests/mcp/unit/test_client.py::test_every_write_tool_fixture_covers_ok_a_refusal_and_unknown PASSED [ 68%]
+tests/mcp/unit/test_client.py::test_every_list_fixture_reports_total_and_empty_verified_and_session_info_has_six_can_create_keys PASSED [ 69%]
+tests/mcp/unit/test_client.py::test_client_lists_exactly_the_role_map_and_returns_envelopes PASSED [ 70%]
+tests/mcp/unit/test_client.py::test_client_returns_TOOL_NOT_AVAILABLE_not_an_exception_for_a_tool_outside_the_role PASSED [ 70%]
+tests/mcp/unit/test_client.py::test_client_timeout_on_a_write_tool_is_unknown_and_on_a_read_tool_is_UPSTREAM_UNAVAILABLE PASSED [ 71%]
+tests/mcp/unit/test_client.py::test_client_after_close_answers_with_envelopes_and_close_is_idempotent PASSED [ 72%]
+tests/mcp/unit/test_client.py::test_client_passes_arguments_through_the_wrapper PASSED [ 73%]
+tests/mcp/unit/test_client.py::test_connect_refuses_an_unknown_role_before_starting_anything PASSED [ 74%]
+tests/mcp/unit/test_skeleton.py::test_registration_lists_exactly_the_role_map[onboarding] PASSED [ 75%]
+tests/mcp/unit/test_skeleton.py::test_registration_lists_exactly_the_role_map[inventory] PASSED [ 75%]
+tests/mcp/unit/test_skeleton.py::test_registration_inventory_cannot_call_ensure_user PASSED [ 76%]
+tests/mcp/unit/test_skeleton.py::test_registration_onboarding_cannot_call_update_computer PASSED [ 77%]
+tests/mcp/unit/test_skeleton.py::test_registration_unknown_tool_name_is_our_envelope_not_the_sdks PASSED [ 78%]
+tests/mcp/unit/test_skeleton.py::test_registration_unknown_role_stops_startup PASSED [ 79%]
+tests/mcp/unit/test_skeleton.py::test_main_exits_2_for_an_unknown_role PASSED [ 79%]
+tests/mcp/unit/test_skeleton.py::test_role_map_is_consistent_with_the_registry PASSED [ 80%]
+tests/mcp/unit/test_skeleton.py::test_every_role_that_can_write_can_also_read_back_through_the_paired_tool PASSED [ 81%]
+tests/mcp/unit/test_skeleton.py::test_version_endpoint_returns_the_git_commit PASSED [ 82%]
+tests/mcp/unit/test_skeleton.py::test_version_outside_a_git_checkout_is_null_not_invented PASSED [ 83%]
+tests/mcp/unit/test_skeleton.py::test_wrapper_missing_required_is_MISSING_REQUIRED_FIELD PASSED [ 83%]
+tests/mcp/unit/test_skeleton.py::test_wrapper_blank_required_is_MISSING_REQUIRED_FIELD_and_reported_before_a_type_error PASSED [ 84%]
+tests/mcp/unit/test_skeleton.py::test_wrapper_wrong_type_unknown_value_and_unknown_argument_are_INVALID_VALUE PASSED [ 85%]
+tests/mcp/unit/test_skeleton.py::test_wrapper_treats_null_and_blank_optional_arguments_as_omitted PASSED [ 86%]
+tests/mcp/unit/test_skeleton.py::test_wrapper_turns_an_exception_into_INTERNAL_without_leaking_it PASSED [ 87%]
+tests/mcp/unit/test_skeleton.py::test_wrapper_rejects_a_malformed_envelope PASSED [ 87%]
+tests/mcp/unit/test_skeleton.py::test_wrapper_budget_before_a_write_is_UPSTREAM_UNAVAILABLE PASSED [ 88%]
+tests/mcp/unit/test_skeleton.py::test_wrapper_budget_after_a_write_is_unknown_not_failed PASSED [ 89%]
+tests/mcp/unit/test_skeleton.py::test_wrapper_serialises_calls_under_one_lock PASSED [ 90%]
+tests/mcp/unit/test_skeleton.py::test_config_defaults_and_bad_numbers PASSED [ 91%]
+tests/mcp/unit/test_skeleton.py::test_credentials_read_only_the_roles_own_token_and_never_repr_it PASSED [ 91%]
+tests/mcp/unit/test_skeleton.py::test_server_log_masks_credential_values PASSED [ 92%]
+tests/mcp/unit/test_skeleton.py::test_server_log_refuses_an_unknown_event PASSED [ 93%]
+tests/mcp/unit/test_startup.py::test_startup_resolves_the_entity_sets_the_scope_and_logs_the_seed_fingerprint PASSED [ 94%]
+tests/mcp/unit/test_startup.py::test_startup_with_an_entity_that_does_not_exist_fails_closed PASSED [ 95%]
+tests/mcp/unit/test_startup.py::test_the_server_does_not_start_when_startup_fails PASSED [ 95%]
+tests/mcp/unit/test_startup.py::test_the_lifespan_opens_the_session_and_kills_it_on_shutdown PASSED [ 96%]
+tests/mcp/unit/test_startup.py::test_a_backend_error_inside_a_tool_becomes_a_structured_refusal PASSED [ 97%]
+tests/mcp/unit/test_startup.py::test_an_out_of_scope_entity_is_refused_with_zero_glpi_calls PASSED [ 98%]
+tests/mcp/unit/test_startup.py::test_a_nonexistent_entity_names_the_likely_fix_in_the_hint_and_does_not_use_it PASSED [ 99%]
+tests/mcp/unit/test_startup.py::test_a_budget_overrun_after_a_dropped_write_is_unknown PASSED [100%]
+
+=================================== PASSES ====================================
+_ test_client_returns_TOOL_NOT_AVAILABLE_not_an_exception_for_a_tool_outside_the_role _
+------------------------------ Captured log call ------------------------------
+WARNING  client:session.py:1133 Tool ensure_user not listed by server, cannot validate any structured content
+_____________ test_registration_inventory_cannot_call_ensure_user _____________
+------------------------------ Captured log call ------------------------------
+WARNING  client:session.py:1133 Tool ensure_user not listed by server, cannot validate any structured content
+__________ test_registration_onboarding_cannot_call_update_computer ___________
+------------------------------ Captured log call ------------------------------
+WARNING  client:session.py:1133 Tool update_computer not listed by server, cannot validate any structured content
+______ test_registration_unknown_tool_name_is_our_envelope_not_the_sdks _______
+------------------------------ Captured log call ------------------------------
+WARNING  client:session.py:1133 Tool no_such_tool not listed by server, cannot validate any structured content
+=========================== short test summary info ===========================
+PASSED tests/common/test_jsonio.py::test_canonical_json_sorts_keys_and_uses_compact_separators
+PASSED tests/common/test_jsonio.py::test_canonical_json_is_independent_of_insertion_order
+PASSED tests/common/test_jsonio.py::test_canonical_json_keeps_unicode_as_utf8_not_escapes
+PASSED tests/common/test_jsonio.py::test_sha256_known_vector
+PASSED tests/common/test_jsonio.py::test_sha256_of_json_matches_hash_of_canonical_text
+PASSED tests/common/test_jsonio.py::test_sha256_file
+PASSED tests/common/test_jsonio.py::test_atomic_write_creates_parent_folders_and_leaves_no_temp_file
+PASSED tests/common/test_jsonio.py::test_atomic_write_replaces_existing_content
+PASSED tests/common/test_jsonio.py::test_atomic_write_of_unserialisable_object_leaves_the_old_file_untouched
+PASSED tests/common/test_jsonio.py::test_atomic_write_removes_its_temp_file_when_the_replace_is_interrupted
+PASSED tests/common/test_transcript.py::test_line_shape_and_sequence
+PASSED tests/common/test_transcript.py::test_each_line_is_on_disk_before_the_writer_is_closed
+PASSED tests/common/test_transcript.py::test_unknown_event_and_reserved_fields_are_rejected
+PASSED tests/common/test_transcript.py::test_secrets_are_masked_in_values_keys_and_nested_containers
+PASSED tests/common/test_transcript.py::test_secret_that_only_appears_after_stringifying_an_object_is_masked
+PASSED tests/common/test_transcript.py::test_very_short_secrets_are_ignored_rather_than_mangling_every_line
+PASSED tests/common/test_transcript.py::test_mask_without_secrets_returns_the_input_unchanged
+PASSED tests/common/test_transcript.py::test_secret_values_reads_the_env_and_the_env_file_but_only_secret_keys
+PASSED tests/common/test_transcript.py::test_secret_values_with_no_env_file_does_not_fail
+PASSED tests/common/test_transcript.py::test_reader_drops_a_torn_last_line_and_says_so
+PASSED tests/common/test_transcript.py::test_reader_reports_a_bad_line_in_the_middle_without_failing
+PASSED tests/common/test_transcript.py::test_reader_on_a_missing_file_is_empty
+PASSED tests/common/test_transcript.py::test_resume_appends_to_the_same_file_and_carries_seq_on
+PASSED tests/common/test_transcript.py::test_resume_after_a_torn_write_cuts_the_fragment_and_records_the_repair
+PASSED tests/mcp/unit/test_backend.py::test_classify_every_response_shape[response0-Kind.OK-ok]
+PASSED tests/mcp/unit/test_backend.py::test_classify_every_response_shape[response1-Kind.OK-ok]
+PASSED tests/mcp/unit/test_backend.py::test_classify_every_response_shape[response2-Kind.NOT_FORWARDED-injected_502]
+PASSED tests/mcp/unit/test_backend.py::test_classify_every_response_shape[response3-Kind.LOST-injected_timeout]
+PASSED tests/mcp/unit/test_backend.py::test_classify_every_response_shape[response4-Kind.LOST-upstream_timeout]
+PASSED tests/mcp/unit/test_backend.py::test_classify_every_response_shape[response5-Kind.LOST-upstream_unreachable]
+PASSED tests/mcp/unit/test_backend.py::test_classify_every_response_shape[response6-Kind.EXPIRED-expired_proxy_401]
+PASSED tests/mcp/unit/test_backend.py::test_classify_every_response_shape[response7-Kind.EXPIRED-expired_glpi_401]
+PASSED tests/mcp/unit/test_backend.py::test_classify_every_response_shape[response8-Kind.LOST-glpi_5xx]
+PASSED tests/mcp/unit/test_backend.py::test_classify_every_response_shape[response9-Kind.LOST-glpi_5xx]
+PASSED tests/mcp/unit/test_backend.py::test_classify_every_response_shape[response10-Kind.GLPI_ERROR-glpi_error]
+PASSED tests/mcp/unit/test_backend.py::test_classify_every_response_shape[response11-Kind.GLPI_ERROR-glpi_error]
+PASSED tests/mcp/unit/test_backend.py::test_classify_every_response_shape[response12-Kind.GLPI_ERROR-http_400]
+PASSED tests/mcp/unit/test_backend.py::test_open_logs_the_seed_fingerprint_and_inits_a_session
+PASSED tests/mcp/unit/test_backend.py::test_open_with_bad_credentials_is_SESSION_FAILED
+PASSED tests/mcp/unit/test_backend.py::test_scope_is_cached_so_the_second_call_sends_no_changeActiveEntities
+PASSED tests/mcp/unit/test_backend.py::test_scope_cache_is_cleared_by_a_reinit
+PASSED tests/mcp/unit/test_backend.py::test_changeActiveEntities_is_retried_on_a_dropped_answer_and_never_unknown_or_counted
+PASSED tests/mcp/unit/test_backend.py::test_read_retries_injected_502_with_backoff_then_succeeds
+PASSED tests/mcp/unit/test_backend.py::test_read_gives_up_after_four_attempts_with_UPSTREAM_UNAVAILABLE
+PASSED tests/mcp/unit/test_backend.py::test_paging_follows_content_range_to_the_end
+PASSED tests/mcp/unit/test_backend.py::test_session_expiring_mid_listing_restarts_the_listing_and_returns_every_row
+PASSED tests/mcp/unit/test_backend.py::test_empty_list_is_verified_only_after_a_live_session_and_the_right_scope
+PASSED tests/mcp/unit/test_backend.py::test_empty_answer_from_an_expired_session_is_never_reported_as_none
+PASSED tests/mcp/unit/test_backend.py::test_empty_after_expiry_is_verified_on_the_new_session
+PASSED tests/mcp/unit/test_backend.py::test_empty_with_the_wrong_active_entity_is_retried_not_reported
+PASSED tests/mcp/unit/test_backend.py::test_unverifiable_empty_is_UPSTREAM_UNAVAILABLE_not_an_empty_list
+PASSED tests/mcp/unit/test_backend.py::test_get_item_returns_none_only_on_404_and_treats_empty_as_expiry
+PASSED tests/mcp/unit/test_backend.py::test_a_right_missing_answer_is_GLPI_RIGHT_MISSING
+PASSED tests/mcp/unit/test_backend.py::test_at_most_two_reinits_per_call
+PASSED tests/mcp/unit/test_backend.py::test_create_applied_returns_the_new_id_and_counts_one_forwarded_write
+PASSED tests/mcp/unit/test_backend.py::test_injected_502_on_a_write_is_retried_and_not_counted
+PASSED tests/mcp/unit/test_backend.py::test_write_never_forwarded_four_times_is_NotApplied_UPSTREAM_UNAVAILABLE
+PASSED tests/mcp/unit/test_backend.py::test_dropped_write_is_Unknown_not_failed_and_is_never_retried
+PASSED tests/mcp/unit/test_backend.py::test_write_with_an_expired_token_reinits_restores_scope_and_retries
+PASSED tests/mcp/unit/test_backend.py::test_glpi_rejecting_a_write_is_NotApplied_with_the_glpi_code
+PASSED tests/mcp/unit/test_backend.py::test_right_missing_on_a_write_is_NotApplied_GLPI_RIGHT_MISSING
+PASSED tests/mcp/unit/test_backend.py::test_update_false_in_the_answer_is_not_reported_as_applied
+PASSED tests/mcp/unit/test_backend.py::test_budget_write_sent_flag_follows_what_was_provably_sent
+PASSED tests/mcp/unit/test_backend.py::test_server_log_holds_no_token_and_no_body
+PASSED tests/mcp/unit/test_backend.py::test_whoami_reports_integer_rights_and_the_write_count
+PASSED tests/mcp/unit/test_backend.py::test_entity_tree_builds_nodes_and_caches
+PASSED tests/mcp/unit/test_backend.py::test_entity_tree_falls_back_to_the_default_scope_when_all_entities_cannot_be_made_active
+PASSED tests/mcp/unit/test_backend.py::test_root_mapping_only_touches_the_first_segment
+PASSED tests/mcp/unit/test_backend.py::test_subtree_check_is_exact_segments[Root > Acme > India > Engineering-True]
+PASSED tests/mcp/unit/test_backend.py::test_subtree_check_is_exact_segments[Root > Acme > India > Engineering > Floor-True]
+PASSED tests/mcp/unit/test_backend.py::test_subtree_check_is_exact_segments[Root > Acme > India-False]
+PASSED tests/mcp/unit/test_backend.py::test_subtree_check_is_exact_segments[Root > Acme > Europe-False]
+PASSED tests/mcp/unit/test_backend.py::test_subtree_check_is_exact_segments[Root > Acme > India > Engineering2-False]
+PASSED tests/mcp/unit/test_backend.py::test_subtree_check_is_exact_segments[root > acme > india > engineering-False]
+PASSED tests/mcp/unit/test_backend.py::test_subtree_check_is_exact_segments[  Root > Acme > India > Engineering  -True]
+PASSED tests/mcp/unit/test_backend.py::test_out_of_scope_is_refused_by_pure_string_work
+PASSED tests/mcp/unit/test_backend.py::test_directory_resolves_exactly_refreshes_once_and_names_candidates_without_using_them
+PASSED tests/mcp/unit/test_client.py::test_fake_client_logs_calls_and_answers_fixed_function_and_sequence_handlers
+PASSED tests/mcp/unit/test_client.py::test_fake_client_answers_TOOL_NOT_AVAILABLE_for_a_tool_without_a_handler
+PASSED tests/mcp/unit/test_client.py::test_fake_client_does_not_let_a_caller_mutate_its_fixed_answers
+PASSED tests/mcp/unit/test_client.py::test_fake_client_rejects_a_handler_that_is_not_an_envelope
+PASSED tests/mcp/unit/test_client.py::test_fake_client_lets_a_simulated_kill_pass_through
+PASSED tests/mcp/unit/test_client.py::test_envelope_builders_have_the_section_3_shapes
+PASSED tests/mcp/unit/test_client.py::test_there_is_one_fixture_file_per_tool_and_every_variant_is_a_valid_envelope
+PASSED tests/mcp/unit/test_client.py::test_every_write_tool_fixture_covers_ok_a_refusal_and_unknown
+PASSED tests/mcp/unit/test_client.py::test_every_list_fixture_reports_total_and_empty_verified_and_session_info_has_six_can_create_keys
+PASSED tests/mcp/unit/test_client.py::test_client_lists_exactly_the_role_map_and_returns_envelopes
+PASSED tests/mcp/unit/test_client.py::test_client_returns_TOOL_NOT_AVAILABLE_not_an_exception_for_a_tool_outside_the_role
+PASSED tests/mcp/unit/test_client.py::test_client_timeout_on_a_write_tool_is_unknown_and_on_a_read_tool_is_UPSTREAM_UNAVAILABLE
+PASSED tests/mcp/unit/test_client.py::test_client_after_close_answers_with_envelopes_and_close_is_idempotent
+PASSED tests/mcp/unit/test_client.py::test_client_passes_arguments_through_the_wrapper
+PASSED tests/mcp/unit/test_client.py::test_connect_refuses_an_unknown_role_before_starting_anything
+PASSED tests/mcp/unit/test_skeleton.py::test_registration_lists_exactly_the_role_map[onboarding]
+PASSED tests/mcp/unit/test_skeleton.py::test_registration_lists_exactly_the_role_map[inventory]
+PASSED tests/mcp/unit/test_skeleton.py::test_registration_inventory_cannot_call_ensure_user
+PASSED tests/mcp/unit/test_skeleton.py::test_registration_onboarding_cannot_call_update_computer
+PASSED tests/mcp/unit/test_skeleton.py::test_registration_unknown_tool_name_is_our_envelope_not_the_sdks
+PASSED tests/mcp/unit/test_skeleton.py::test_registration_unknown_role_stops_startup
+PASSED tests/mcp/unit/test_skeleton.py::test_main_exits_2_for_an_unknown_role
+PASSED tests/mcp/unit/test_skeleton.py::test_role_map_is_consistent_with_the_registry
+PASSED tests/mcp/unit/test_skeleton.py::test_every_role_that_can_write_can_also_read_back_through_the_paired_tool
+PASSED tests/mcp/unit/test_skeleton.py::test_version_endpoint_returns_the_git_commit
+PASSED tests/mcp/unit/test_skeleton.py::test_version_outside_a_git_checkout_is_null_not_invented
+PASSED tests/mcp/unit/test_skeleton.py::test_wrapper_missing_required_is_MISSING_REQUIRED_FIELD
+PASSED tests/mcp/unit/test_skeleton.py::test_wrapper_blank_required_is_MISSING_REQUIRED_FIELD_and_reported_before_a_type_error
+PASSED tests/mcp/unit/test_skeleton.py::test_wrapper_wrong_type_unknown_value_and_unknown_argument_are_INVALID_VALUE
+PASSED tests/mcp/unit/test_skeleton.py::test_wrapper_treats_null_and_blank_optional_arguments_as_omitted
+PASSED tests/mcp/unit/test_skeleton.py::test_wrapper_turns_an_exception_into_INTERNAL_without_leaking_it
+PASSED tests/mcp/unit/test_skeleton.py::test_wrapper_rejects_a_malformed_envelope
+PASSED tests/mcp/unit/test_skeleton.py::test_wrapper_budget_before_a_write_is_UPSTREAM_UNAVAILABLE
+PASSED tests/mcp/unit/test_skeleton.py::test_wrapper_budget_after_a_write_is_unknown_not_failed
+PASSED tests/mcp/unit/test_skeleton.py::test_wrapper_serialises_calls_under_one_lock
+PASSED tests/mcp/unit/test_skeleton.py::test_config_defaults_and_bad_numbers
+PASSED tests/mcp/unit/test_skeleton.py::test_credentials_read_only_the_roles_own_token_and_never_repr_it
+PASSED tests/mcp/unit/test_skeleton.py::test_server_log_masks_credential_values
+PASSED tests/mcp/unit/test_skeleton.py::test_server_log_refuses_an_unknown_event
+PASSED tests/mcp/unit/test_startup.py::test_startup_resolves_the_entity_sets_the_scope_and_logs_the_seed_fingerprint
+PASSED tests/mcp/unit/test_startup.py::test_startup_with_an_entity_that_does_not_exist_fails_closed
+PASSED tests/mcp/unit/test_startup.py::test_the_server_does_not_start_when_startup_fails
+PASSED tests/mcp/unit/test_startup.py::test_the_lifespan_opens_the_session_and_kills_it_on_shutdown
+PASSED tests/mcp/unit/test_startup.py::test_a_backend_error_inside_a_tool_becomes_a_structured_refusal
+PASSED tests/mcp/unit/test_startup.py::test_an_out_of_scope_entity_is_refused_with_zero_glpi_calls
+PASSED tests/mcp/unit/test_startup.py::test_a_nonexistent_entity_names_the_likely_fix_in_the_hint_and_does_not_use_it
+PASSED tests/mcp/unit/test_startup.py::test_a_budget_overrun_after_a_dropped_write_is_unknown
+====================== 124 passed, 4 deselected in 6.61s ======================
