@@ -177,10 +177,11 @@ tests/agent_b/, tests/harness/                                                  
 The contract defines the behaviour (§2-§6, §10, §11). Below are the design choices that turn it into code.
 
 **Server shell** (`app.py`, `roles.py`, `envelope.py`):
-- **Use the SDK's low-level `Server`, not the decorator-based one:**
-  - `list_tools` returns only `ROLE_TOOLS[role]`;
-  - `call_tool` looks the name up in the role's registry and builds the `TOOL_NOT_AVAILABLE` envelope itself for anything else (contract §3).
-  - `# Decision:` the high-level server answers an unknown tool with the SDK's own error. Step 3.2a checks this, and the other SDK assumptions in this section, before anything is built on them.
+- **Use the SDK's low-level `mcp.server.lowlevel.Server`, not the high-level `MCPServer`** (pinned `mcp>=2.3,<3`; in 2.x the handlers are constructor arguments, not decorators):
+  - `on_list_tools` returns only `ROLE_TOOLS[role]`;
+  - `on_call_tool` looks the name up in the role's registry and builds the `TOOL_NOT_AVAILABLE` envelope itself for anything else (contract §3).
+  - `# Decision:` the high-level server answers an unknown tool with the SDK's own error. Step 3.2a checks this, and the other SDK assumptions in this section, before anything is built on them. Already confirmed on this machine (step 3.0): `Server(on_list_tools=, on_call_tool=)`, `Server.streamable_http_app()`, `Client(server)` for the in-process transport and `mcp.server.streamable_http_manager` all import under 2.3.0. Not yet confirmed: how a custom `/version` route is added next to `/mcp`, and what the SDK returns for an unknown tool name.
+  - **Fallback:** if 3.2a finds an unworkable 2.x gap, pin `mcp<2` (1.30.0 resolves) and send the Lead a `CR`; the decorators exist there.
 - **Every handler runs inside one wrapper.** The wrapper:
   1. takes the process lock;
   2. starts the tool budget;

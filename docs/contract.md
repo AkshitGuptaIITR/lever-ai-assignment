@@ -1,4 +1,4 @@
-# Shared contract: MCP server, Agent A, Agent B (v2, locked 2026-12-10)
+# Shared contract: MCP server, Agent A, Agent B (v3, locked 2026-12-10)
 
 Every area builds against this file. Facts and the user's decisions (D1-D8) are in `docs/findings.md`; this file turns them into interfaces.
 
@@ -7,7 +7,29 @@ Every area builds against this file. Facts and the user's decisions (D1-D8) are 
 - A teammate who needs a change messages the Lead with the change and the reason.
 - The Lead updates the file, bumps the version, messages every teammate, and logs the message in `WORKLOG.md`.
 
-**Stack (confirmed by the user, 2026-12-10):** Python 3.11 with the official `mcp` SDK.
+**Stack (confirmed by the user, 2026-12-10):** Python 3.11 with the official `mcp` SDK, managed with uv (`pyproject.toml`, `uv.lock`; decision U4 in `docs/phase-3-design.md` §9).
+- **Commands:** every Python command is run as `uv run python -m …` from the worktree's root. Where this file writes a bare `python -m …`, read it as `uv run python -m …`.
+- **SDK:** `mcp` is pinned `>=2.3,<3`. In 2.x the low-level `mcp.server.lowlevel.Server` takes its handlers in the constructor (`on_list_tools=`, `on_call_tool=`), not as decorators; `Server.streamable_http_app()` gives the Starlette app; `mcp.client.client.Client(server)` connects in-process. `FastMCP` was renamed `MCPServer`. Step 3.2a of the design checks these before anything is built on them.
+
+**Changes in v3** (from `docs/phase-3-design.md` §4; "delta" is that table's number):
+
+| Area | Change | Delta |
+|---|---|---|
+| Scope calls | `POST /changeActiveEntities` is faulted like a write but is idempotent: retried on any failure, never `unknown`, not counted in `writes`. The scope is cached and the call skipped when unchanged (§2, §4, §4.1). | 1 |
+| Client | The `ToolClient` interface and its client-side envelopes (§9). | 2 |
+| Launcher | A child server on a free `127.0.0.1` port; secrets only through the environment; `/version` as the readiness check; exit on stdin EOF (§2). | 3 |
+| Transcripts | The event schema and the append rules (§9.1). | 4 |
+| Server log | A JSONL log with `write_forwarded` events (§2). | 5 |
+| Exit codes | Both agents: 0 done, 2 declined, 3 refused at start, 4 `unknown` ops remain, 1 internal (§9.1). | 6 |
+| Agent B lifecycle | `done` only when every op is final; `unknown` ops are retried once at the end of finalise (§8.3). | 7 |
+| Agent B gate | At most one forwarded PUT per update op, unless an `unknown` result or an `op_start` with no `op_result` explains more (§11). | 8 |
+| Golden tasks | The task list, the YAML schema and the assertion kinds (§9.1). | 9 |
+| Live tests | "One process" means the server runs in the test process over the in-memory transport; scratch naming (§11). | 10 |
+| Agent A | One in-run retry of `unknown`; dependent rows name their parent row; `run_id` format (§7). | 11 |
+| Credentials | `GLPI_ENV_FILE`, so worktrees share one credentials file without copying it (§2). | 12 |
+| Agents | Both agents are deterministic Python programs, not LLM-driven (§9). | 13 |
+
+**Still to come in v3.1** (after step 3.2c): the T1-T10 results go into `docs/findings.md`, and this file picks one column of §8.1 for the golden tasks to assert.
 
 **Changes in v2** (from the review in `review/contract-review.md`):
 
@@ -51,8 +73,28 @@ Agent A / Agent B  ──MCP──>  MCP tools  ──>  GlpiBackend (interface)
   | `GLPI_MCP_TOOL_BUDGET_S` | The longest one tool call may take, in seconds. Default 300 (§4.1). |
   | `GLPI_APP_TOKEN` | The API client token. |
   | `GLPI_API_TOKEN_ONBOARDING` / `GLPI_API_TOKEN_INVENTORY` | The role picks one, and the server never reads the other. Only tests may read both (§11). |
+  | `GLPI_ENV_FILE` | Optional. The credentials normally come from the environment; if they are absent, the process itself reads this file (default `./.env`). No session prints it. A worktree sets it to the main checkout's file, so credentials are never copied. |
+  | `GLPI_MCP_LOG_FILE` | The server's log file. Default `logs/mcp/<role>-<UTC>-<pid>.jsonl`. The launcher sets it and records it in the agent's `run_start` event. |
 
-- **Transport:** MCP Streamable HTTP. The same HTTP server answers `GET /version` with `{"commit": "<git sha>", "dirty": <bool>}`.
+- **Transport:** MCP Streamable HTTP. The same HTTP server answers `GET /version` with `{"commit": "<git sha>", "dirty": <bool>}`. Outside a git checkout it answers `{"commit": null, "dirty": null}`, never an invented value.
+- **Launcher** (`connect()`, §9). An agent starts its own server as a child process:
+  - the command is `[sys.executable, "-m", "mcp_server"]`, on a free port on `127.0.0.1`. `# Decision:` it uses the parent's own interpreter, never a bare `python` from PATH, so the child always runs in the same venv;
+  - credentials reach it only through the inherited environment, never argv;
+  - it is ready when `GET /version` answers;
+  - its stdin is a pipe from the parent. On EOF (the parent exited or died) the server finishes the call in flight, calls `killSession` and exits;
+  - `# Decision:` the server does not poll the parent's pid with `os.kill(pid, 0)`, because on Windows that call *terminates* the target process.
+- **Server log:** JSONL, one object per line, masked like a transcript (§9.1). It never holds headers, bodies or tokens.
+
+  | Event | Fields |
+  |---|---|
+  | `startup` | role, entity, `seed_fingerprint`, commit |
+  | `http` | method, path without its query, status, fault class, attempt, ms |
+  | `write_forwarded` | method, itemtype, id |
+  | `reinit` | reason |
+  | `tool` | name, status, code, ms |
+  | `error` | id, one sanitised line |
+
+  `write_forwarded` follows the same rule as `whoami().writes` (§4). It makes the forwarded writes countable even when the agent was killed before its closing `session_info` (§11).
 - **Startup:**
   1. `GET /_proxy/health`, logging `seed_fingerprint`. This is evidence that the traffic goes through the proxy.
   2. `initSession`.
@@ -62,6 +104,7 @@ Agent A / Agent B  ──MCP──>  MCP tools  ──>  GlpiBackend (interface)
   - Every backend call sets the scope it needs (entity id and recursion) before its request.
   - All GLPI traffic in a process runs under **one lock**, held for a tool's whole sequence: lookup, write, readback.
   - Tool calls are therefore serialised. A readback's scope can never leak into another call.
+  - **Scope cache:** `ensure_scope(entity_id, recursive)` skips `changeActiveEntities` when the process's cached scope already equals the request. The cache is cleared on every re-init and after any failed scope call. This is safe because the one lock serialises every call, and fewer API calls mean fewer faults and fewer expiries.
 - **After a re-init:** restore the scope of the call in flight, then retry that call.
 - **Entity tree cache:** the tree is cached at startup. When a path doesn't resolve, the tree is refreshed once before the path is refused.
 - **`entity_path` input:** these tools take an optional `entity_path`, which defaults to the session entity:
@@ -146,7 +189,7 @@ class GlpiBackend(Protocol):
 WriteOutcome = Applied(id) | NotApplied(code, reason) | Unknown(reason)
 ```
 
-- `whoami().writes` counts the write requests this process has **forwarded to GLPI**: every POST, PUT and DELETE, except those answered `injected_502` or the proxy's expired-token 401, which provably never reached GLPI.
+- `whoami().writes` counts the write requests this process has **forwarded to GLPI**: every POST, PUT and DELETE, except those answered `injected_502` or the proxy's expired-token 401, which provably never reached GLPI. `POST /changeActiveEntities` and `initSession`/`killSession` are never counted: they change no record.
 - `get_item` returns `None` **only** on a 404. Reading by id is for current values (compare-and-set), never for proof of visibility.
 
 ### 4.1 Retries, timeouts and the tool budget (inside the backend)
@@ -165,6 +208,11 @@ WriteOutcome = Applied(id) | NotApplied(code, reason) | Unknown(reason)
   | `injected_timeout`, `upstream_timeout`, `upstream_unreachable`, our own timeout, or a GLPI 5xx | `Unknown` |
 
   The backend **never** retries an `Unknown` write; the tool layer resolves it (§4.2).
+- **`POST /changeActiveEntities`** is an API call, so the proxy faults it like a write (a 502, or a 504 that drops the response). It is not a record write, and setting the same scope twice is harmless, so:
+  - it is retried on any failure, as a read is (up to 4 attempts);
+  - it is **never** `unknown`, and never counted in `writes`;
+  - after any failed or doubtful scope call the cached scope is cleared, so the next call sets it again;
+  - if every attempt fails, the tool answers as usual: `UPSTREAM_UNAVAILABLE` when no write was sent, `unknown` when one was.
 - **Tool budget** (`GLPI_MCP_TOOL_BUDGET_S`, default 300 s, `# Decision:` below the client timeout of §9.1): a tool that reaches the budget stops.
   - Before a write was sent, it returns `UPSTREAM_UNAVAILABLE`.
   - After a write was sent, it returns `unknown`.
@@ -328,6 +376,18 @@ A tool is registered only if the process's role has it in `ROLE_TOOLS`. Tools ou
   6. **The right exists** (`session_info.can_create`) for the other sheets.
   7. `ensure_*`.
 - **Rows inside an entity that doesn't exist:** skipped with `NOT_FOUND`. The `resolve_hint` names the Entities row that would have created it.
+- **Blank cells:** after stripping the outer whitespace of the whole cell, a blank is `None`. No other normalisation happens, and a value never comes from another row or from a default.
+- **Envelope to row status:**
+
+  | Envelope | Row status |
+  |---|---|
+  | `ok` | `created` or `matched_existing`, from `result.outcome` |
+  | `refused` | `skipped_with_reason`, with `code`, `reason` and `resolve_hint` copied over |
+  | `unknown` | The runner retries the row **once** in the same run; this is safe because the tool checks before it creates. Still `unknown`: the row is `unknown`, with `glpi_id`. |
+
+  A record found on that retry is reported `created`, with a note: the first attempt's lookup found nothing, so this run created it.
+- **Dependent rows:** a row whose parent row (a parent location or category) was skipped or is `unknown` is skipped with `NOT_FOUND`, and its `resolve_hint` names the parent row.
+- **`run_id`:** `a-<UTC yyyymmddThhmmssZ>`. The exit code follows §9.1.
 - **Report:** `reports/agent-a/<run_id>.json` and `.md`, with one entry per workbook row and the run's `writes` (the change in `session_info.writes` from the start of the run to its end):
 
   ```json
@@ -433,6 +493,11 @@ A tool is registered only if the process's role has it in `ROLE_TOOLS`. Tools ou
   - The run reloads the stored plan (it does not re-plan) and re-runs only the ops whose status is `pending` or `unknown`.
   - Final statuses are `applied`, `already_applied`, `matched_existing`, `followup_added`, `conflict` and `refused`.
   - Compare-and-set and the marker lookups turn work that is already done into `already_applied` or `matched_existing`. That is what guarantees no double updates and no duplicate tickets.
+- **Ending finalise:**
+  - Ops still `unknown` after the pass are retried **once** more at the end of finalise. This is safe for the same reason as a resume.
+  - The phase becomes `done` only when no op is `pending` or `unknown`.
+  - Otherwise the run ends with exit code 4 (§9.1), its phase stays `finalising`, and the next start resumes it.
+- **Per-op order of events** (§9.1): for every op that is not already final, the runner writes an `op_start` event, calls the tool, records the status in the checkpoint, and only then writes the `op_result` event. A kill therefore leaves, at worst, an `op_start` with no `op_result`.
 - **Stale state:** if GLPI was reset while a run was unfinished, its ops come back as `conflict` against the current values. The audit report shows this, and the harness's reset step (§9.1) clears `state/` for that reason.
 - **Audit report:** `reports/agent-b/<run_id>.json` and `.md`.
   - It is built from a **fresh scoped readback** of every planned computer, ticket and followup, never from the checkpoint.
@@ -445,7 +510,8 @@ A tool is registered only if the process's role has it in `ROLE_TOOLS`. Tools ou
 |---|---|
 | `mcp_server/` (backend, tools, role map, `/version`), `mcp_server/testing/` (fake client and fixtures), `tests/mcp/`, `docs/tool-catalog.md` | MCP teammate (`D:\wt\mcp`) |
 | `agents/agent_a/`, `tests/agent_a/` | Agent A teammate (`D:\wt\agent-a`) |
-| `agents/agent_b/`, `harness/`, `golden/`, `tests/agent_b/` | Agent B and harness teammate (`D:\wt\agent-b`) |
+| `agents/agent_b/`, `harness/`, `golden/`, `tests/agent_b/`, `tests/harness/` | Agent B and harness teammate (`D:\wt\agent-b`) |
+| `pyproject.toml`, `uv.lock`, `.python-version`, `pytest.ini`, `.gitignore`, `agents/__init__.py`, `agents/common/` (`transcript.py`, `jsonio.py`), `tests/common/` | Lead (step 3.0). The two agents share only `agents/common/`. |
 | `docs/contract.md`, `docs/findings.md`, `WORKLOG.md`, `CLAUDE.md`, `transcripts/agent-turn/` | Lead only |
 
 - **Generated output:**
@@ -457,46 +523,106 @@ A tool is registered only if the process's role has it in `ROLE_TOOLS`. Tools ou
   | `state/` | checkpoints | no (gitignored) |
   | `test-output/<area>.txt` | test output, with counts | yes |
 
-- **One fake for everyone:** before the MCP server merges, both agents test against **one** fake MCP client, `mcp_server/testing/fake_client.py`. It is published first by the MCP teammate, with fixture envelopes for every §3 shape and §5 tool. The agents' live tests run after the merge, on `main`.
-- **How each agent decides what to call** (an LLM or a script) is up to its teammate. Either way it reaches GLPI only through these MCP tools. The **one recorded real agent turn** that Tier 1 requires is owned by the Lead (§11).
+- **One fake for everyone:** before the MCP server merges, both agents test against **one** fake MCP client, `mcp_server/testing/fake_client.py`. It is published first by the MCP teammate (merge M1), with fixture envelopes for every §3 shape and §5 tool. The agents' live tests run after the MCP merge (M2), on `main`.
+- **Both agents are deterministic Python programs** (decision U1, 2026-12-10). No LLM plans or decides anything in them. Determinism is what "a second run changes nothing", the golden criteria and kill-and-resume rely on. They reach GLPI only through the MCP tools. The only LLM use is the **one recorded real agent turn** that Tier 1 requires, owned by the Lead (§11). `REPORT.md` lists "no LLM planner" under "left out".
+- **The tool client** (`mcp_server/client.py`, owner: MCP teammate) is the one interface the agents and the harness use:
+
+  ```python
+  class ToolClient(Protocol):
+      def list_tools(self) -> list[str]: ...
+      def call(self, tool: str, args: dict) -> dict: ...   # always a §3 envelope; never raises for a tool-level problem
+      def close(self) -> None: ...
+
+  def connect(role: str, entity_path: str, *, log_file: Path) -> ToolClient: ...   # launches the server (§2), waits for /version
+  ```
+
+  - It is synchronous, built on the async SDK client through a blocking portal, so agent code stays plain sequential Python.
+  - **Client-side failures become envelopes.** A transport failure, or a client timeout (`GLPI_MCP_TOOL_BUDGET_S` + 60 s):
+    - on a write tool returns `{"status": "unknown", "safe_to_retry": true, …}`;
+    - on a read tool returns `refused` with `UPSTREAM_UNAVAILABLE`.
+  - `roles.py` exports `WRITE_TOOLS`, derived from each tool's `kind`; the client uses it to tell the two apart.
+  - `FakeClient(handlers)` in `mcp_server/testing/fake_client.py` has the same interface, keeps a call log, and provides the envelope builders `ok()`, `refused()` and `unknown()`. Agent tests take their envelope shapes only from it.
+- **The agent's entity is its own configuration:** `AGENT_A_ENTITY` and `AGENT_B_ENTITY` (defaults `Root > Acme` and `Root > Acme > India > Engineering`). An input file never sets it; Agent B only *checks* the CSV's first line against it (§8.1).
 
 ### 9.1 Harness
 
 - **CLIs:**
-  - `python -m agents.agent_a run --workbook workbook.xlsx [--state-dir DIR]`
-  - `python -m agents.agent_b run --csv inventory.csv [--answer yes|no] [--state-dir DIR]`
-  - Each starts or connects to its role's MCP server, with its MCP client timeout set to `GLPI_MCP_TOOL_BUDGET_S` + 60 s.
-- **Status view:** `python -m harness status [--state-dir DIR]` lists, for each run:
+  - `uv run python -m agents.agent_a run --workbook workbook.xlsx [--state-dir DIR]`
+  - `uv run python -m agents.agent_b run --csv inventory.csv [--answer yes|no] [--state-dir DIR]`
+  - Each launches its own role's MCP server through `connect()` (§9), with its MCP client timeout set to `GLPI_MCP_TOOL_BUDGET_S` + 60 s, and closes it when it ends.
+- **Exit codes** (both agents; the harness asserts on them):
+
+  | Code | Meaning |
+  |---|---|
+  | 0 | done |
+  | 2 | declined (Agent B) |
+  | 3 | refused at start: entity mismatch or unreadable input |
+  | 4 | `unknown` ops remain; the run stays resumable |
+  | 1 | internal error |
+
+- **Status view:** `uv run python -m harness status [--state-dir DIR] [--run RUN_ID]` lists, for each run:
   - agent, `run_id`, phase;
   - op counts by status;
   - the paths of its report and transcript.
 
-  It reads checkpoints and reports and never calls GLPI.
-- **Transcripts:** every run writes `transcripts/<agent>/<run_id>.jsonl`, one JSON event per line:
-  - tool call;
-  - envelope (secrets masked);
-  - the question and its answer;
-  - report written.
-- **Golden tasks:** at least 8 files in `golden/<nn>-<name>.yaml`, run with the proxy on. Each has:
-  - `setup` (steps or preconditions);
-  - `command`;
-  - `assert`: machine-checkable checks on the report JSON, the audit, scoped listings through the MCP read tools, or `writes`.
+  With `--run` it also prints the run's last 20 events and the last non-`ok` envelope with its reason, so a failed run can be read without opening the file. It reads checkpoints, reports and transcripts and never calls GLPI.
+- **Transcripts:** every run writes `transcripts/<agent>/<run_id>.jsonl` through `agents/common/transcript.py`: one JSON object per line, one write and one flush per line.
 
-  Together they must cover:
-  - Agent A first run and second run (0 writes);
-  - Agent B plan, decline (0 writes), approve and finalise;
-  - kill mid-finalise and resume;
-  - a duplicate serial (D4) and the `SN10` exact match;
-  - an out-of-scope location refusal;
-  - an empty read verified under session expiry.
-- **Runner:** `python -m harness golden [--only NN]`.
-  - It writes `test-output/golden.txt` with executed, passed, failed and skipped counts, and names every failing task.
+  ```
+  {"ts", "run_id", "pid", "seq", "event", …}
+  event ∈ run_start (agent, role, entity, args, server_log) | tool_call | tool_result (envelope) |
+          question | answer (answer, source) | phase | op_start | op_result | report_written |
+          run_end (exit_code) | transcript_repair (dropped_bytes)
+  ```
+
+  - **Resume:** a resumed run appends to the **same** file (the `run_id` is the same). The writer first cuts a torn last line off, writes `transcript_repair`, and carries `seq` on.
+  - **Reading:** the reader drops a malformed *last* line and says that it did; it lists any other malformed line.
+  - **Masking:** every line passes through a filter that replaces any credential value with `[REDACTED]`.
+  - Dev runs on teammate branches are not committed. The committed transcripts come from the Phase 4 run on `main`, and from the recorded agent turn.
+- **Golden tasks:** `golden/<nn>-<name>.yaml`, at least 8, run with the proxy on, in file order. Schema:
+
+  ```yaml
+  id: "06"
+  name: b-kill-resume
+  requires: [seed_computers]        # a precondition; if it fails the task is "skipped", named, never "passed"
+  steps:                            # each step runs a CLI as a subprocess, stdin closed, output to a file
+    - run: [python, -m, agents.agent_b, run, --csv, inventory.csv, --answer, "yes", --state-dir, "{state}"]
+      kill_on: {event: op_start, n: 6}          # hard-kill the agent (not the server) when the nth matching event appears
+      expect_exit: 0                            # optional
+  assert:                           # a closed set of kinds
+    - transcript: {run: latest, event: question, count: 1}
+  ```
+
+  - **Assertion kinds:** `report`, `checkpoint`, `transcript`, `server_log`, `mcp` (call a read tool as a role and check the envelope), `proxy_calls_delta` and `exit_code`.
+  - A leading `python` in a `run` list is replaced by `sys.executable`, so agents run in the harness's own venv.
+
+  The ten tasks, in this order:
+
+  | # | Task | Pass criterion |
+  |---|---|---|
+  | 01 | `a-first-run` | 26 created, 14 matched existing, 14 skipped, 0 unknown; every row's status equals the `docs/findings.md` table |
+  | 02 | `a-refusals` | on 01's report: Locations r4 and Users r10 and r23 are `MISSING_REQUIRED_FIELD`; Users r9 is `CONFLICT`; r11's hint names `India > Engineering`; Entities r2 and r3 are `GLPI_RIGHT_MISSING`; Entities r4 is matched |
+  | 03 | `a-second-run` | every row created in 01 is now `matched_existing`; the skips are unchanged; `writes == 0` |
+  | 04 | `b-decline` | `--answer no`: phase `declined`; exactly one `question` event; `writes == 0`; the plan has the op count of the chosen §8.1 column |
+  | 05 | `b-serial-proof` | on 04's plan: `SN10` maps only to ENG-LT-010 (no ops for 011 or 012); the 4 duplicate and 2 unknown serials appear only in their tickets |
+  | 06 | `b-kill-resume` | killed mid-updates, killed mid-tickets, then resumed to the end: one `question` event; phase `done`; each `RECONKEY` marker exactly once in GLPI; every audit row matches; the forwarded-PUT rule of §11 holds |
+  | 07 | `b-rerun-after-done` | a new run `-2`; 0 update ops; every ticket `matched_existing`; `writes == 0` |
+  | 08 | `scope-refusal` | as inventory, `list_users(entity_path="Root > Acme > Europe")` is `OUT_OF_SCOPE` and `proxy_calls_delta == 0` |
+  | 09 | `empty-read-under-expiry` | repeats an empty scoped listing (up to 300 times) until the server log shows an expiry in mid-call; that call ends `empty_verified: true` after a logged re-init, and no call returned an unverified empty list |
+  | 10 | `registration-live` | each role's server lists exactly `ROLE_TOOLS`; inventory calling `ensure_user` gets `TOOL_NOT_AVAILABLE`; `/version` equals `git rev-parse HEAD` |
+
+  - Task 09 depends on expiry counting API calls, never on the seed, so it holds under an unseen seed.
+  - Tasks 01-03 run before Agent B, so `kiran.naidu` exists by then (`docs/findings.md`, Agent B).
+- **Runner:** `uv run python -m harness golden [--only NN]`.
+  - It writes `test-output/golden.txt`: each task's verdict, its failing assertions, and a last line `executed= passed= failed= skipped=`. It names every failing task.
+  - A task whose precondition fails is `skipped`, named with its reason, and never counted as passed.
   - The measured pass rate goes into `REPORT.md`.
 - **Reset strategy (decided by the user, 2026-12-10):**
   - **One** reset runs before the full suite: `docker compose down -v && docker compose up -d --build`, then `state/` is cleared. The user approves it each time; it is never automated.
   - Tasks run in file order, and each is written to pass against the state the earlier tasks leave behind.
   - A task that creates scratch records (for example a test computer) removes them before it ends.
-  - `python -m harness golden` refuses to start if `state/` holds an unfinished run.
+  - `uv run python -m harness golden` refuses to start if `state/` holds an unfinished run.
+  - **During Phase 3** all four sessions share one GLPI. A teammate runs the tasks one at a time, and an `--answer yes` run needs a `GLPI` slot from the Lead (`docs/phase-3-design.md` §5.4).
 
 ## 10. Live checks before a tool is accepted (owner: MCP teammate)
 
@@ -524,18 +650,23 @@ Every suite writes its full output to `test-output/<area>.txt` (never through `|
 | Test | Shape | Owner |
 |---|---|---|
 | Unit, one per tool | Every tool in §5 against a fake backend: success, each refusal code it can return, and `unknown` | MCP |
-| Live, one per write tool (one process, proxy on) | **`ensure_location`, `ensure_group`, `ensure_user`, `ensure_supplier`, `ensure_category`:** create a scratch record, read it back in scope through the paired read tool, then delete or purge it as onboarding.bot (that role holds those rights). | MCP |
+| Live, one per write tool (one process, proxy on; see the notes below) | **`ensure_location`, `ensure_group`, `ensure_user`, `ensure_supplier`, `ensure_category`:** create a scratch record, read it back in scope through the paired read tool, then delete or purge it as onboarding.bot (that role holds those rights). | MCP |
 | | **`update_computer`:** inventory.bot creates a scratch computer in Engineering, updates it, reads it back through `list_computers`, then purges it. Seed computers are never touched. | MCP |
 | | **`ensure_discrepancy_ticket`** (ticket and followup): created and read back as inventory.bot, then deleted by a cleanup session for onboarding.bot in the same test process. inventory.bot has no ticket delete right; tests may read both tokens, the server never does. | MCP |
 | Registration, one per role | The listed tools equal `ROLE_TOOLS[role]` exactly. A call to a tool outside the map returns `TOOL_NOT_AVAILABLE`. An unknown `GLPI_MCP_ROLE` stops startup. | MCP |
 | One recorded real agent turn | After the MCP server merges, a Claude Code session on `main` (`claude -p` or interactive) connects to the onboarding server and makes at least one tool call. It is saved to `transcripts/agent-turn/<id>.jsonl`. | Lead |
 
+**Notes on the live tests:**
+- **"One process"** means the server runs inside the test process, connected over the SDK's in-memory transport (`Client(server)`), with the proxy on. The server log is then written by that same process.
+- **Scratch records only.** Names are `zz-p3-<8 hex>` and computer serials are `ZZTEST-<8 hex>`. Cleanup runs in `finally`. Seed records are never touched.
+- **Missing prerequisites are visible.** If the credentials or the proxy are missing, a live test is *skipped* with a reason, and the gate then fails on the skip (0 skipped live tests allowed).
+
 ### Gates (each handoff carries the command and its pass criterion)
 
 | Area | Exact command | Pass criterion |
 |---|---|---|
-| MCP | `python -m pytest tests/mcp -v -rA > test-output/mcp.txt 2>&1` | 0 failed. The suite has at least one unit test for each of the 18 tools, one live test for each of the 7 write tools, and one registration test for each of the 2 roles. Counts are copied from pytest's summary line. |
-| Agent A | `python -m pytest tests/agent_a -v -rA > test-output/agent-a.txt 2>&1`, then two live runs of `python -m agents.agent_a run --workbook workbook.xlsx` | 0 failed; on the second run every row is `matched_existing` or skipped as before, and `writes == 0` |
-| Agent B | `python -m pytest tests/agent_b -v -rA > test-output/agent-b.txt 2>&1`, then the kill-and-resume golden task | 0 failed. After the resume:<br>- each `RECONKEY` and `RECONITEMS` marker exists exactly once in GLPI;<br>- every update op ends `applied` or `already_applied`;<br>- every audit row matches;<br>- the forwarded update writes across both processes equal the `applied` update ops. Any excess must match an `unknown` outcome recorded in the transcript. |
-| Golden | `python -m harness golden` (after the one approved reset) | `test-output/golden.txt` names every failing task. The measured pass rate is reported, not assumed. |
+| MCP | `uv run python -m pytest tests/mcp -v -rA > test-output/mcp.txt 2>&1` | 0 failed and 0 skipped live tests. The suite has at least one unit test for each of the 18 tools, one live test for each of the 7 write tools, and one registration test for each of the 2 roles. Counts are copied from pytest's summary line. |
+| Agent A | `uv run python -m pytest tests/agent_a -v -rA > test-output/agent-a.txt 2>&1`, then two live runs of `uv run python -m agents.agent_a run --workbook workbook.xlsx` | 0 failed; on the second run every row is `matched_existing` or skipped as before, and `writes == 0` |
+| Agent B | `uv run python -m pytest tests/agent_b tests/harness -v -rA > test-output/agent-b.txt 2>&1`, then the kill-and-resume golden task (06) | 0 failed, including the three kill-window tests (a kill before `op_start`, after the write is sent but before the checkpoint, and after the checkpoint). After the resume:<br>- each `RECONKEY` and `RECONITEMS` marker exists exactly once in GLPI;<br>- every update op ends `applied` or `already_applied`;<br>- every audit row matches;<br>- **write count (v3):** for each update op, at most one forwarded PUT in the server logs (`write_forwarded`, counted across all the run's processes, so a killed run needs no closing `session_info`). An extra PUT for an op must be explained by an `unknown` result for that op, or by an `op_start` with no `op_result` for it. |
+| Golden | `uv run python -m harness golden` (after the one approved reset) | `test-output/golden.txt` names every failing task. The measured pass rate is reported, not assumed. |
 | Lead (after each merge) | All of the above, rerun on `main` | Counts match what the teammate reported. Any difference is logged in `WORKLOG.md`. |
