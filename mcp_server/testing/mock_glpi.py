@@ -43,6 +43,8 @@ class MockGlpi:
     calls: list[tuple[str, str, int]] = field(default_factory=list)  # (method, path, status)
     scripts: list[_Script] = field(default_factory=list)
     expand_names: dict[str, dict[int, str]] = field(default_factory=dict)  # field -> id -> name; missing ids stay unreadable (T8)
+    rights: dict[str, int] | None = None  # integer rights in getFullSession's active profile
+    full_session_dead: bool = False  # getFullSession answers 200 [] (an expired session)
     proxy_health: bool = True  # False: the URL is not the fault proxy
     substitute_profile: dict[int, int] = field(default_factory=dict)  # requested profile id -> the one GLPI silently gives (T6)
     _n: int = 0
@@ -136,12 +138,14 @@ class MockGlpi:
         if api == "/changeActiveEntities":
             self.scope_of[token] = (body.get("entities_id"), bool(body.get("is_recursive")))
             return jr(200, True)
+        if api == "/getFullSession" and self.full_session_dead:
+            return jr(200, [])  # what the proxy's expiry looks like on a GET
         if api == "/getFullSession":
             entity, rec = self.scope_of.get(token, (0, False))
             return jr(
                 200,
                 {"session": {"glpiactive_entity": entity, "glpiactive_entity_recursive": rec,
-                             "glpiactiveprofile": {"name": "Mock profile", "location": 23, "state": 0}}},
+                             "glpiactiveprofile": {"name": "Mock profile", **(self.rights or {"location": 23, "state": 0})}}},
             )
         parts = [p for p in api.split("/") if p]
         itemtype = parts[0] if parts else ""
