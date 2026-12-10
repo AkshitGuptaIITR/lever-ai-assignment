@@ -47,7 +47,11 @@ Every message between sessions, copied here with time, from → to, tag and the 
 
 | Gate | Where | Command | Counts (file) | Result |
 |---|---|---|---|---|
-| | | | | |
+| G0 | `main` @ `4b2fd75` | `uv run python -m pytest tests/common -v -rA > test-output/common.txt 2>&1` | executed=24 passed=24 failed=0 skipped=0 (`test-output/common.txt`) | pass |
+| G0 | `main` @ `4b2fd75` | `uv run python -c "import mcp, httpx, openpyxl, yaml"`; `uv lock --check` | both exit 0 | pass |
+| G0 | `main` @ `4b2fd75` | `git status --short` before the rerun | empty | pass |
+
+One G0 note: the first run of `tests/common` (before commit) had 1 failure, 23 passed. The failure was a wrong sort order in my own test's expected list, not in the code; the test was fixed and the suite rerun (24 passed) before the first commit of the code.
 
 Baseline recorded in step 3.0: the pack's own proxy tests, `cd proxy && uv run python -m unittest -v test_proxy > ../test-output/proxy.txt 2>&1`: 34 tests, OK (`test-output/proxy.txt`).
 

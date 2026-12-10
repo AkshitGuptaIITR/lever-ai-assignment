@@ -57,4 +57,4 @@ PASSED tests/common/test_transcript.py::test_reader_reports_a_bad_line_in_the_mi
 PASSED tests/common/test_transcript.py::test_reader_on_a_missing_file_is_empty
 PASSED tests/common/test_transcript.py::test_resume_appends_to_the_same_file_and_carries_seq_on
 PASSED tests/common/test_transcript.py::test_resume_after_a_torn_write_cuts_the_fragment_and_records_the_repair
-============================= 24 passed in 0.26s ==============================
+============================= 24 passed in 0.29s ==============================
