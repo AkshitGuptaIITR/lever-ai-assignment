@@ -1,0 +1,70 @@
+{
+  "ok": {
+    "readback": {
+      "child_checked": null,
+      "entity_path": "Root > Acme > India > Engineering",
+      "fields_match": true,
+      "id": 16,
+      "listed": true
+    },
+    "result": {
+      "followup_id": null,
+      "items_marker": "RECONITEMS-fedcba9876543210",
+      "marker": "RECONKEY-0123456789abcdef",
+      "outcome": "created",
+      "ticket_id": 16
+    },
+    "status": "ok"
+  },
+  "ok_followup_added": {
+    "readback": {
+      "child_checked": null,
+      "entity_path": "Root > Acme > India > Engineering",
+      "fields_match": true,
+      "id": 16,
+      "listed": true
+    },
+    "result": {
+      "followup_id": 3,
+      "items_marker": "RECONITEMS-00112233445566aa",
+      "marker": "RECONKEY-0123456789abcdef",
+      "outcome": "followup_added",
+      "ticket_id": 16
+    },
+    "status": "ok"
+  },
+  "ok_matched": {
+    "result": {
+      "followup_id": null,
+      "items_marker": "RECONITEMS-fedcba9876543210",
+      "marker": "RECONKEY-0123456789abcdef",
+      "outcome": "matched_existing",
+      "ticket_id": 16
+    },
+    "status": "ok"
+  },
+  "refused_invalid_kind": {
+    "code": "INVALID_VALUE",
+    "details": {},
+    "reason": "kind 'other' is not a discrepancy kind",
+    "resolve_hint": "use one of the seven kinds in contract 8.1",
+    "status": "refused"
+  },
+  "refused_missing_required": {
+    "code": "MISSING_REQUIRED_FIELD",
+    "details": {
+      "fields": [
+        "items"
+      ]
+    },
+    "reason": "required input missing or blank: items",
+    "resolve_hint": "provide a non-blank value for: items",
+    "status": "refused"
+  },
+  "unknown": {
+    "glpi_id": null,
+    "reason": "504 injected_timeout after POST /Ticket and no match found yet",
+    "safe_to_retry": true,
+    "status": "unknown"
+  }
+}

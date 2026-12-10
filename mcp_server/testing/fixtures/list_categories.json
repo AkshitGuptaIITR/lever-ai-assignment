@@ -1,0 +1,34 @@
+{
+  "empty": {
+    "result": {
+      "categories": [],
+      "empty_verified": true,
+      "total": 0
+    },
+    "status": "ok"
+  },
+  "ok": {
+    "result": {
+      "categories": [
+        {
+          "completename": "Hardware > Laptop",
+          "entity_path": "Root > Acme",
+          "id": 2,
+          "name": "Laptop",
+          "parent_id": 1,
+          "recursive": true
+        }
+      ],
+      "empty_verified": false,
+      "total": 1
+    },
+    "status": "ok"
+  },
+  "refused_upstream": {
+    "code": "UPSTREAM_UNAVAILABLE",
+    "details": {},
+    "reason": "GET /Location: 502 injected_502; gave up after 4 attempts",
+    "resolve_hint": "retry the call",
+    "status": "refused"
+  }
+}

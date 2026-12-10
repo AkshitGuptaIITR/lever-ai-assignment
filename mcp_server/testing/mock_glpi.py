@@ -1,0 +1,152 @@
+"""A small stand-in for GLPI behind the fault proxy, for httpx.MockTransport (backend unit tests).
+
+It models only what the backend relies on: sessions that can expire (the proxy's answers: a GET
+gets `200 []`, any other method gets the proxy's 401 object), the active scope, 200/206 paging with
+Content-Range, item reads (404 as a GLPI error array), POST/PUT/DELETE, and scripted faults.
+It is not a GLPI emulator: no entity visibility, no rights.
+"""
+
+from __future__ import annotations
+
+import json as jsonlib
+from dataclasses import dataclass, field
+from typing import Any, Callable
+from urllib.parse import parse_qs, urlsplit
+
+import httpx
+
+Responder = Callable[[httpx.Request], httpx.Response]
+
+
+def jr(status: int, body: Any, headers: dict[str, str] | None = None) -> httpx.Response:
+    return httpx.Response(status, json=body, headers=headers)
+
+
+INJECTED_502 = lambda: jr(502, {"error": "injected_502"})  # noqa: E731
+INJECTED_TIMEOUT = lambda: jr(504, {"error": "injected_timeout"})  # noqa: E731
+PROXY_401 = lambda: jr(401, {"error": "ERROR_SESSION_TOKEN_INVALID"})  # noqa: E731
+
+
+@dataclass
+class _Script:
+    method: str
+    path: str  # matched as a suffix of the path after /apirest.php
+    responses: list[Any]  # each: httpx.Response, a callable, or ("commit", response)
+
+
+@dataclass
+class MockGlpi:
+    data: dict[str, list[dict[str, Any]]] = field(default_factory=dict)
+    seed_fingerprint: str = "deadbeef"
+    live: dict[str, bool] = field(default_factory=dict)
+    scope_of: dict[str, tuple[Any, bool]] = field(default_factory=dict)
+    calls: list[tuple[str, str, int]] = field(default_factory=list)  # (method, path, status)
+    scripts: list[_Script] = field(default_factory=list)
+    _n: int = 0
+    _next_id: int = 1000
+
+    # -- test controls ---------------------------------------------------------------------
+
+    def script(self, method: str, path: str, *responses: Any) -> None:
+        """The next requests for METHOD path get these responses, in order, then normal service."""
+        self.scripts.append(_Script(method, path, list(responses)))
+
+    def script_dropped_write(self, method: str, path: str) -> None:
+        """The proxy's dropped_write: GLPI commits, the client gets 504 injected_timeout."""
+        self.script(method, path, ("commit", INJECTED_TIMEOUT()))
+
+    def expire_all(self) -> None:
+        for token in self.live:
+            self.live[token] = False
+
+    def transport(self) -> httpx.MockTransport:
+        return httpx.MockTransport(self._handle)
+
+    def count(self, method: str, path_suffix: str) -> int:
+        return sum(1 for m, p, _ in self.calls if m == method and p.endswith(path_suffix))
+
+    # -- the fake itself -------------------------------------------------------------------
+
+    def _handle(self, request: httpx.Request) -> httpx.Response:
+        url = urlsplit(str(request.url))
+        path = url.path
+        if path == "/_proxy/health":
+            return jr(200, {"ok": True, "seed_fingerprint": self.seed_fingerprint, "api_calls": len(self.calls)})
+        api = path.removeprefix("/apirest.php")
+        method = request.method
+        commit_first = False
+        for script in self.scripts:
+            if script.method == method and api.endswith(script.path) and script.responses:
+                item = script.responses.pop(0)
+                if isinstance(item, tuple) and item[0] == "commit":
+                    commit_first, item = True, item[1]
+                response = item(request) if callable(item) else item
+                if commit_first:
+                    self._serve(request, api, method)  # GLPI commits; the answer is discarded
+                self.calls.append((method, api, response.status_code))
+                return response
+        response = self._serve(request, api, method)
+        self.calls.append((method, api, response.status_code))
+        return response
+
+    def _serve(self, request: httpx.Request, api: str, method: str) -> httpx.Response:
+        query = parse_qs(urlsplit(str(request.url)).query)
+        if api == "/initSession":
+            self._n += 1
+            token = f"tok-{self._n:04d}"
+            self.live[token] = True
+            return jr(200, {"session_token": token})
+        token = request.headers.get("Session-Token", "")
+        if api == "/killSession":
+            self.live[token] = False
+            return jr(200, [])
+        if not self.live.get(token, False):
+            return jr(200, []) if method == "GET" else PROXY_401()
+        body = jsonlib.loads(request.content) if request.content else {}
+        if api == "/changeActiveEntities":
+            self.scope_of[token] = (body.get("entities_id"), bool(body.get("is_recursive")))
+            return jr(200, True)
+        if api == "/getFullSession":
+            entity, rec = self.scope_of.get(token, (0, False))
+            return jr(
+                200,
+                {"session": {"glpiactive_entity": entity, "glpiactive_entity_recursive": rec,
+                             "glpiactiveprofile": {"name": "Mock profile", "location": 23, "state": 0}}},
+            )
+        parts = [p for p in api.split("/") if p]
+        itemtype = parts[0] if parts else ""
+        rows = self.data.setdefault(itemtype, [])
+        if method == "GET" and len(parts) == 1:
+            start, end = 0, 49
+            if "range" in query:
+                a, _, b = query["range"][0].partition("-")
+                start, end = int(a), int(b)
+            page = rows[start : end + 1]
+            total = len(rows)
+            last = start + len(page) - 1
+            status = 200 if (start == 0 and end + 1 >= total) else 206
+            headers = {"Content-Range": f"{start}-{max(last, start)}/{total}"}
+            return jr(status, page, headers)
+        if method == "GET" and len(parts) == 2 and parts[1].isdigit():
+            for row in rows:
+                if row["id"] == int(parts[1]):
+                    return jr(200, row)
+            return jr(404, ["ERROR_ITEM_NOT_FOUND", "Item not found"])
+        if method == "GET" and len(parts) == 3:
+            return jr(200, self.data.setdefault(f"{itemtype}/{parts[1]}/{parts[2]}", []))
+        if method == "POST" and len(parts) == 1:
+            self._next_id += 1
+            row = {"id": self._next_id, **body.get("input", {})}
+            rows.append(row)
+            return jr(201, {"id": row["id"], "message": "Item successfully added"})
+        if method == "PUT" and len(parts) == 2:
+            for row in rows:
+                if row["id"] == int(parts[1]):
+                    row.update(body.get("input", {}))
+                    return jr(200, [{parts[1]: True, "message": ""}])
+            return jr(404, ["ERROR_ITEM_NOT_FOUND", "Item not found"])
+        if method == "DELETE" and len(parts) == 2:
+            before = len(rows)
+            self.data[itemtype] = [r for r in rows if r["id"] != int(parts[1])]
+            return jr(200, [{parts[1]: len(self.data[itemtype]) < before}])
+        return jr(404, ["ERROR_RESOURCE_NOT_FOUND", "Resource not found"])

@@ -1,0 +1,107 @@
+{
+  "ok": {
+    "readback": {
+      "child_checked": null,
+      "entity_path": "Root > Acme > India",
+      "fields_match": true,
+      "id": 101,
+      "listed": true
+    },
+    "result": {
+      "entity_path": "Root > Acme > India",
+      "id": 101,
+      "notes": [],
+      "outcome": "created"
+    },
+    "status": "ok"
+  },
+  "ok_matched": {
+    "readback": {
+      "child_checked": null,
+      "entity_path": "Root > Acme > India",
+      "fields_match": true,
+      "id": 5,
+      "listed": true
+    },
+    "result": {
+      "entity_path": "Root > Acme > India",
+      "id": 5,
+      "notes": [
+        "blank phone in the input; GLPI keeps its value"
+      ],
+      "outcome": "matched_existing"
+    },
+    "status": "ok"
+  },
+  "refused_ambiguous": {
+    "code": "AMBIGUOUS",
+    "details": {
+      "candidates": [
+        5,
+        9
+      ]
+    },
+    "reason": "two records match",
+    "resolve_hint": "name which one is meant",
+    "status": "refused"
+  },
+  "refused_conflict": {
+    "code": "CONFLICT",
+    "details": {
+      "field": "phone"
+    },
+    "reason": "existing record differs: phone '+91 1' vs '+91 2'",
+    "resolve_hint": "update it in GLPI by hand, or correct the input",
+    "status": "refused"
+  },
+  "refused_invalid_profile": {
+    "code": "INVALID_VALUE",
+    "details": {},
+    "reason": "unknown profile 'Wizard'",
+    "resolve_hint": "use a profile name that exists in GLPI",
+    "status": "refused"
+  },
+  "refused_missing_required": {
+    "code": "MISSING_REQUIRED_FIELD",
+    "details": {
+      "fields": [
+        "recursive"
+      ]
+    },
+    "reason": "required input missing or blank: recursive",
+    "resolve_hint": "provide a non-blank value for: recursive",
+    "status": "refused"
+  },
+  "refused_not_found": {
+    "code": "NOT_FOUND",
+    "details": {},
+    "reason": "parent 'Floor 9' does not exist in scope",
+    "resolve_hint": "create the parent first",
+    "status": "refused"
+  },
+  "refused_out_of_scope": {
+    "code": "OUT_OF_SCOPE",
+    "details": {},
+    "reason": "entity 'Root > Acme > Europe' is outside this session's entity",
+    "resolve_hint": "use the session entity or one below it",
+    "status": "refused"
+  },
+  "refused_profile_substituted": {
+    "code": "CONFLICT",
+    "details": {
+      "created_by_this_call": true,
+      "granted_profile": "Self-Service",
+      "requested_profile": "Technician",
+      "user_id": 33
+    },
+    "reason": "GLPI created the user with Self-Service instead of Technician (onboarding.bot cannot grant Technician)",
+    "resolve_hint": "an account that can grant Technician must set it",
+    "status": "refused"
+  },
+  "unknown": {
+    "glpi_id": null,
+    "reason": "504 injected_timeout after POST /Location and no match found yet",
+    "safe_to_retry": true,
+    "status": "unknown"
+  }
+}

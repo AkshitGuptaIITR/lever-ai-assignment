@@ -1,0 +1,45 @@
+============================= test session starts =============================
+platform win32 -- Python 3.11.8, pytest-9.2.0, pluggy-1.7.0 -- D:\wt\mcp\.venv\Scripts\python.exe
+cachedir: .pytest_cache
+rootdir: D:\wt\mcp
+configfile: pytest.ini
+plugins: anyio-4.16.0
+collecting ... collected 15 items
+
+tests/mcp/unit/test_client.py::test_fake_client_logs_calls_and_answers_fixed_function_and_sequence_handlers PASSED [  6%]
+tests/mcp/unit/test_client.py::test_fake_client_answers_TOOL_NOT_AVAILABLE_for_a_tool_without_a_handler PASSED [ 13%]
+tests/mcp/unit/test_client.py::test_fake_client_does_not_let_a_caller_mutate_its_fixed_answers PASSED [ 20%]
+tests/mcp/unit/test_client.py::test_fake_client_rejects_a_handler_that_is_not_an_envelope PASSED [ 26%]
+tests/mcp/unit/test_client.py::test_fake_client_lets_a_simulated_kill_pass_through PASSED [ 33%]
+tests/mcp/unit/test_client.py::test_envelope_builders_have_the_section_3_shapes PASSED [ 40%]
+tests/mcp/unit/test_client.py::test_there_is_one_fixture_file_per_tool_and_every_variant_is_a_valid_envelope PASSED [ 46%]
+tests/mcp/unit/test_client.py::test_every_write_tool_fixture_covers_ok_a_refusal_and_unknown PASSED [ 53%]
+tests/mcp/unit/test_client.py::test_every_list_fixture_reports_total_and_empty_verified_and_session_info_has_six_can_create_keys PASSED [ 60%]
+tests/mcp/unit/test_client.py::test_client_lists_exactly_the_role_map_and_returns_envelopes PASSED [ 66%]
+tests/mcp/unit/test_client.py::test_client_returns_TOOL_NOT_AVAILABLE_not_an_exception_for_a_tool_outside_the_role PASSED [ 73%]
+tests/mcp/unit/test_client.py::test_client_timeout_on_a_write_tool_is_unknown_and_on_a_read_tool_is_UPSTREAM_UNAVAILABLE PASSED [ 80%]
+tests/mcp/unit/test_client.py::test_client_after_close_answers_with_envelopes_and_close_is_idempotent PASSED [ 86%]
+tests/mcp/unit/test_client.py::test_client_passes_arguments_through_the_wrapper PASSED [ 93%]
+tests/mcp/unit/test_client.py::test_connect_refuses_an_unknown_role_before_starting_anything PASSED [100%]
+
+=================================== PASSES ====================================
+_ test_client_returns_TOOL_NOT_AVAILABLE_not_an_exception_for_a_tool_outside_the_role _
+------------------------------ Captured log call ------------------------------
+WARNING  client:session.py:1133 Tool ensure_user not listed by server, cannot validate any structured content
+=========================== short test summary info ===========================
+PASSED tests/mcp/unit/test_client.py::test_fake_client_logs_calls_and_answers_fixed_function_and_sequence_handlers
+PASSED tests/mcp/unit/test_client.py::test_fake_client_answers_TOOL_NOT_AVAILABLE_for_a_tool_without_a_handler
+PASSED tests/mcp/unit/test_client.py::test_fake_client_does_not_let_a_caller_mutate_its_fixed_answers
+PASSED tests/mcp/unit/test_client.py::test_fake_client_rejects_a_handler_that_is_not_an_envelope
+PASSED tests/mcp/unit/test_client.py::test_fake_client_lets_a_simulated_kill_pass_through
+PASSED tests/mcp/unit/test_client.py::test_envelope_builders_have_the_section_3_shapes
+PASSED tests/mcp/unit/test_client.py::test_there_is_one_fixture_file_per_tool_and_every_variant_is_a_valid_envelope
+PASSED tests/mcp/unit/test_client.py::test_every_write_tool_fixture_covers_ok_a_refusal_and_unknown
+PASSED tests/mcp/unit/test_client.py::test_every_list_fixture_reports_total_and_empty_verified_and_session_info_has_six_can_create_keys
+PASSED tests/mcp/unit/test_client.py::test_client_lists_exactly_the_role_map_and_returns_envelopes
+PASSED tests/mcp/unit/test_client.py::test_client_returns_TOOL_NOT_AVAILABLE_not_an_exception_for_a_tool_outside_the_role
+PASSED tests/mcp/unit/test_client.py::test_client_timeout_on_a_write_tool_is_unknown_and_on_a_read_tool_is_UPSTREAM_UNAVAILABLE
+PASSED tests/mcp/unit/test_client.py::test_client_after_close_answers_with_envelopes_and_close_is_idempotent
+PASSED tests/mcp/unit/test_client.py::test_client_passes_arguments_through_the_wrapper
+PASSED tests/mcp/unit/test_client.py::test_connect_refuses_an_unknown_role_before_starting_anything
+============================= 15 passed in 3.75s ==============================

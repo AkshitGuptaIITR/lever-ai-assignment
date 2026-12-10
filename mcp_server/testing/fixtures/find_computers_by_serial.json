@@ -1,0 +1,49 @@
+{
+  "ok": {
+    "result": {
+      "matches": {
+        "5CG2314X26": [
+          {
+            "entity_path": "Root > Acme > India > Engineering",
+            "id": 23,
+            "locations_id": 9,
+            "name": "ENG-LT-023",
+            "serial": "5CG2461X08",
+            "states_id": 1,
+            "users_id": 12
+          },
+          {
+            "entity_path": "Root > Acme > India > Engineering",
+            "id": 2,
+            "locations_id": 9,
+            "name": "ENG-LT-023",
+            "serial": "5CG2461X08",
+            "states_id": 1,
+            "users_id": 12
+          }
+        ],
+        "5CG2461X08": [
+          {
+            "entity_path": "Root > Acme > India > Engineering",
+            "id": 23,
+            "locations_id": 9,
+            "name": "ENG-LT-023",
+            "serial": "5CG2461X08",
+            "states_id": 1,
+            "users_id": 12
+          }
+        ],
+        "9ZZ7781QQQ": []
+      },
+      "total_computers": 40
+    },
+    "status": "ok"
+  },
+  "refused_upstream": {
+    "code": "UPSTREAM_UNAVAILABLE",
+    "details": {},
+    "reason": "GET /Location: 502 injected_502; gave up after 4 attempts",
+    "resolve_hint": "retry the call",
+    "status": "refused"
+  }
+}

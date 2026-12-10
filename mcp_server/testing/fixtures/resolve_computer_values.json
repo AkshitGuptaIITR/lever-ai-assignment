@@ -1,0 +1,32 @@
+{
+  "ok": {
+    "result": {
+      "locations": {
+        "Berlin Office": 12,
+        "Floor 3 Lab": 9,
+        "Floor 4 Lab": 10
+      },
+      "locations_in_scope": [],
+      "notes": [
+        "no location can be proven in scope as inventory.bot (live check T1)"
+      ],
+      "states": {
+        "Certified 2026-Q4": 1,
+        "In repair": 3,
+        "In use": 2,
+        "Retired": 4
+      },
+      "users": {
+        "rahul.bose": 11
+      }
+    },
+    "status": "ok"
+  },
+  "refused_upstream": {
+    "code": "UPSTREAM_UNAVAILABLE",
+    "details": {},
+    "reason": "GET /Location: 502 injected_502; gave up after 4 attempts",
+    "resolve_hint": "retry the call",
+    "status": "refused"
+  }
+}

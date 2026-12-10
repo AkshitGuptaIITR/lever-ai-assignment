@@ -1,0 +1,33 @@
+{
+  "ok": {
+    "result": {
+      "empty_verified": false,
+      "entities": [
+        {
+          "id": 1,
+          "name": "Acme",
+          "path": "Root > Acme"
+        },
+        {
+          "id": 2,
+          "name": "India",
+          "path": "Root > Acme > India"
+        },
+        {
+          "id": 4,
+          "name": "Engineering",
+          "path": "Root > Acme > India > Engineering"
+        }
+      ],
+      "total": 3
+    },
+    "status": "ok"
+  },
+  "refused_out_of_scope": {
+    "code": "OUT_OF_SCOPE",
+    "details": {},
+    "reason": "entity 'Root > Acme > Europe' is outside this session's entity",
+    "resolve_hint": "use the session entity or one below it",
+    "status": "refused"
+  }
+}
