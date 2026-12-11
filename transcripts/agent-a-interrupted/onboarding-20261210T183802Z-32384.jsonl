@@ -1,0 +1,13 @@
+{"ts":"2026-12-10T18:38:11.063Z","pid":3040,"event":"http","method":"GET","path":"/initSession","status":200,"fault":"ok","attempt":1,"ms":94}
+{"ts":"2026-12-10T18:38:11.192Z","pid":3040,"event":"http","method":"POST","path":"/changeActiveEntities","status":200,"fault":"ok","attempt":1,"ms":125}
+{"ts":"2026-12-10T18:38:11.242Z","pid":3040,"event":"http","method":"GET","path":"/Entity","status":502,"fault":"injected_502","attempt":1,"ms":47}
+{"ts":"2026-12-10T18:38:11.795Z","pid":3040,"event":"http","method":"GET","path":"/Entity","status":200,"fault":"ok","attempt":2,"ms":47}
+{"ts":"2026-12-10T18:38:11.934Z","pid":3040,"event":"http","method":"POST","path":"/changeActiveEntities","status":200,"fault":"ok","attempt":1,"ms":141}
+{"ts":"2026-12-10T18:38:11.934Z","pid":3040,"event":"startup","role":"onboarding","entity":"Root > Acme","entity_id":1,"seed_fingerprint":"4c388ec9","commit":"971e7992d7119647a38444ab98293b504a5efb8f"}
+{"ts":"2026-12-10T18:38:12.695Z","pid":3040,"event":"http","method":"GET","path":"/getFullSession","status":200,"fault":"ok","attempt":1,"ms":47}
+{"ts":"2026-12-10T18:38:12.695Z","pid":3040,"event":"tool","name":"session_info","status":"ok","code":null,"ms":47}
+{"ts":"2026-12-10T18:38:12.714Z","pid":3040,"event":"tool","name":"list_entity_tree","status":"ok","code":null,"ms":0}
+{"ts":"2026-12-10T18:38:12.809Z","pid":3040,"event":"http","method":"POST","path":"/changeActiveEntities","status":200,"fault":"ok","attempt":1,"ms":94}
+{"ts":"2026-12-10T18:38:16.800Z","pid":3040,"event":"http","method":"GET","path":"/Location","status":200,"fault":"ok","attempt":1,"ms":3984}
+{"ts":"2026-12-10T18:38:16.800Z","pid":3040,"event":"tool","name":"ensure_location","status":"ok","code":null,"ms":4078}
+{"ts":"2026-12-10T18:38:16.902Z","pid":3040,"event":"http","method":"POST","path":"/changeActiveEntities","status":200,"fault":"ok","attempt":1,"ms":93}
