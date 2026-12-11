@@ -40,7 +40,9 @@ def first(glpi, tmp_path):
 def test_first_run_totals_match_contract_v31(first):
     code, report, _, _ = first
     assert code == 0
-    assert report["counts"] == {"created": 23, "matched_existing": 14, "skipped_with_reason": 17, "unknown": 0, "rows": 54}
+    assert report["counts"] == {
+        "created": 23, "matched_existing": 14, "skipped_with_reason": 17, "unknown": 0, "transient": 0, "rows": 54,
+    }
 
 
 def test_first_run_totals_per_sheet(first):
@@ -182,7 +184,9 @@ def test_second_run_changes_nothing(glpi, tmp_path):
     assert code == 0
     assert r2["run_id"] != r1["run_id"]
     assert r2["writes"] == 0
-    assert r2["counts"] == {"created": 0, "matched_existing": 37, "skipped_with_reason": 17, "unknown": 0, "rows": 54}
+    assert r2["counts"] == {
+        "created": 0, "matched_existing": 37, "skipped_with_reason": 17, "unknown": 0, "transient": 0, "rows": 54,
+    }
     b1, b2 = rows_by(r1), rows_by(r2)
     for key, row in b1.items():
         if row["status"] == "created":
@@ -240,20 +244,35 @@ def test_unknown_then_created_stays_created_without_the_note(tmp_path):
     assert report["rows"][0]["status"] == "created" and report["rows"][0]["notes"] == []
 
 
-def test_a_refusal_is_copied_over_with_its_details_in_the_notes(tmp_path):
+def test_a_refusal_is_copied_over_with_its_details_as_a_structured_field(tmp_path):
     env = refused("CONFLICT", "readback differs", "check it by hand", {"written": True, "id": 9})
     code, report = do_run(session_client(env), tmp_path, one_location_workbook(tmp_path))
     row = report["rows"][0]
     assert code == 0
     assert (row["status"], row["code"], row["resolve_hint"]) == ("skipped_with_reason", "CONFLICT", "check it by hand")
-    assert "id 9" in row["notes"][0]
-    assert row["notes"][1] == 'details: {"id":9,"written":true}'
+    assert "id 9" in row["notes"][0] and len(row["notes"]) == 1  # the details are no longer repeated as note text
+    assert row["details"] == {"written": True, "id": 9}
 
 
-def test_a_refusal_without_details_adds_no_note(tmp_path):
+def test_a_refusal_without_details_has_an_empty_details_object_and_no_note(tmp_path):
     client = session_client(fixture("ensure_location", "refused_not_found"))
     _, report = do_run(client, tmp_path, one_location_workbook(tmp_path))
-    assert report["rows"][0]["code"] == "NOT_FOUND" and report["rows"][0]["notes"] == []
+    row = report["rows"][0]
+    assert row["code"] == "NOT_FOUND" and row["notes"] == [] and row["details"] == {}
+
+
+def test_rows_stopped_by_the_runner_itself_carry_empty_details(first):
+    assert first[2][("Users", 12)]["details"] == {}  # NOT_FOUND on the missing Operations entity: no tool was called
+
+
+def test_rows_stopped_by_a_rule_carry_the_rules_details(first):
+    assert first[2][("Users", 10)]["details"] == {"fields": ["Profile"]}
+    assert first[2][("Locations", 4)]["details"] == {"fields": ["Visible to child entities"]}
+
+
+def test_technician_refusals_carry_written_false_as_a_machine_checkable_field(first):
+    for row in (3, 20, 22):
+        assert first[2][("Users", row)]["details"]["written"] is False
 
 
 def test_a_malformed_ok_result_is_unknown_not_created(tmp_path):
@@ -435,6 +454,37 @@ def test_a_transient_refusal_says_it_is_not_a_decision_about_the_row(tmp_path):
     assert report["rows"][0]["notes"] == ["Transient failure, not a decision about this row; run again."]
 
 
+@pytest.mark.parametrize("code", ["UPSTREAM_UNAVAILABLE", "SESSION_FAILED", "INTERNAL"])
+def test_a_row_skipped_on_a_transient_code_makes_the_run_exit_4_and_is_counted(code, tmp_path):
+    client = session_client(refused(code, "transient", "retry"))
+    exit_code, report = do_run(client, tmp_path, one_location_workbook(tmp_path))
+    assert exit_code == 4
+    assert report["exit_code"] == 4 and report["complete"] is True
+    assert report["counts"]["transient"] == 1 and report["counts"]["unknown"] == 0
+    assert report["rows"][0]["status"] == "skipped_with_reason"  # still a skip in the row, per section 7
+    md = next((tmp_path / "reports").glob("*.md")).read_text(encoding="utf-8")
+    assert "1 transient. Run again:" in md
+
+
+@pytest.mark.parametrize("code", ["GLPI_RIGHT_MISSING", "CONFLICT", "NOT_FOUND", "INVALID_VALUE", "OUT_OF_SCOPE"])
+def test_a_final_skip_still_exits_0(code, tmp_path):
+    client = session_client(refused(code, "final", "fix it"))
+    exit_code, report = do_run(client, tmp_path, one_location_workbook(tmp_path))
+    assert exit_code == 0 and report["counts"]["transient"] == 0
+
+
+def test_a_failed_tree_refresh_makes_the_run_exit_4(glpi, tmp_path):
+    path = make_workbook(tmp_path, Groups=[[ENG, "Ops Two", "Yes"]])
+    client = glpi.client()
+    client.handlers["list_entity_tree"] = [tree_envelope("Root > Acme"), refused("UPSTREAM_UNAVAILABLE", "502s", "retry")]
+    exit_code, report = do_run(client, tmp_path, path)
+    assert exit_code == 4 and report["counts"]["transient"] == 1
+
+
+def test_a_clean_run_has_zero_transient_and_exits_0(first):
+    assert first[0] == 0 and first[1]["counts"]["transient"] == 0
+
+
 def test_the_closing_session_info_is_retried_so_writes_is_still_measured(tmp_path):
     def with_writes(n):
         env = fixture("session_info")
@@ -494,7 +544,7 @@ def test_a_readback_mismatch_is_a_final_skip_that_names_the_record_and_is_not_re
     record_id = glpi.records[("ensure_location", "Root > Acme > India", None, "Kolkata Office")]["id"]
     assert f"id {record_id}" in row["notes"][0] and "must not be created again" in row["notes"][0]
     assert "fields_match=False" in row["notes"][0]
-    assert any(n.startswith("details: ") for n in row["notes"])
+    assert row["details"]["written"] is True and row["details"]["id"] == record_id
     assert len(client.calls_to("ensure_location")) == 1  # never retried as a create
     assert report["writes"] == 1  # the write did happen, and the report says so
 
@@ -515,7 +565,8 @@ def test_a_rejected_write_with_written_false_is_a_skip_whose_details_are_kept(tm
     _, report = do_run(session_client(env), tmp_path, one_location_workbook(tmp_path))
     row = report["rows"][0]
     assert (row["status"], row["code"]) == ("skipped_with_reason", "CONFLICT")
-    assert row["notes"] == ['details: {"written":false}']  # no "record exists" claim
+    assert row["notes"] == []  # no "record exists" claim
+    assert row["details"] == {"written": False}
 
 
 def test_a_permission_rejection_is_right_missing_and_not_transient(tmp_path):

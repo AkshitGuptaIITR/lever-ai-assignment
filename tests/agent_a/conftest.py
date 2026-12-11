@@ -136,7 +136,7 @@ class FakeGlpi:
         if args["profile"] not in PROFILES:
             return refused("INVALID_VALUE", f"unknown profile {args['profile']!r}", "use a profile that exists")
         if args["profile"] == "Technician":  # T6: GLPI would silently grant Self-Service
-            return refused("GLPI_RIGHT_MISSING", "onboarding.bot cannot grant Technician", "an account that can grant Technician must create this user")
+            return refused("GLPI_RIGHT_MISSING", "onboarding.bot cannot grant Technician", "an account that can grant Technician must create this user", {"profile": "Technician", "written": False})
         self._put("ensure_user", "", login, profile=args["profile"], entity=entity, recursive=args["recursive"])
         self.writes += 1
         return ok({"outcome": "created", "id": self.records[("ensure_user", "", None, login)]["id"], "notes": [], "entity_path": entity})

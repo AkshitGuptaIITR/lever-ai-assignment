@@ -16,6 +16,14 @@ from agents.common import jsonio
 
 STATUSES = ("created", "matched_existing", "skipped_with_reason", "unknown")
 
+# Contract 9.1 (Agent A audit): a row skipped on one of these codes is not a decision about the row,
+# so the run reports it as `transient`, says "run again", and exits 4. Final skips (a missing field,
+# a refusal about rights) are not transient.
+TRANSIENT_CODES = frozenset({"UPSTREAM_UNAVAILABLE", "SESSION_FAILED", "INTERNAL"})
+
+# Decision: show a row's details in the .md only when they are short; the .json always has them.
+_MD_DETAILS_MAX = 80
+
 
 @dataclass
 class RowResult:
@@ -28,10 +36,17 @@ class RowResult:
     resolve_hint: str | None = None
     glpi_id: int | None = None
     notes: list[str] = field(default_factory=list)
+    # The refusal's `details` object as the tool sent it ({} when there is none), so a harness can
+    # check `written: false` without parsing notes.
+    details: dict[str, Any] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
         if self.status not in STATUSES:
             raise ValueError(f"unknown row status {self.status!r}")
+
+    @property
+    def transient(self) -> bool:
+        return self.status == "skipped_with_reason" and self.code in TRANSIENT_CODES
 
 
 def new_run_id(now: datetime | None = None) -> str:
@@ -70,7 +85,8 @@ def build_report(
         "complete": complete,
         # None means the run could not read session_info.writes at one end; never a guessed 0.
         "writes": writes,
-        "counts": {s: counts.get(s, 0) for s in STATUSES} | {"rows": len(rows)},
+        # `transient` is a subset of skipped_with_reason (rows that need another run), listed next to `unknown`.
+        "counts": {s: counts.get(s, 0) for s in STATUSES} | {"transient": sum(r.transient for r in rows), "rows": len(rows)},
         "counts_by_sheet": {sh: {s: c.get(s, 0) for s in STATUSES} for sh, c in by_sheet.items()},
         "rows": [asdict(r) for r in rows],
     }
@@ -93,7 +109,9 @@ def render_markdown(report: dict[str, Any]) -> str:
         "",
         *(["**INCOMPLETE: the run aborted; only the rows decided before it stopped are listed.**", ""] if not report.get("complete", True) else []),
         f"**{c['rows']} rows:** {c['created']} created, {c['matched_existing']} matched existing, "
-        f"{c['skipped_with_reason']} skipped with reason, {c['unknown']} unknown.",
+        f"{c['skipped_with_reason']} skipped with reason, {c['unknown']} unknown"
+        + (f", {c['transient']} transient" if c.get("transient") else "")
+        + ("." if not (c["unknown"] or c.get("transient")) else ". Run again: the unknown and transient rows were not decided."),
         "",
     ]
     by_sheet: dict[str, list[dict[str, Any]]] = {}
@@ -108,6 +126,9 @@ def render_markdown(report: dict[str, Any]) -> str:
             if r["glpi_id"] is not None:
                 detail.append(f"GLPI id {r['glpi_id']}")
             detail += [f"Note: {n}" for n in r["notes"]]
+            details = jsonio.canonical_json(r["details"]) if r.get("details") else ""
+            if details and len(details) <= _MD_DETAILS_MAX:
+                detail.append(f"Details: {details}")
             lines.append(
                 f"| {r['row']} | {_cell(r['key'])} | {r['status']} | {_cell(r['code'])} | "
                 f"{_cell(' '.join(d for d in detail if d))} |"

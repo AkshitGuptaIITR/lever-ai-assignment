@@ -19,14 +19,12 @@ from typing import Any, Callable, Protocol
 from agents.agent_a import report as rep
 from agents.agent_a.rules import check_workbook, display_key
 from agents.agent_a.workbook import Row, Workbook, WorkbookError, load_workbook
-from agents.common.jsonio import canonical_json
 from agents.common.transcript import TranscriptWriter
 
 AGENT = "agent-a"
 ROLE = "onboarding"
 DEFAULT_ENTITY = "Root > Acme"
-# Contract section 9.1: 0 done, 1 internal, 3 refused at start, 4 `unknown` rows remain (2 is Agent B's).
-TRANSIENT_CODES = frozenset({"UPSTREAM_UNAVAILABLE", "SESSION_FAILED", "INTERNAL"})
+# Contract section 9.1: 0 done, 1 internal, 3 refused at start, 4 an `unknown` or transient row remains (2 is Agent B's).
 EXIT_DONE, EXIT_INTERNAL, EXIT_REFUSED_AT_START, EXIT_UNKNOWN_OPS = 0, 1, 3, 4
 
 # Contract 5.5: sheet -> tool, and sheet -> key in session_info.result.can_create.
@@ -273,7 +271,7 @@ class Run:
         key = display_key(row)
         skip = self.skips.get((row.sheet, row.row_no))
         if skip is not None:
-            return rep.RowResult(row.sheet, row.row_no, key, "skipped_with_reason", skip.code, skip.reason, skip.resolve_hint, None, list(skip.notes))
+            return rep.RowResult(row.sheet, row.row_no, key, "skipped_with_reason", skip.code, skip.reason, skip.resolve_hint, None, list(skip.notes), dict(skip.details))
         try:
             return self._decide(row, key)
         except _Refused as r:
@@ -381,12 +379,15 @@ class Run:
                     f"(listed={details.get('listed')}, fields_match={details.get('fields_match')}, "
                     f"child_checked={details.get('child_checked')}); it was not retried and must not be created again."
                 )
-            if details:
-                notes.append(f"details: {canonical_json(details)}")
-            if env.get("code") in TRANSIENT_CODES:
-                # A transient failure is not a decision about the row, but §7 maps every refusal to a skip.
+            if env.get("code") in rep.TRANSIENT_CODES:
+                # A transient failure is not a decision about the row: section 7 maps it to a skip, and
+                # contract 9.1 makes the run exit 4 and count it as `transient`.
                 notes.append("Transient failure, not a decision about this row; run again.")
-            return rep.RowResult(s, n, key, "skipped_with_reason", env.get("code"), env.get("reason"), env.get("resolve_hint"), None, notes)
+            # Decision (contract 9.1): the refusal's details travel as a structured field, not as note text.
+            return rep.RowResult(
+                s, n, key, "skipped_with_reason", env.get("code"), env.get("reason"), env.get("resolve_hint"),
+                None, notes, details if isinstance(details, dict) else {},
+            )
         if isinstance(env, dict) and env.get("status") == "unknown":
             return rep.RowResult(s, n, key, "unknown", reason=env.get("reason"), glpi_id=env.get("glpi_id") or first_id)
         return rep.RowResult(s, n, key, "unknown", reason=f"malformed envelope from {tool}: {type(env).__name__}")
@@ -473,7 +474,8 @@ def _run(client: _Traced, transcript: TranscriptWriter, path, entity, run_id, st
     # None, never a guessed 0, when either end could not be read.
     writes = writes_end - writes_start if writes_start is not None and writes_end is not None else None
 
-    code = EXIT_UNKNOWN_OPS if any(r.status == "unknown" for r in state.ordered_results()) else EXIT_DONE
+    # Contract 9.1: an `unknown` row or a row skipped on a transient code means the run must be repeated.
+    code = EXIT_UNKNOWN_OPS if any(r.status == "unknown" or r.transient for r in state.ordered_results()) else EXIT_DONE
     _write(transcript, wb, state, run_id, entity, path, started, reports_dir, writes, code, complete=True)
     return code
 
