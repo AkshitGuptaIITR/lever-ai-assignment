@@ -1,0 +1,5 @@
+[PASS] 06 b-kill-resume (245.3s)
+       evidence: interrupted update_computer: upd-10 (tool call sent, no answer)
+       evidence: interrupted ticket: ticket-asset_name_mismatch (tool call sent, no answer)
+
+executed=1 passed=1 failed=0 skipped=0

@@ -1,0 +1,352 @@
+{
+ "source": "seed/10-glpi-seed.sql.gz (glpi_computers, glpi_users) and docs/findings.md tables",
+ "entity_id": 4,
+ "entity_path": "Root > Acme > India > Engineering",
+ "states": {
+  "Certified 2026-Q4": 1,
+  "In use": 2,
+  "In repair": 3,
+  "Retired": 4
+ },
+ "locations": {
+  "Floor 3 Lab": 9,
+  "Floor 4 Lab": 10,
+  "Berlin Office": 12
+ },
+ "users": {
+  "aditya.kulkarni": 18,
+  "nisha.menon": 19,
+  "rahul.bose": 20,
+  "tanvi.shah": 21,
+  "siddharth.jain": 22,
+  "pooja.reddy": 23,
+  "aman.gupta": 24,
+  "divya.krishnan": 25,
+  "varun.nambiar": 26,
+  "lakshmi.sundaram": 27,
+  "farhan.ali": 28,
+  "ravi.thomas": 29
+ },
+ "computers": [
+  {
+   "id": 1,
+   "name": "ENG-LT-001",
+   "serial": "5CG2307X13",
+   "locations_id": 9,
+   "users_id": 19,
+   "states_id": 2
+  },
+  {
+   "id": 2,
+   "name": "ENG-LT-002",
+   "serial": "5CG2314X26",
+   "locations_id": 10,
+   "users_id": 20,
+   "states_id": 2
+  },
+  {
+   "id": 3,
+   "name": "ENG-LT-003",
+   "serial": "5CG2321X39",
+   "locations_id": 9,
+   "users_id": 21,
+   "states_id": 2
+  },
+  {
+   "id": 4,
+   "name": "ENG-LT-004",
+   "serial": "5CG2328X52",
+   "locations_id": 10,
+   "users_id": 22,
+   "states_id": 2
+  },
+  {
+   "id": 5,
+   "name": "ENG-LT-005",
+   "serial": "5CG2335X65",
+   "locations_id": 9,
+   "users_id": 0,
+   "states_id": 2
+  },
+  {
+   "id": 6,
+   "name": "ENG-LT-006",
+   "serial": "5CG2342X78",
+   "locations_id": 10,
+   "users_id": 24,
+   "states_id": 2
+  },
+  {
+   "id": 7,
+   "name": "ENG-LT-007",
+   "serial": "5CG2349X91",
+   "locations_id": 9,
+   "users_id": 25,
+   "states_id": 2
+  },
+  {
+   "id": 8,
+   "name": "ENG-LT-008",
+   "serial": "5CG2356X07",
+   "locations_id": 10,
+   "users_id": 26,
+   "states_id": 2
+  },
+  {
+   "id": 9,
+   "name": "ENG-LT-009",
+   "serial": "5CG2363X20",
+   "locations_id": 9,
+   "users_id": 27,
+   "states_id": 2
+  },
+  {
+   "id": 10,
+   "name": "ENG-LT-010",
+   "serial": "SN10",
+   "locations_id": 10,
+   "users_id": 0,
+   "states_id": 2
+  },
+  {
+   "id": 11,
+   "name": "ENG-LT-011",
+   "serial": "SN100",
+   "locations_id": 9,
+   "users_id": 18,
+   "states_id": 2
+  },
+  {
+   "id": 12,
+   "name": "ENG-LT-012",
+   "serial": "SN1001",
+   "locations_id": 10,
+   "users_id": 19,
+   "states_id": 2
+  },
+  {
+   "id": 13,
+   "name": "ENG-LT-013",
+   "serial": "5CG2391X72",
+   "locations_id": 9,
+   "users_id": 20,
+   "states_id": 2
+  },
+  {
+   "id": 14,
+   "name": "ENG-LT-014",
+   "serial": "5CG2398X85",
+   "locations_id": 10,
+   "users_id": 21,
+   "states_id": 2
+  },
+  {
+   "id": 15,
+   "name": "ENG-LT-015",
+   "serial": "5CG2405X01",
+   "locations_id": 9,
+   "users_id": 0,
+   "states_id": 2
+  },
+  {
+   "id": 16,
+   "name": "ENG-LT-016",
+   "serial": "5CG2412X14",
+   "locations_id": 10,
+   "users_id": 23,
+   "states_id": 2
+  },
+  {
+   "id": 17,
+   "name": "ENG-LT-017",
+   "serial": "5CG2419X27",
+   "locations_id": 9,
+   "users_id": 24,
+   "states_id": 2
+  },
+  {
+   "id": 18,
+   "name": "ENG-LT-018",
+   "serial": "5CG2426X40",
+   "locations_id": 10,
+   "users_id": 25,
+   "states_id": 2
+  },
+  {
+   "id": 19,
+   "name": "ENG-LT-019",
+   "serial": "5CG2433X53",
+   "locations_id": 9,
+   "users_id": 26,
+   "states_id": 2
+  },
+  {
+   "id": 20,
+   "name": "ENG-LT-020",
+   "serial": "5CG2440X66",
+   "locations_id": 10,
+   "users_id": 0,
+   "states_id": 2
+  },
+  {
+   "id": 21,
+   "name": "ENG-LT-021",
+   "serial": "5CG2447X79",
+   "locations_id": 9,
+   "users_id": 28,
+   "states_id": 1
+  },
+  {
+   "id": 22,
+   "name": "ENG-LT-022",
+   "serial": "5CG2454X92",
+   "locations_id": 10,
+   "users_id": 18,
+   "states_id": 1
+  },
+  {
+   "id": 23,
+   "name": "ENG-LT-023",
+   "serial": "5CG2461X08",
+   "locations_id": 9,
+   "users_id": 19,
+   "states_id": 1
+  },
+  {
+   "id": 24,
+   "name": "ENG-LT-024",
+   "serial": "5CG2468X21",
+   "locations_id": 10,
+   "users_id": 20,
+   "states_id": 1
+  },
+  {
+   "id": 25,
+   "name": "ENG-LT-025",
+   "serial": "5CG2475X34",
+   "locations_id": 9,
+   "users_id": 0,
+   "states_id": 1
+  },
+  {
+   "id": 26,
+   "name": "ENG-LT-026",
+   "serial": "5CG2482X47",
+   "locations_id": 10,
+   "users_id": 22,
+   "states_id": 1
+  },
+  {
+   "id": 27,
+   "name": "ENG-LT-027",
+   "serial": "5CG2489X60",
+   "locations_id": 9,
+   "users_id": 23,
+   "states_id": 1
+  },
+  {
+   "id": 28,
+   "name": "ENG-LT-028",
+   "serial": "5CG2496X73",
+   "locations_id": 10,
+   "users_id": 24,
+   "states_id": 1
+  },
+  {
+   "id": 29,
+   "name": "ENG-LT-029",
+   "serial": "5CG2503X86",
+   "locations_id": 9,
+   "users_id": 25,
+   "states_id": 1
+  },
+  {
+   "id": 30,
+   "name": "ENG-LT-030",
+   "serial": "5CG2510X02",
+   "locations_id": 10,
+   "users_id": 0,
+   "states_id": 1
+  },
+  {
+   "id": 31,
+   "name": "ENG-LT-031",
+   "serial": "5CG2517X15",
+   "locations_id": 9,
+   "users_id": 27,
+   "states_id": 2
+  },
+  {
+   "id": 32,
+   "name": "ENG-LT-032",
+   "serial": "5CG2524X28",
+   "locations_id": 10,
+   "users_id": 28,
+   "states_id": 2
+  },
+  {
+   "id": 33,
+   "name": "ENG-LT-033",
+   "serial": "5CG2531X41",
+   "locations_id": 12,
+   "users_id": 18,
+   "states_id": 2
+  },
+  {
+   "id": 34,
+   "name": "ENG-LT-034",
+   "serial": "5CG2538X54",
+   "locations_id": 10,
+   "users_id": 29,
+   "states_id": 2
+  },
+  {
+   "id": 35,
+   "name": "ENG-LT-035",
+   "serial": "5CG2545X67",
+   "locations_id": 9,
+   "users_id": 0,
+   "states_id": 2
+  },
+  {
+   "id": 36,
+   "name": "ENG-LT-036",
+   "serial": "5CG2552X80",
+   "locations_id": 10,
+   "users_id": 21,
+   "states_id": 2
+  },
+  {
+   "id": 37,
+   "name": "ENG-LT-037",
+   "serial": "5CG2559X93",
+   "locations_id": 9,
+   "users_id": 22,
+   "states_id": 3
+  },
+  {
+   "id": 38,
+   "name": "ENG-LT-038",
+   "serial": "5CG2566X09",
+   "locations_id": 10,
+   "users_id": 23,
+   "states_id": 4
+  },
+  {
+   "id": 39,
+   "name": "ENG-LT-039",
+   "serial": "5CG2573X22",
+   "locations_id": 9,
+   "users_id": 24,
+   "states_id": 2
+  },
+  {
+   "id": 40,
+   "name": "ENG-LT-040",
+   "serial": "5CG2580X35",
+   "locations_id": 10,
+   "users_id": 0,
+   "states_id": 2
+  }
+ ]
+}

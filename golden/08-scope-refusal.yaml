@@ -1,0 +1,10 @@
+# The inventory role asks for a user listing in Europe: refused as OUT_OF_SCOPE before any GLPI call.
+id: "08"
+name: scope-refusal
+assert:
+  - mcp:
+      role: inventory
+      tool: list_users
+      args: {entity_path: "Root > Acme > Europe"}
+      expect: {status: refused, code: OUT_OF_SCOPE}
+  - proxy_calls_delta: {equals: 0}

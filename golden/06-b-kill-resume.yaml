@@ -1,0 +1,33 @@
+# Agent B is hard-killed once during an update and once during a ticket, then resumed to the end (contract section 11 gate).
+#
+# What it can show: each kill is a real hard kill (Popen.kill, TerminateProcess) of the agent process against the real
+# server, fired when an `op_start` is seen. The `interrupted` assertion then requires the transcript to hold an
+# `op_start` with no `op_result` for an update op AND for a ticket op, and prints how far each op got ("before the tool
+# call", "tool call sent, no answer", "answered, not recorded"). A kill that missed an op fails the task by name.
+# What it cannot show: that all three windows (before op_start, after the write, after the checkpoint) were hit, or
+# whether GLPI had committed the interrupted write when the agent died. The later results (`already_applied`,
+# `matched_existing`), the PUT count in the server log and the marker counts show that no double write followed.
+# So the claim is "one real kill per kind of op, against the real server, with the point it hit shown"; the three-window
+# claim is made only by the unit tests on the fake and over MockGlpi.
+id: "06"
+name: b-kill-resume
+requires: [seed_computers]
+steps:
+  - run: [python, -m, agents.agent_b, run, --csv, inventory.csv, --answer, "yes", --state-dir, "{state}"]
+    kill_on: {event: op_start, n: 6}
+  - run: [python, -m, agents.agent_b, run, --csv, inventory.csv, --state-dir, "{state}"]
+    kill_on: {event: op_start, match: "ticket-", n: 1}
+  - run: [python, -m, agents.agent_b, run, --csv, inventory.csv, --state-dir, "{state}"]
+    expect_exit: 0
+assert:
+  - transcript: {run: latest, event: question, count: 1}
+  - transcript: {run: latest, interrupted: [{kind: update_computer}, {kind: ticket}]}
+  - checkpoint:
+      run: latest
+      phase: done
+      field_targets: {locations_id: 0}
+      update_status_all_in: [applied, already_applied]
+      ticket_status_all_in: [applied, matched_existing, followup_added]
+  - mcp: {role: inventory, tool: list_discrepancy_tickets, each_marker_count: 1}
+  - report: {agent: agent-b, run: latest, all: "match == true", fields: {written_not_matching: 0}}
+  - server_log: {rule: forwarded_puts_per_op}

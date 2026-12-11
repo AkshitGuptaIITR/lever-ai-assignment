@@ -1,0 +1,95 @@
+{
+  "all_match": true,
+  "entity_path": "Root > Acme > India > Engineering",
+  "ops": [
+    {
+      "items_marker": "RECONITEMS-6731455e06b86929",
+      "items_marker_count": 1,
+      "items_marker_present": true,
+      "kind": "ticket",
+      "marker": "RECONKEY-545e21093b5607bc",
+      "match": true,
+      "op_id": "ticket-asset_name_mismatch",
+      "status": "matched_existing",
+      "ticket_ids": [
+        34
+      ],
+      "tickets_with_marker": 1
+    },
+    {
+      "items_marker": "RECONITEMS-dae8741b7cb444b6",
+      "items_marker_count": 1,
+      "items_marker_present": true,
+      "kind": "ticket",
+      "marker": "RECONKEY-8c26ecafc4624fea",
+      "match": true,
+      "op_id": "ticket-duplicate_serial",
+      "status": "matched_existing",
+      "ticket_ids": [
+        35
+      ],
+      "tickets_with_marker": 1
+    },
+    {
+      "items_marker": "RECONITEMS-5f3367f89a1d766b",
+      "items_marker_count": 1,
+      "items_marker_present": true,
+      "kind": "ticket",
+      "marker": "RECONKEY-45db2ae2656dfd93",
+      "match": true,
+      "op_id": "ticket-missing_required_field",
+      "status": "matched_existing",
+      "ticket_ids": [
+        36
+      ],
+      "tickets_with_marker": 1
+    },
+    {
+      "items_marker": "RECONITEMS-86b0e4efff8ddf1f",
+      "items_marker_count": 1,
+      "items_marker_present": true,
+      "kind": "ticket",
+      "marker": "RECONKEY-7232a82cddcab62f",
+      "match": true,
+      "op_id": "ticket-unknown_serial",
+      "status": "matched_existing",
+      "ticket_ids": [
+        37
+      ],
+      "tickets_with_marker": 1
+    },
+    {
+      "items_marker": "RECONITEMS-f50b68a4bd05244c",
+      "items_marker_count": 1,
+      "items_marker_present": true,
+      "kind": "ticket",
+      "marker": "RECONKEY-bd92a26b359ed250",
+      "match": true,
+      "op_id": "ticket-unmapped_state",
+      "status": "matched_existing",
+      "ticket_ids": [
+        38
+      ],
+      "tickets_with_marker": 1
+    },
+    {
+      "items_marker": "RECONITEMS-2a11be0578f571fc",
+      "items_marker_count": 1,
+      "items_marker_present": true,
+      "kind": "ticket",
+      "marker": "RECONKEY-d8639244bd66796b",
+      "match": true,
+      "op_id": "ticket-unresolved_value",
+      "status": "matched_existing",
+      "ticket_ids": [
+        39
+      ],
+      "tickets_with_marker": 1
+    }
+  ],
+  "phase": "done",
+  "run_id": "b-6e395e8e259b-3",
+  "writes": 0,
+  "written_not_matching": 0,
+  "written_not_matching_computers": []
+}

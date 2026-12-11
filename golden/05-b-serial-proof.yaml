@@ -1,0 +1,16 @@
+# Assertions on task 04's plan: a serial is proven or skipped. SN10 is ENG-LT-010 only (not SN100 = 011, SN1001 = 012).
+id: "05"
+name: b-serial-proof
+# Reads task 04's declined plan, so it is skipped (named) unless the latest agent-b run is a declined one.
+requires: [agent_b_declined_run]
+assert:
+  - checkpoint:
+      run: latest
+      has_ops_for: [10]
+      no_ops_for: [11, 12, 2, 4, 6, 8]
+      ticket_serials:
+        duplicate_serial: ["5CG2314X26", "5CG2328X52", "5CG2342X78", "5CG2356X07"]
+        unknown_serial: ["9ZZ7781QQQ", "9ZZ7782QQQ"]
+      serial_only_in_tickets:
+        duplicate_serial: ["5CG2314X26", "5CG2328X52", "5CG2342X78", "5CG2356X07"]
+        unknown_serial: ["9ZZ7781QQQ", "9ZZ7782QQQ"]

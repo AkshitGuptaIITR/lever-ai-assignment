@@ -1,0 +1,17 @@
+# Agent B again after task 06: a new run (not 06's) with nothing left to update, every ticket matched, nothing written.
+id: "07"
+name: b-rerun-after-done
+# Repeats a finished run, so it is skipped (named) unless the latest agent-b run is `done` (task 06 completed).
+requires: [agent_b_done_run]
+steps:
+  - run: [python, -m, agents.agent_b, run, --csv, inventory.csv, --answer, "yes", --state-dir, "{state}"]
+    expect_exit: 0
+assert:
+  - transcript: {run: latest, event: question, count: 1}
+  - checkpoint:
+      run: latest
+      run_number_min: 2   # a new run: -2 after a reset, -3 when 04's declined run came first
+      phase: done
+      update_ops: 0
+      ticket_status_all_in: [matched_existing]
+  - report: {agent: agent-b, run: latest, writes: 0, fields: {written_not_matching: 0}}

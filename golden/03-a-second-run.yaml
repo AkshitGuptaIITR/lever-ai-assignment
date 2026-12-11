@@ -1,0 +1,8 @@
+# Agent A again: every created row is now matched_existing, the skips are unchanged, and nothing is written.
+id: "03"
+name: a-second-run
+steps:
+  - run: [python, -m, agents.agent_a, run, --workbook, workbook.xlsx]
+    expect_exit: 0
+assert:
+  - report: {agent: agent-a, run: latest, writes: 0, rerun_of: first}

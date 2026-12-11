@@ -1,0 +1,26 @@
+{
+  "seed_computers": {
+    "role": "inventory",
+    "computers": 40,
+    "rows": [
+      {
+        "serial": "5CG2307X13",
+        "name": "ENG-LT-001",
+        "state": "In use"
+      },
+      {
+        "serial": "5CG2461X08",
+        "name": "ENG-LT-023",
+        "state": "Certified 2026-Q4"
+      }
+    ]
+  },
+  "agent_b_declined_run": {
+    "agent_b_latest_phase": "declined",
+    "hint": "Golden 05 reads the plan of task 04's declined run: run 04 first, in the same state directory."
+  },
+  "agent_b_done_run": {
+    "agent_b_latest_phase": "done",
+    "hint": "Golden 07 repeats a finished run: run 06 to completion first, in the same state directory."
+  }
+}

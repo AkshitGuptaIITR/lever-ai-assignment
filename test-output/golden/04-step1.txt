@@ -1,0 +1,50 @@
+Plan for Root > Acme > India > Engineering
+run b-6e395e8e259b-1, plan 9d06b9fe03c1
+
+COMPUTER UPDATES: 16 computers, 16 fields
+  ENG-LT-001 (5CG2307X13, CSV line 4): state: In use -> Certified 2026-Q4
+  ENG-LT-003 (5CG2321X39, CSV line 6): state: In use -> Certified 2026-Q4
+  ENG-LT-005 (5CG2335X65, CSV line 8): state: In use -> Certified 2026-Q4
+  ENG-LT-007 (5CG2349X91, CSV line 10): state: In use -> Certified 2026-Q4
+  ENG-LT-009 (5CG2363X20, CSV line 12): state: In use -> Certified 2026-Q4
+  ENG-LT-010 (SN10, CSV line 24): state: In use -> Certified 2026-Q4
+  ENG-LT-013 (5CG2391X72, CSV line 13): state: In use -> Certified 2026-Q4
+  ENG-LT-015 (5CG2405X01, CSV line 14): state: In use -> Certified 2026-Q4
+  ENG-LT-017 (5CG2419X27, CSV line 15): state: In use -> Certified 2026-Q4
+  ENG-LT-019 (5CG2433X53, CSV line 16): state: In use -> Certified 2026-Q4
+
+STATE DOWNGRADES (Certified -> other): 6
+  ENG-LT-023 (5CG2461X08, CSV line 22): Certified 2026-Q4 -> In use
+  ENG-LT-026 (5CG2482X47, CSV line 30): Certified 2026-Q4 -> In use
+  ENG-LT-027 (5CG2489X60, CSV line 31): Certified 2026-Q4 -> In use
+  ENG-LT-028 (5CG2496X73, CSV line 32): Certified 2026-Q4 -> In use
+  ENG-LT-029 (5CG2503X86, CSV line 33): Certified 2026-Q4 -> In use
+  ENG-LT-030 (5CG2510X02, CSV line 34): Certified 2026-Q4 -> In use
+
+DISCREPANCY TICKETS: 6 (one per kind; an existing ticket gets one followup only if its items changed)
+  asset_name_mismatch: 2 item(s), asset name differs (never renamed)
+    - CSV line 22, 5CG2461X08 (ENG-LT-023): asset name is 'ENG-LT-023-OLD' in the CSV and 'ENG-LT-023' in GLPI. Not renamed. Resolve: decide which name is right and rename it in GLPI.
+    - CSV line 23, 5CG2468X21 (ENG-LT-024): asset name is 'ENG LT 024' in the CSV and 'ENG-LT-024' in GLPI. Not renamed. Resolve: decide which name is right and rename it in GLPI.
+  duplicate_serial: 4 item(s), serial is not unique, so no record can be proven
+    - 5CG2314X26 appears on CSV lines 5, 18; it cannot be proven which record is meant. Skipped. Resolve: keep one row per serial in the CSV, or fix the duplicate serial in GLPI.
+    - 5CG2328X52 appears on CSV lines 7, 19; it cannot be proven which record is meant. Skipped. Resolve: keep one row per serial in the CSV, or fix the duplicate serial in GLPI.
+    - 5CG2342X78 appears on CSV lines 9, 20; it cannot be proven which record is meant. Skipped. Resolve: keep one row per serial in the CSV, or fix the duplicate serial in GLPI.
+    - 5CG2356X07 appears on CSV lines 11, 21; it cannot be proven which record is meant. Skipped. Resolve: keep one row per serial in the CSV, or fix the duplicate serial in GLPI.
+  missing_required_field: 1 item(s), required field is blank, row skipped
+    - CSV line 25, 5CG2475X34: required State* is blank. Row skipped. Resolve: fill in State and rerun.
+  unknown_serial: 2 item(s), no computer has this serial (nothing is created)
+    - CSV line 28, 9ZZ7781QQQ: no computer with this serial in Root > Acme > India > Engineering. Nothing created. Resolve: register the asset in GLPI or correct the serial.
+    - CSV line 29, 9ZZ7782QQQ: no computer with this serial in Root > Acme > India > Engineering. Nothing created. Resolve: register the asset in GLPI or correct the serial.
+  unmapped_state: 1 item(s), CSV state has no GLPI state
+    - CSV line 37, 5CG2566X09 (ENG-LT-038): state 'Missing' has no GLPI state; GLPI has 'Retired'. State left as is. Resolve: add a 'Missing' state to GLPI or confirm the computer's real state.
+  unresolved_value: 8 item(s), value could not be resolved or proven in scope
+    - CSV line 12, 5CG2363X20 (ENG-LT-009): location 'Floor 4 Lab' could not be proven to be in scope; GLPI has 'Floor 3 Lab'. Location left as is. Resolve: a role that can read the location's entity must confirm it.
+    - CSV line 13, 5CG2391X72 (ENG-LT-013): location 'Floor 4 Lab' could not be proven to be in scope; GLPI has 'Floor 3 Lab'. Location left as is. Resolve: a role that can read the location's entity must confirm it.
+    - CSV line 14, 5CG2405X01 (ENG-LT-015): location 'Floor 4 Lab' could not be proven to be in scope; GLPI has 'Floor 3 Lab'. Location left as is. Resolve: a role that can read the location's entity must confirm it.
+    - CSV line 15, 5CG2419X27 (ENG-LT-017): location 'Floor 4 Lab' could not be proven to be in scope; GLPI has 'Floor 3 Lab'. Location left as is. Resolve: a role that can read the location's entity must confirm it.
+    - CSV line 16, 5CG2433X53 (ENG-LT-019): location 'Floor 4 Lab' could not be proven to be in scope; GLPI has 'Floor 3 Lab'. Location left as is. Resolve: a role that can read the location's entity must confirm it.
+    - CSV line 17, 5CG2447X79 (ENG-LT-021): location 'Floor 4 Lab' could not be proven to be in scope; GLPI has 'Floor 3 Lab'. Location left as is. Resolve: a role that can read the location's entity must confirm it.
+    - CSV line 26, 5CG2531X41 (ENG-LT-033): location 'Floor 4 Lab' could not be proven to be in scope; GLPI has 'Berlin Office'. Location left as is. Resolve: a role that can read the location's entity must confirm it.
+    - CSV line 27, 5CG2545X67 (ENG-LT-035): location 'Berlin Office' could not be proven to be in scope; GLPI has 'Floor 3 Lab'. Location left as is. Resolve: a role that can read the location's entity must confirm it.
+
+Apply this plan? [yes/no]
