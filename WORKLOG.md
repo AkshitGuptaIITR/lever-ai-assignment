@@ -288,6 +288,8 @@ No context is a masked secret value inside a recorded event. So a search of the 
 
 **This copy is a snapshot.** The Lead's current session file (`1a891385…`) was still being written; it, and any other file that changed, must be copied again after the last session closes, then compared and scanned again. The final copy time and result are recorded here.
 
+**Updated copy of 2026-12-11 14:23 UTC.** Re-copied the two files updated after the Lead session (`1a891385…`) closed (`1a891385-b99f-4c12-a1e3-4937dd3d6c28.jsonl` and `1a891385-b99f-4c12-a1e3-4937dd3d6c28/subagents/model-calls/calls.jsonl.record`): 34 files, 48.9 MB (`51,274,111` bytes), SHA-256 verified against `~/.claude/projects/` with 0 mismatches and 0 missing/extra files. Secret scan across all 34 files for the 6 `.env` values (`GLPI_API_TOKEN_INVENTORY`, `GLPI_API_TOKEN_ONBOARDING`, `GLPI_APP_TOKEN`, `GLPI_DB_PASSWORD`, `GLPI_ENV_FILE`, `GLPI_UI_ADMIN_PASSWORD`; in-process, counts only): **0 occurrences** (literal `[REDACTED]` mentions in raw docs/code: 669 across 18 files, no replacements made).
+
 | File | What was replaced |
 |---|---|
 | (none) | |
