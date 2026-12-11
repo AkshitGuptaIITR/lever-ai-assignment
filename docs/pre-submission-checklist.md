@@ -20,17 +20,21 @@ Goldens 08 and 10 start a real MCP server, which logs in, so they cost a few pro
 | ☑ | Scope refusal makes no proxy call | `uv run python -m harness golden --only 08` | PASS, `proxy_calls_delta == 0`. Result: PASS 8.55 s |
 | ☑ | Hooks bite | Fed the hook scripts test inputs (with `cwd` set): staging everything, `cat .env`, a test run piped to tail, and edits to `proxy/proxy.py`, `.env`, `docker-compose.yml` are denied; `docker compose down -v` and `proxy/config.yml` ask; controls allowed | Result: 11 of 11 as expected. Not yet tried by asking a fresh Claude Code session |
 
-### 1.2 Against the live stack, state as it is now (after the golden run)
+### 1.2 Against the live stack, state as it is now (after the golden run). Run 2026-12-11 on `a1d8c93`
 
-| ☐ | Check | How | Expect |
+I could not sign in to the UI (it needs the `.env` admin, which I never read), so the "UI" rows were checked with fresh **scoped listings through the MCP read tools**. That is the same view the UI shows, but it is not the UI itself. The rows marked "yours" still need your own look.
+
+| ☑ | Check | How | Expect / result |
 |---|---|---|---|
-| ☐ | **UI is the ground truth** | Sign in at http://localhost:8080 with the UI admin from `.env`. Open `reports/agent-a/a-20261211T034843Z.md`; for 3 rows it calls `created`, find the record in the UI under the entity the report names; for 3 rows it calls `skipped_with_reason`, confirm they are **not** there | created rows visible, skipped rows absent |
-| ☐ | One ticket per discrepancy group | In the UI, search tickets in `India > Engineering` for `RECONKEY-`; compare with `reports/agent-b/b-65ae417ba477-2.md` | one ticket per kind listed in the report, none twice |
-| ☐ | Computer states | 16 computers show `Certified 2026-Q4` as planned; the seed's own tickets are untouched | matches the Agent B report |
-| ☐ | Agent A rerun changes nothing | `uv run python -m agents.agent_a run --workbook workbook.xlsx`, open the new `reports/agent-a/*.md` | exit 0, created 0, writes 0 |
-| ☐ | Read a run like the live session will | `uv run python -m harness status`, then `--run <run_id>` for one run | last 20 events and the last non-ok envelope with its reason |
+| ◐ | **UI is the ground truth** (yours) | Sign in at http://localhost:8080 with the UI admin from `.env`. Open `reports/agent-a/a-20261211T034843Z.md`; for 3 rows it calls `created`, find the record in the UI under the entity the report names; for 3 rows it calls `skipped_with_reason`, confirm they are **not** there | Done by listing: all **23 of 23** `created` rows are in a fresh `Root > Acme` subtree listing. Of 15 non-entity skipped rows, 12 are absent. The other 3 are explained: Hyderabad Hub is a seed location (id 5), `jonas.weber` is a seed user (that is the CONFLICT), `neha.kapoor` r10 is the same login created at r2. Entities r2 and r3 (skipped) were not listed. Still yours: look in the UI once |
+| ☑ | One ticket per discrepancy group | In the UI, search tickets in `India > Engineering` for `RECONKEY-`; compare with `reports/agent-b/b-65ae417ba477-2.md` | Result: `list_discrepancy_tickets` returns **6 tickets** (ids 16 to 21), one per kind (`asset_name_mismatch`, `duplicate_serial`, `missing_required_field`, `unknown_serial`, `unmapped_state`, `unresolved_value`), no duplicate titles, 6 distinct `RECONKEY-` markers |
+| ☑ | Computer states | The report's 16 update ops against the live computers | Result: all **16 update ops** (`states_id` 10 to state 1, 6 to state 2) match the live listing; the other 24 of 40 computers are untouched. **The earlier wording was wrong:** the updates change `states_id` only, nothing writes "Certified 2026-Q4". "Seed's own tickets untouched" was **not** checked (the listing only shows `RECONKEY-` tickets) |
+| ☑ | Agent A rerun changes nothing | `uv run python -m agents.agent_a run --workbook workbook.xlsx`, open the new `reports/agent-a/*.md` | Result: run `a-20261211T071215Z`, exit 0, created 0, matched 37, skipped 17, **writes 0**. Same counts as the earlier second run |
+| ☑ | Read a run like the live session will | `uv run python -m harness status`, then `--run <run_id>` for one run | Result: all runs listed; `--run b-65ae417ba477-2` shows phase `done`, 126 events, last non-ok envelope none; `--run a-20261211T071215Z` shows last non-ok envelope `ensure_user` refused `GLPI_RIGHT_MISSING` (Technician would silently become Self-Service) with its reason and what would resolve it |
 
-Your own records (`zz-p3-…` live-test scratch) should not appear anywhere in the UI.
+No `zz-p3` scratch record appears in the locations, groups, suppliers, categories or users listings (0 hits in 16, 10, 8, 15 and 42 records).
+
+The rerun left three new untracked files (`reports/agent-a/a-20261211T071215Z.{json,md}`, `transcripts/agent-a/a-20261211T071215Z.jsonl`). Commit or delete them before packaging.
 
 ### 1.3 Needs a fresh seed (this is destructive: `docker compose down -v && docker compose up -d --build`)
 
