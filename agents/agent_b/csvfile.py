@@ -132,7 +132,12 @@ def parse_csv_text(raw: bytes) -> CsvFile:
             )
     except csv.Error as exc:
         raise CsvError(str(exc), idx + reader.line_num) from None
-    return CsvFile(entity_path=entity_path, rows=tuple(rows), sha256=hashlib.sha256(raw).hexdigest())
+    # Decision: the hash (and so the run id, `b-<hash of entity id and this>`) is taken over the bytes with line
+    # endings normalised to LF, the same way the lines are read above. With `core.autocrlf` on Windows the same
+    # committed file is CRLF in one checkout and mixed in another; a raw-byte hash gave each checkout its own run id,
+    # and a clean clone then reused the run id of the committed evidence (checklist 1.5, 2026-12-11).
+    stable = raw.replace(b"\r\n", b"\n").replace(b"\r", b"\n")
+    return CsvFile(entity_path=entity_path, rows=tuple(rows), sha256=hashlib.sha256(stable).hexdigest())
 
 
 def read_csv(path: str | Path) -> CsvFile:

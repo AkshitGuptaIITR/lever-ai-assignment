@@ -50,7 +50,14 @@ def _resolve_run(ctx: Ctx, agent: str, which: str) -> str | None:
 
 
 def _events(ctx: Ctx, agent: str, run_id: str) -> list[dict[str, Any]]:
-    return read_transcript(ctx.transcripts_dir / agent / f"{run_id}.jsonl").events
+    ev = read_transcript(ctx.transcripts_dir / agent / f"{run_id}.jsonl").events
+    # Decision: only the latest lifetime of a run id counts. The transcript is appended to, and a run id
+    # (entity id + CSV hash + counter) comes back when the same CSV is run again on a fresh seed, so a checkout that
+    # already holds older evidence for that id (committed, or from an earlier suite) has several lifetimes in one file.
+    # Their server logs are under the gitignored logs/ and are absent on a clean clone (checklist 1.5).
+    # A lifetime starts at a run_start with resumed explicitly false; a resumed run_start continues it.
+    starts = [i for i, e in enumerate(ev) if e.get("event") == "run_start" and e.get("resumed") is False]
+    return ev[starts[-1]:] if starts else ev
 
 
 def _json(path: Path) -> Any:

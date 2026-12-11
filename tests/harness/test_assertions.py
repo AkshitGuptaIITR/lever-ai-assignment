@@ -188,6 +188,29 @@ def test_server_log_extra_put_explained_by_unknown_or_unfinished_op(ctx, tmp_pat
     assert check(ctx, "server_log", {"rule": "forwarded_puts_per_op", "run": "b-cccccccccccc-1"}) == []
 
 
+def test_only_the_latest_lifetime_of_a_run_id_is_checked(ctx, tmp_path):
+    # Same run id seen twice: an old lifetime (its server log is gone, as in a clean clone) and a new one that was
+    # killed once and resumed. Only the new lifetime's logs and ops may be looked at.
+    gone, log1, log2 = tmp_path / "gone.jsonl", tmp_path / "n1.jsonl", tmp_path / "n2.jsonl"
+    put = json.dumps({"event": "write_forwarded", "method": "PUT", "itemtype": "Computer", "id": 7}) + "\n"
+    log1.write_text(put, encoding="utf-8")
+    log2.write_text(put, encoding="utf-8")
+    old = [("run_start", {"resumed": False, "server_log": str(gone)}), ("op_start", {"op_id": "upd-3"}),
+           ("op_result", {"op_id": "upd-3", "status": "applied"})]
+    new = [("run_start", {"resumed": False, "server_log": str(log1)}), ("op_start", {"op_id": "upd-7"}),
+           ("run_start", {"resumed": True, "server_log": str(log2)}), ("op_start", {"op_id": "upd-7"}),
+           ("op_result", {"op_id": "upd-7", "status": "applied"})]
+    put_transcript(ctx, "b-aaaaaaaaaaaa-1", old + new)
+    assert check(ctx, "server_log", {"rule": "forwarded_puts_per_op"}) == []  # the old log is never opened
+    # the resumed start belongs to the new lifetime, so its own log is still required
+    log2.unlink()
+    assert "does not exist" in check(ctx, "server_log", {"rule": "forwarded_puts_per_op"})[0]
+    # an older lifetime's ops do not leak into the new one: upd-3 is not a planned op of the new lifetime
+    log2.write_text(put, encoding="utf-8")
+    log1.write_text(put + json.dumps({"event": "write_forwarded", "method": "PUT", "itemtype": "Computer", "id": 3}) + "\n", encoding="utf-8")
+    assert "which has no update op" in check(ctx, "server_log", {"rule": "forwarded_puts_per_op"})[0]
+
+
 def test_mcp_expectation_and_proxy_delta(ctx):
     calls = []
 

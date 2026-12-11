@@ -1,0 +1,1370 @@
+﻿============================= test session starts =============================
+platform win32 -- Python 3.11.8, pytest-9.2.0, pluggy-1.7.0 -- d:\Software Development\assignment-pack\.venv\Scripts\python.exe
+cachedir: .pytest_cache
+rootdir: D:\Software Development\assignment-pack
+configfile: pytest.ini
+plugins: anyio-4.16.0
+collecting ... collected 678 items / 14 deselected / 664 selected
+
+tests/agent_a/test_report.py::test_run_id_format PASSED                  [  0%]
+tests/agent_a/test_report.py::test_counts_cover_all_four_statuses_even_when_zero PASSED [  0%]
+tests/agent_a/test_report.py::test_every_row_carries_the_contract_keys PASSED [  0%]
+tests/agent_a/test_report.py::test_writes_none_is_kept_as_null_not_zero PASSED [  0%]
+tests/agent_a/test_report.py::test_an_unknown_status_is_refused PASSED   [  0%]
+tests/agent_a/test_report.py::test_markdown_lists_each_row_and_escapes_pipes PASSED [  0%]
+tests/agent_a/test_report.py::test_transient_counts_only_the_three_transient_codes_on_skipped_rows PASSED [  1%]
+tests/agent_a/test_report.py::test_an_unknown_row_with_a_transient_looking_code_is_not_counted_as_transient PASSED [  1%]
+tests/agent_a/test_report.py::test_markdown_summary_says_run_again_when_rows_are_transient_and_not_otherwise PASSED [  1%]
+tests/agent_a/test_report.py::test_a_rows_details_are_a_structured_field_in_json_and_short_ones_show_in_markdown PASSED [  1%]
+tests/agent_a/test_report.py::test_write_report_writes_json_and_md_that_agree PASSED [  1%]
+tests/agent_a/test_report.py::test_the_same_inputs_give_the_same_report_bytes PASSED [  1%]
+tests/agent_a/test_rules.py::test_exactly_the_three_rows_with_a_blank_required_cell_are_stopped PASSED [  1%]
+tests/agent_a/test_rules.py::test_locations_r4_hyderabad_hub_is_missing_visible_first PASSED [  2%]
+tests/agent_a/test_rules.py::test_users_r10_is_missing_profile_not_a_duplicate_of_r2 PASSED [  2%]
+tests/agent_a/test_rules.py::test_users_r23_is_missing_visible PASSED    [  2%]
+tests/agent_a/test_rules.py::test_users_r9_and_r11_pass_the_offline_rules PASSED [  2%]
+tests/agent_a/test_rules.py::test_no_row_of_workbook_xlsx_is_a_step_2_duplicate_or_conflict PASSED [  2%]
+tests/agent_a/test_rules.py::test_same_name_in_different_scope_is_not_a_duplicate PASSED [  2%]
+tests/agent_a/test_rules.py::test_step_1_lists_every_blank_required_field_in_column_order PASSED [  3%]
+tests/agent_a/test_rules.py::test_a_blank_optional_cell_is_fine PASSED   [  3%]
+tests/agent_a/test_rules.py::test_step_1_wins_over_step_2 PASSED         [  3%]
+tests/agent_a/test_rules.py::test_a_row_with_a_missing_required_field_is_never_a_candidate_for_step_2 PASSED [  3%]
+tests/agent_a/test_rules.py::test_zero_and_none_text_are_values_not_blanks PASSED [  3%]
+tests/agent_a/test_rules.py::test_an_identical_later_row_is_a_duplicate_of_the_first PASSED [  3%]
+tests/agent_a/test_rules.py::test_a_later_row_with_fewer_cells_is_a_duplicate_subset PASSED [  3%]
+tests/agent_a/test_rules.py::test_three_identical_rows_are_both_duplicates_of_the_first PASSED [  4%]
+tests/agent_a/test_rules.py::test_conflicting_rows_are_all_ambiguous_and_name_every_row PASSED [  4%]
+tests/agent_a/test_rules.py::test_a_repeat_in_a_conflicting_group_is_ambiguous_too PASSED [  4%]
+tests/agent_a/test_rules.py::test_a_later_row_that_adds_information_is_ambiguous_never_merged PASSED [  4%]
+tests/agent_a/test_rules.py::test_keys_are_exact_case_and_inner_whitespace_matter PASSED [  4%]
+tests/agent_a/test_rules.py::test_the_same_name_in_another_entity_is_not_a_duplicate PASSED [  4%]
+tests/agent_a/test_rules.py::test_the_parent_is_part_of_a_location_key PASSED [  4%]
+tests/agent_a/test_rules.py::test_display_keys PASSED                    [  5%]
+tests/agent_a/test_rules.py::test_a_row_with_a_blank_required_key_cell_has_no_key PASSED [  5%]
+tests/agent_a/test_runner.py::test_first_run_totals_match_contract_v31 PASSED [  5%]
+tests/agent_a/test_runner.py::test_first_run_totals_per_sheet PASSED     [  5%]
+tests/agent_a/test_runner.py::test_the_report_has_one_entry_per_workbook_row_in_order PASSED [  5%]
+tests/agent_a/test_runner.py::test_missing_required_fields_are_reported_first PASSED [  5%]
+tests/agent_a/test_runner.py::test_entities_r2_r3_cannot_be_created_and_r4_is_matched PASSED [  6%]
+tests/agent_a/test_runner.py::test_rows_in_entities_that_do_not_exist_name_the_entities_row PASSED [  6%]
+tests/agent_a/test_runner.py::test_users_r11_misspelt_entity_names_engineering_as_the_likely_fix PASSED [  6%]
+tests/agent_a/test_runner.py::test_users_r9_is_a_conflict_and_technicians_are_right_missing PASSED [  6%]
+tests/agent_a/test_runner.py::test_maya_iyer_is_created_as_admin PASSED  [  6%]
+tests/agent_a/test_runner.py::test_same_name_in_another_scope_is_created_not_matched PASSED [  6%]
+tests/agent_a/test_runner.py::test_a_child_is_created_after_its_parent PASSED [  6%]
+tests/agent_a/test_runner.py::test_blank_workbook_phone_keeps_glpis_value_and_says_so PASSED [  7%]
+tests/agent_a/test_runner.py::test_blank_cells_are_never_sent PASSED     [  7%]
+tests/agent_a/test_runner.py::test_recursive_is_sent_only_where_the_sheet_has_a_visible_column PASSED [  7%]
+tests/agent_a/test_runner.py::test_rows_stopped_by_a_rule_or_the_entity_check_never_reach_a_tool PASSED [  7%]
+tests/agent_a/test_runner.py::test_writes_is_the_delta_of_session_info_writes PASSED [  7%]
+tests/agent_a/test_runner.py::test_the_report_files_and_transcript_exist PASSED [  7%]
+tests/agent_a/test_runner.py::test_second_run_changes_nothing PASSED     [  7%]
+tests/agent_a/test_runner.py::test_unknown_then_found_on_the_retry_is_created_with_a_note PASSED [  8%]
+tests/agent_a/test_runner.py::test_unknown_twice_is_unknown_and_exit_4 PASSED [  8%]
+tests/agent_a/test_runner.py::test_unknown_then_created_stays_created_without_the_note PASSED [  8%]
+tests/agent_a/test_runner.py::test_a_refusal_is_copied_over_with_its_details_as_a_structured_field PASSED [  8%]
+tests/agent_a/test_runner.py::test_a_refusal_without_details_has_an_empty_details_object_and_no_note PASSED [  8%]
+tests/agent_a/test_runner.py::test_rows_stopped_by_the_runner_itself_carry_empty_details PASSED [  8%]
+tests/agent_a/test_runner.py::test_rows_stopped_by_a_rule_carry_the_rules_details PASSED [  9%]
+tests/agent_a/test_runner.py::test_technician_refusals_carry_written_false_as_a_machine_checkable_field PASSED [  9%]
+tests/agent_a/test_runner.py::test_a_malformed_ok_result_is_unknown_not_created PASSED [  9%]
+tests/agent_a/test_runner.py::test_exit_3_for_an_unreadable_workbook PASSED [  9%]
+tests/agent_a/test_runner.py::test_exit_3_when_the_session_entity_is_not_the_configured_one PASSED [  9%]
+tests/agent_a/test_runner.py::test_exit_1_when_session_info_fails PASSED [  9%]
+tests/agent_a/test_runner.py::test_exit_1_and_a_run_end_event_when_the_client_blows_up PASSED [  9%]
+tests/agent_a/test_runner.py::test_writes_is_null_not_zero_when_session_info_cannot_be_read_at_the_end PASSED [ 10%]
+tests/agent_a/test_runner.py::test_a_child_listed_before_its_parent_is_created_after_it PASSED [ 10%]
+tests/agent_a/test_runner.py::test_a_child_of_a_skipped_parent_row_is_not_found_and_names_the_parent_row PASSED [ 10%]
+tests/agent_a/test_runner.py::test_two_workbook_rows_that_could_be_the_parent_are_not_guessed_between PASSED [ 10%]
+tests/agent_a/test_runner.py::test_a_visible_value_that_is_not_yes_or_no_is_invalid_and_never_sent PASSED [ 10%]
+tests/agent_a/test_runner.py::test_an_entity_outside_the_session_subtree_is_refused_before_any_tool_call PASSED [ 10%]
+tests/agent_a/test_runner.py::test_a_profile_that_can_create_entities_still_has_no_tool_to_do_it PASSED [ 10%]
+tests/agent_a/test_runner.py::test_a_path_missing_from_the_tree_is_looked_up_again_once_before_it_is_refused PASSED [ 11%]
+tests/agent_a/test_runner.py::test_a_path_that_is_still_missing_after_the_refresh_is_not_found PASSED [ 11%]
+tests/agent_a/test_runner.py::test_a_failed_tree_refresh_is_not_reported_as_does_not_exist PASSED [ 11%]
+tests/agent_a/test_runner.py::test_unknown_then_refused_on_the_retry_is_a_skip PASSED [ 11%]
+tests/agent_a/test_runner.py::test_the_id_seen_on_the_first_unknown_is_kept_when_the_retry_has_none PASSED [ 11%]
+tests/agent_a/test_runner.py::test_a_transient_refusal_says_it_is_not_a_decision_about_the_row PASSED [ 11%]
+tests/agent_a/test_runner.py::test_a_row_skipped_on_a_transient_code_makes_the_run_exit_4_and_is_counted[UPSTREAM_UNAVAILABLE] PASSED [ 12%]
+tests/agent_a/test_runner.py::test_a_row_skipped_on_a_transient_code_makes_the_run_exit_4_and_is_counted[SESSION_FAILED] PASSED [ 12%]
+tests/agent_a/test_runner.py::test_a_row_skipped_on_a_transient_code_makes_the_run_exit_4_and_is_counted[INTERNAL] PASSED [ 12%]
+tests/agent_a/test_runner.py::test_a_final_skip_still_exits_0[GLPI_RIGHT_MISSING] PASSED [ 12%]
+tests/agent_a/test_runner.py::test_a_final_skip_still_exits_0[CONFLICT] PASSED [ 12%]
+tests/agent_a/test_runner.py::test_a_final_skip_still_exits_0[NOT_FOUND] PASSED [ 12%]
+tests/agent_a/test_runner.py::test_a_final_skip_still_exits_0[INVALID_VALUE] PASSED [ 12%]
+tests/agent_a/test_runner.py::test_a_final_skip_still_exits_0[OUT_OF_SCOPE] PASSED [ 13%]
+tests/agent_a/test_runner.py::test_a_failed_tree_refresh_makes_the_run_exit_4 PASSED [ 13%]
+tests/agent_a/test_runner.py::test_a_clean_run_has_zero_transient_and_exits_0 PASSED [ 13%]
+tests/agent_a/test_runner.py::test_the_closing_session_info_is_retried_so_writes_is_still_measured PASSED [ 13%]
+tests/agent_a/test_runner.py::test_a_call_that_raises_mid_run_still_leaves_a_partial_report_with_the_row_in_flight_unknown PASSED [ 13%]
+tests/agent_a/test_runner.py::test_a_complete_run_says_so PASSED         [ 13%]
+tests/agent_a/test_runner.py::test_a_readback_mismatch_is_a_final_skip_that_names_the_record_and_is_not_retried PASSED [ 14%]
+tests/agent_a/test_runner.py::test_the_next_run_matches_the_record_a_mismatch_left_behind_instead_of_creating_it_again PASSED [ 14%]
+tests/agent_a/test_runner.py::test_a_rejected_write_with_written_false_is_a_skip_whose_details_are_kept PASSED [ 14%]
+tests/agent_a/test_runner.py::test_a_permission_rejection_is_right_missing_and_not_transient PASSED [ 14%]
+tests/agent_a/test_runner_local.py::test_a_false_right_skips_the_row_without_calling_a_tool PASSED [ 14%]
+tests/agent_a/test_runner_local.py::test_a_missing_can_create_key_is_read_as_no_right_and_is_named PASSED [ 14%]
+tests/agent_a/test_runner_local.py::test_the_not_checked_note_names_each_unresolved_reference PASSED [ 14%]
+tests/agent_a/test_runner_local.py::test_no_note_when_the_row_has_no_reference_to_check PASSED [ 15%]
+tests/agent_a/test_runner_local.py::test_entities_r2_is_right_missing_when_the_right_is_false PASSED [ 15%]
+tests/agent_a/test_runner_local.py::test_entities_r2_is_right_missing_when_the_key_is_absent PASSED [ 15%]
+tests/agent_a/test_runner_local.py::test_entities_r4_engineering_is_matched_whatever_the_right PASSED [ 15%]
+tests/agent_a/test_runner_local.py::test_rows_in_a_missing_entity_name_the_entities_row PASSED [ 15%]
+tests/agent_a/test_runner_local.py::test_a_misspelt_entity_path_names_the_likely_fix_but_is_not_used PASSED [ 15%]
+tests/agent_a/test_runner_local.py::test_run_id_is_used_as_is_when_nothing_exists PASSED [ 15%]
+tests/agent_a/test_runner_local.py::test_run_id_waits_a_second_when_a_transcript_or_report_exists[t/{id}.jsonl] PASSED [ 16%]
+tests/agent_a/test_runner_local.py::test_run_id_waits_a_second_when_a_transcript_or_report_exists[r/{id}.json] PASSED [ 16%]
+tests/agent_a/test_runner_local.py::test_run_id_waits_a_second_when_a_transcript_or_report_exists[r/{id}.md] PASSED [ 16%]
+tests/agent_a/test_runner_local.py::test_the_run_id_keeps_the_contract_format PASSED [ 16%]
+tests/agent_a/test_workbook.py::test_the_six_sheets_load_in_contract_order PASSED [ 16%]
+tests/agent_a/test_workbook.py::test_row_counts_per_sheet_match_the_workbook PASSED [ 16%]
+tests/agent_a/test_workbook.py::test_row_numbers_are_the_excel_row_numbers PASSED [ 17%]
+tests/agent_a/test_workbook.py::test_required_columns_come_from_the_star_in_the_header PASSED [ 17%]
+tests/agent_a/test_workbook.py::test_a_blank_cell_is_none_and_is_not_filled_from_a_neighbour PASSED [ 17%]
+tests/agent_a/test_workbook.py::test_users_r10_has_no_profile_and_no_email_even_though_r2_has_both PASSED [ 17%]
+tests/agent_a/test_workbook.py::test_users_r23_has_no_visible_flag PASSED [ 17%]
+tests/agent_a/test_workbook.py::test_workbook_hash_is_the_sha256_of_the_file PASSED [ 17%]
+tests/agent_a/test_workbook.py::test_clean_cell[None-None] PASSED        [ 17%]
+tests/agent_a/test_workbook.py::test_clean_cell[-None] PASSED            [ 18%]
+tests/agent_a/test_workbook.py::test_clean_cell[   -None] PASSED         [ 18%]
+tests/agent_a/test_workbook.py::test_clean_cell[\t\n-None] PASSED        [ 18%]
+tests/agent_a/test_workbook.py::test_clean_cell[  Yes -Yes] PASSED       [ 18%]
+tests/agent_a/test_workbook.py::test_clean_cell[0-0_0] PASSED            [ 18%]
+tests/agent_a/test_workbook.py::test_clean_cell[0-0_1] PASSED            [ 18%]
+tests/agent_a/test_workbook.py::test_clean_cell[12.0-12] PASSED          [ 18%]
+tests/agent_a/test_workbook.py::test_clean_cell[none-none] PASSED        [ 19%]
+tests/agent_a/test_workbook.py::test_clean_cell[same as above-same as above] PASSED [ 19%]
+tests/agent_a/test_workbook.py::test_clean_cell[Mumbai  Office-Mumbai  Office] PASSED [ 19%]
+tests/agent_a/test_workbook.py::test_clean_cell[mumbai office-mumbai office] PASSED [ 19%]
+tests/agent_a/test_workbook.py::test_fully_blank_rows_are_not_records_but_keep_row_numbers PASSED [ 19%]
+tests/agent_a/test_workbook.py::test_a_missing_sheet_is_a_workbook_error PASSED [ 19%]
+tests/agent_a/test_workbook.py::test_a_missing_column_is_a_workbook_error PASSED [ 20%]
+tests/agent_a/test_workbook.py::test_a_duplicate_column_is_a_workbook_error PASSED [ 20%]
+tests/agent_a/test_workbook.py::test_a_file_that_is_not_a_workbook_is_a_workbook_error PASSED [ 20%]
+tests/agent_a/test_workbook.py::test_a_missing_file_is_a_workbook_error PASSED [ 20%]
+tests/agent_b/test_adapters.py::test_session_entity_has_no_id_and_the_id_comes_from_the_tree PASSED [ 20%]
+tests/agent_b/test_adapters.py::test_a_refusal_becomes_a_toolproblem_naming_code_and_reason PASSED [ 20%]
+tests/agent_b/test_adapters.py::test_computers_raw_ids_and_unverified_empty PASSED [ 20%]
+tests/agent_b/test_adapters.py::test_maps_with_empty_locations_in_scope_leave_every_location_unproven PASSED [ 21%]
+tests/agent_b/test_adapters.py::test_maps_mark_listed_locations_in_scope_by_id_or_name PASSED [ 21%]
+tests/agent_b/test_adapters.py::test_tickets_use_marker_and_items_markers_and_scan_followups PASSED [ 21%]
+tests/agent_b/test_adapters.py::test_a_ticket_title_is_never_used_as_a_marker PASSED [ 21%]
+tests/agent_b/test_adapters.py::test_two_identical_followups_on_one_ticket_count_twice_not_once PASSED [ 21%]
+tests/agent_b/test_adapters.py::test_the_real_tools_union_shape_is_not_double_counted PASSED [ 21%]
+tests/agent_b/test_adapters.py::test_the_body_marker_repeated_by_a_followup_counts_twice_in_the_real_shape PASSED [ 21%]
+tests/agent_b/test_adapters.py::test_an_unverified_empty_ticket_list_is_a_transient_refusal_not_none PASSED [ 22%]
+tests/agent_b/test_adapters.py::test_empty_states_or_a_fully_empty_resolve_result_is_refused_unless_verified PASSED [ 22%]
+tests/agent_b/test_adapters.py::test_an_entity_with_no_users_but_states_and_locations_is_still_usable PASSED [ 22%]
+tests/agent_b/test_against_real_tools.py::test_decline_plans_from_the_real_tools_and_writes_nothing PASSED [ 22%]
+tests/agent_b/test_against_real_tools.py::test_yes_run_applies_through_the_real_tools_and_a_rerun_changes_nothing PASSED [ 22%]
+tests/agent_b/test_against_real_tools.py::test_kill_right_after_a_real_write_then_restart_duplicates_nothing[1] PASSED [ 22%]
+tests/agent_b/test_against_real_tools.py::test_kill_right_after_a_real_write_then_restart_duplicates_nothing[2] PASSED [ 23%]
+tests/agent_b/test_against_real_tools.py::test_kill_right_after_a_real_write_then_restart_duplicates_nothing[3] PASSED [ 23%]
+tests/agent_b/test_against_real_tools.py::test_kill_right_after_a_real_write_then_restart_duplicates_nothing[4] PASSED [ 23%]
+tests/agent_b/test_against_real_tools.py::test_kill_right_after_a_real_write_then_restart_duplicates_nothing[5] PASSED [ 23%]
+tests/agent_b/test_audit.py::test_the_marker_once_in_the_ticket_matches PASSED [ 23%]
+tests/agent_b/test_audit.py::test_two_identical_followups_are_a_mismatch_not_a_match PASSED [ 23%]
+tests/agent_b/test_audit.py::test_a_missing_marker_or_a_second_ticket_with_the_key_is_a_mismatch PASSED [ 23%]
+tests/agent_b/test_audit.py::test_a_ticket_row_without_counts_still_reads_as_present_once PASSED [ 24%]
+tests/agent_b/test_checkpoint.py::test_run_id_format_and_first_run PASSED [ 24%]
+tests/agent_b/test_checkpoint.py::test_checkpoint_matches_contract_schema PASSED [ 24%]
+tests/agent_b/test_checkpoint.py::test_lifecycle_yes_path PASSED         [ 24%]
+tests/agent_b/test_checkpoint.py::test_lifecycle_decline_path PASSED     [ 24%]
+tests/agent_b/test_checkpoint.py::test_cannot_skip_the_question[approved] PASSED [ 24%]
+tests/agent_b/test_checkpoint.py::test_cannot_skip_the_question[finalising] PASSED [ 25%]
+tests/agent_b/test_checkpoint.py::test_cannot_skip_the_question[done] PASSED [ 25%]
+tests/agent_b/test_checkpoint.py::test_cannot_skip_the_question[declined] PASSED [ 25%]
+tests/agent_b/test_checkpoint.py::test_cannot_finish_with_pending_ops PASSED [ 25%]
+tests/agent_b/test_checkpoint.py::test_final_status_cannot_be_rewritten PASSED [ 25%]
+tests/agent_b/test_checkpoint.py::test_pending_ops_are_in_plan_order_and_skip_final PASSED [ 25%]
+tests/agent_b/test_checkpoint.py::test_resume_picks_latest_unfinished_run_and_starts_n_plus_1_after_done PASSED [ 25%]
+tests/agent_b/test_checkpoint.py::test_runs_with_other_csv_or_entity_are_independent PASSED [ 26%]
+tests/agent_b/test_checkpoint.py::test_reload_round_trip_keeps_hash_valid PASSED [ 26%]
+tests/agent_b/test_checkpoint.py::test_tampered_plan_is_detected PASSED  [ 26%]
+tests/agent_b/test_checkpoint.py::test_approval_bound_to_a_different_plan_is_refused PASSED [ 26%]
+tests/agent_b/test_checkpoint.py::test_torn_or_foreign_files_raise_checkpointerror PASSED [ 26%]
+tests/agent_b/test_checkpoint.py::test_save_is_atomic_when_serialisation_fails PASSED [ 26%]
+tests/agent_b/test_checkpoint.py::test_unfinished_lists_only_resumable_runs PASSED [ 26%]
+tests/agent_b/test_csvfile.py::test_real_inventory_csv_line_numbers_and_counts PASSED [ 27%]
+tests/agent_b/test_csvfile.py::test_mixed_line_endings_keep_physical_line_numbers PASSED [ 27%]
+tests/agent_b/test_csvfile.py::test_lone_cr_and_unicode_separators_do_not_shift_lines PASSED [ 27%]
+tests/agent_b/test_csvfile.py::test_blank_cells_are_none_and_outer_whitespace_stripped PASSED [ 27%]
+tests/agent_b/test_csvfile.py::test_blank_lines_are_skipped_but_counted PASSED [ 27%]
+tests/agent_b/test_csvfile.py::test_short_row_pads_blank PASSED          [ 27%]
+tests/agent_b/test_csvfile.py::test_bom_is_accepted_and_sha_is_of_the_bytes_with_the_bom_kept PASSED [ 28%]
+tests/agent_b/test_csvfile.py::test_sha_does_not_depend_on_the_line_ending_style PASSED [ 28%]
+tests/agent_b/test_csvfile.py::test_unreadable_input_raises_csverror[-empty] PASSED [ 28%]
+tests/agent_b/test_csvfile.py::test_unreadable_input_raises_csverror[Serial*,State*\nS1,Certified\n-first line] PASSED [ 28%]
+tests/agent_b/test_csvfile.py::test_unreadable_input_raises_csverror[# Entity:   \nSerial*,State*\n-blank] PASSED [ 28%]
+tests/agent_b/test_csvfile.py::test_unreadable_input_raises_csverror[# Entity: A\n# only comments\n-no header] PASSED [ 28%]
+tests/agent_b/test_csvfile.py::test_unreadable_input_raises_csverror[# Entity: A\nSerial*,Asset name\nS1,x\n-State] PASSED [ 28%]
+tests/agent_b/test_csvfile.py::test_unreadable_input_raises_csverror[# Entity: A\nAsset name,State*\nx,Certified\n-Serial] PASSED [ 29%]
+tests/agent_b/test_csvfile.py::test_unreadable_input_raises_csverror[# Entity: A\nSerial*,State*\nS1,Certified,extra\n-3 cells] PASSED [ 29%]
+tests/agent_b/test_csvfile.py::test_unreadable_input_raises_csverror[# Entity: A\n\xff\xfe\n-UTF-8] PASSED [ 29%]
+tests/agent_b/test_csvfile.py::test_error_carries_the_line_number PASSED [ 29%]
+tests/agent_b/test_csvfile.py::test_missing_file_is_a_csverror PASSED    [ 29%]
+tests/agent_b/test_fake_shapes.py::test_read_tools_have_the_fixtures_result_keys[session_info] PASSED [ 29%]
+tests/agent_b/test_fake_shapes.py::test_read_tools_have_the_fixtures_result_keys[list_entity_tree] PASSED [ 29%]
+tests/agent_b/test_fake_shapes.py::test_read_tools_have_the_fixtures_result_keys[list_computers] PASSED [ 30%]
+tests/agent_b/test_fake_shapes.py::test_read_tools_have_the_fixtures_result_keys[resolve_computer_values] PASSED [ 30%]
+tests/agent_b/test_fake_shapes.py::test_computer_rows_have_the_fixtures_keys PASSED [ 30%]
+tests/agent_b/test_fake_shapes.py::test_ticket_envelopes_have_the_fixtures_keys PASSED [ 30%]
+tests/agent_b/test_fake_shapes.py::test_update_computer_envelope_has_the_fixtures_result_keys PASSED [ 30%]
+tests/agent_b/test_fake_shapes.py::test_location_targets_are_refused_like_the_fixture PASSED [ 30%]
+tests/agent_b/test_fake_shapes.py::test_adapters_read_the_fixtures_themselves PASSED [ 31%]
+tests/agent_b/test_finalise.py::test_happy_path PASSED                   [ 31%]
+tests/agent_b/test_finalise.py::test_op_start_is_written_before_the_call_and_op_result_after_the_checkpoint PASSED [ 31%]
+tests/agent_b/test_finalise.py::test_kill_window_1_before_op_start[0] PASSED [ 31%]
+tests/agent_b/test_finalise.py::test_kill_window_1_before_op_start[1] PASSED [ 31%]
+tests/agent_b/test_finalise.py::test_kill_window_1_before_op_start[8] PASSED [ 31%]
+tests/agent_b/test_finalise.py::test_kill_window_1_before_op_start[15] PASSED [ 31%]
+tests/agent_b/test_finalise.py::test_kill_window_1_before_op_start[16] PASSED [ 32%]
+tests/agent_b/test_finalise.py::test_kill_window_1_before_op_start[17] PASSED [ 32%]
+tests/agent_b/test_finalise.py::test_kill_window_1_before_op_start[20] PASSED [ 32%]
+tests/agent_b/test_finalise.py::test_kill_window_1_before_op_start[21] PASSED [ 32%]
+tests/agent_b/test_finalise.py::test_kill_window_2_after_the_write_before_the_checkpoint[0] PASSED [ 32%]
+tests/agent_b/test_finalise.py::test_kill_window_2_after_the_write_before_the_checkpoint[1] PASSED [ 32%]
+tests/agent_b/test_finalise.py::test_kill_window_2_after_the_write_before_the_checkpoint[8] PASSED [ 32%]
+tests/agent_b/test_finalise.py::test_kill_window_2_after_the_write_before_the_checkpoint[15] PASSED [ 33%]
+tests/agent_b/test_finalise.py::test_kill_window_2_after_the_write_before_the_checkpoint[16] PASSED [ 33%]
+tests/agent_b/test_finalise.py::test_kill_window_2_after_the_write_before_the_checkpoint[17] PASSED [ 33%]
+tests/agent_b/test_finalise.py::test_kill_window_2_after_the_write_before_the_checkpoint[20] PASSED [ 33%]
+tests/agent_b/test_finalise.py::test_kill_window_2_after_the_write_before_the_checkpoint[21] PASSED [ 33%]
+tests/agent_b/test_finalise.py::test_kill_window_3_after_the_checkpoint[0] PASSED [ 33%]
+tests/agent_b/test_finalise.py::test_kill_window_3_after_the_checkpoint[1] PASSED [ 34%]
+tests/agent_b/test_finalise.py::test_kill_window_3_after_the_checkpoint[8] PASSED [ 34%]
+tests/agent_b/test_finalise.py::test_kill_window_3_after_the_checkpoint[15] PASSED [ 34%]
+tests/agent_b/test_finalise.py::test_kill_window_3_after_the_checkpoint[16] PASSED [ 34%]
+tests/agent_b/test_finalise.py::test_kill_window_3_after_the_checkpoint[17] PASSED [ 34%]
+tests/agent_b/test_finalise.py::test_kill_window_3_after_the_checkpoint[20] PASSED [ 34%]
+tests/agent_b/test_finalise.py::test_kill_window_3_after_the_checkpoint[21] PASSED [ 34%]
+tests/agent_b/test_finalise.py::test_repeated_kills_still_converge PASSED [ 35%]
+tests/agent_b/test_finalise.py::test_lost_response_is_unknown_then_resolved_by_the_end_of_the_run PASSED [ 35%]
+tests/agent_b/test_finalise.py::test_unknown_that_stays_unknown_ends_with_exit_4_and_is_resumable PASSED [ 35%]
+tests/agent_b/test_finalise.py::test_transient_refusal_is_unknown_not_final PASSED [ 35%]
+tests/agent_b/test_finalise.py::test_conflict_and_other_refusals_are_final PASSED [ 35%]
+tests/agent_b/test_finalise.py::test_a_conflict_does_not_stop_the_other_ops PASSED [ 35%]
+tests/agent_b/test_finalise.py::test_stale_ticket_gets_one_followup_and_a_rerun_adds_none PASSED [ 35%]
+tests/agent_b/test_finalise.py::test_finalise_refuses_an_unapproved_run PASSED [ 36%]
+tests/agent_b/test_finalise.py::test_tool_call_shapes_follow_the_contract PASSED [ 36%]
+tests/agent_b/test_finalise.py::test_conflict_written_true_keeps_the_id_and_is_not_applied PASSED [ 36%]
+tests/agent_b/test_finalise.py::test_conflict_written_false_has_no_id PASSED [ 36%]
+tests/agent_b/test_finalise.py::test_readback_conflict_is_final_recorded_with_written_and_never_retried PASSED [ 36%]
+tests/agent_b/test_finalise.py::test_rejected_write_is_conflict_written_false_and_changes_nothing PASSED [ 36%]
+tests/agent_b/test_finalise.py::test_an_unmarked_conflict_is_recorded_without_a_written_flag PASSED [ 37%]
+tests/agent_b/test_finalise.py::test_expected_is_the_current_value_even_when_it_is_zero PASSED [ 37%]
+tests/agent_b/test_finalise.py::test_an_ok_envelope_with_an_unrecognised_outcome_is_unknown_not_applied PASSED [ 37%]
+tests/agent_b/test_finalise.py::test_an_unrecognised_ok_outcome_ends_exit_4_and_the_op_is_retried_once PASSED [ 37%]
+tests/agent_b/test_finalise.py::test_a_kill_around_a_followup_adds_exactly_one_followup[before_op_start] PASSED [ 37%]
+tests/agent_b/test_finalise.py::test_a_kill_around_a_followup_adds_exactly_one_followup[after_the_write] PASSED [ 37%]
+tests/agent_b/test_finalise.py::test_a_kill_around_a_followup_adds_exactly_one_followup[after_the_checkpoint] PASSED [ 37%]
+tests/agent_b/test_planner.py::test_t1_proves_column_has_18_update_ops PASSED [ 38%]
+tests/agent_b/test_planner.py::test_t1_fails_column_has_16_update_ops PASSED [ 38%]
+tests/agent_b/test_planner.py::test_state_and_location_fields_set_match_the_contract_table PASSED [ 38%]
+tests/agent_b/test_planner.py::test_location_only_ops_are_021_and_033 PASSED [ 38%]
+tests/agent_b/test_planner.py::test_ops_carry_expected_values_from_glpi PASSED [ 38%]
+tests/agent_b/test_planner.py::test_six_downgrades_flagged PASSED        [ 38%]
+tests/agent_b/test_planner.py::test_ticket_kinds_t1_proves PASSED        [ 39%]
+tests/agent_b/test_planner.py::test_ticket_kinds_t1_fails_use_unresolved_value PASSED [ 39%]
+tests/agent_b/test_planner.py::test_serial_proof_sn10_maps_only_to_010 PASSED [ 39%]
+tests/agent_b/test_planner.py::test_duplicate_and_unknown_serials_appear_only_in_their_tickets PASSED [ 39%]
+tests/agent_b/test_planner.py::test_single_row_traps PASSED              [ 39%]
+tests/agent_b/test_planner.py::test_missing_state_row_changes_nothing_else PASSED [ 39%]
+tests/agent_b/test_planner.py::test_missing_state_keeps_other_fields_reconciled PASSED [ 39%]
+tests/agent_b/test_planner.py::test_blank_location_and_user_never_clear PASSED [ 40%]
+tests/agent_b/test_planner.py::test_blank_user_with_glpi_value_is_a_note PASSED [ 40%]
+tests/agent_b/test_planner.py::test_user_resolves_only_when_present PASSED [ 40%]
+tests/agent_b/test_planner.py::test_serial_matching_is_exact_equality_not_substring PASSED [ 40%]
+tests/agent_b/test_planner.py::test_serial_matching_more_than_one_glpi_computer_is_duplicate PASSED [ 40%]
+tests/agent_b/test_planner.py::test_unknown_state_token_blocks_only_that_field PASSED [ 40%]
+tests/agent_b/test_planner.py::test_unresolvable_state_or_location_name_goes_to_unresolved_value PASSED [ 40%]
+tests/agent_b/test_planner.py::test_equal_location_id_needs_no_proof PASSED [ 41%]
+tests/agent_b/test_planner.py::test_untouched_computers_get_no_ops PASSED [ 41%]
+tests/agent_b/test_planner.py::test_markers_follow_contract PASSED       [ 41%]
+tests/agent_b/test_planner.py::test_op_order_is_updates_by_computer_id_then_tickets_by_kind PASSED [ 41%]
+tests/agent_b/test_planner.py::test_plan_hash_is_deterministic_and_order_independent PASSED [ 41%]
+tests/agent_b/test_planner.py::test_plan_hash_changes_with_the_plan PASSED [ 41%]
+tests/agent_b/test_planner.py::test_second_pass_after_applying_the_plan_has_no_update_ops PASSED [ 42%]
+tests/agent_b/test_question.py::test_render_lists_updates_downgrades_and_tickets PASSED [ 42%]
+tests/agent_b/test_question.py::test_downgrades_are_listed_separately PASSED [ 42%]
+tests/agent_b/test_question.py::test_render_shows_blocked_and_skipped_reasons PASSED [ 42%]
+tests/agent_b/test_question.py::test_render_is_deterministic PASSED      [ 42%]
+tests/agent_b/test_question.py::test_render_in_fail_closed_mode_names_unresolved_values PASSED [ 42%]
+tests/agent_b/test_question.py::test_only_an_exact_yes_approves[yes-yes] PASSED [ 42%]
+tests/agent_b/test_question.py::test_only_an_exact_yes_approves[ YES \n-yes] PASSED [ 43%]
+tests/agent_b/test_question.py::test_only_an_exact_yes_approves[Yes-yes] PASSED [ 43%]
+tests/agent_b/test_question.py::test_only_an_exact_yes_approves[y-no] PASSED [ 43%]
+tests/agent_b/test_question.py::test_only_an_exact_yes_approves[no-no] PASSED [ 43%]
+tests/agent_b/test_question.py::test_only_an_exact_yes_approves[-no] PASSED [ 43%]
+tests/agent_b/test_question.py::test_only_an_exact_yes_approves[None-no] PASSED [ 43%]
+tests/agent_b/test_question.py::test_only_an_exact_yes_approves[yes please-no] PASSED [ 43%]
+tests/agent_b/test_question.py::test_ask_with_flag_prints_the_question_and_does_not_read_stdin PASSED [ 44%]
+tests/agent_b/test_question.py::test_ask_reads_stdin_when_there_is_no_flag PASSED [ 44%]
+tests/agent_b/test_question.py::test_ask_at_eof_declines PASSED          [ 44%]
+tests/agent_b/test_question.py::test_ask_can_print_through_a_callback PASSED [ 44%]
+tests/agent_b/test_question.py::test_question_is_recorded_once_per_plan PASSED [ 44%]
+tests/agent_b/test_question.py::test_header_count_and_listed_rows_agree_and_skipped_rows_are_counted PASSED [ 44%]
+tests/agent_b/test_runner.py::test_decline_writes_nothing_and_asks_once PASSED [ 45%]
+tests/agent_b/test_runner.py::test_yes_run_finalises_audits_and_ends_done PASSED [ 45%]
+tests/agent_b/test_runner.py::test_run_start_records_the_server_log_and_args_without_secrets PASSED [ 45%]
+tests/agent_b/test_runner.py::test_rerun_after_done_is_a_new_run_with_no_updates_and_matched_tickets PASSED [ 45%]
+tests/agent_b/test_runner.py::test_kill_mid_updates_then_restart_resumes_the_same_run_and_never_reasks PASSED [ 45%]
+tests/agent_b/test_runner.py::test_kill_while_waiting_for_the_answer_shows_the_same_plan_and_keeps_one_question PASSED [ 45%]
+tests/agent_b/test_runner.py::test_stdin_answer_other_than_yes_declines PASSED [ 45%]
+tests/agent_b/test_runner.py::test_declined_plan_can_be_put_again_only_as_a_new_run PASSED [ 46%]
+tests/agent_b/test_runner.py::test_unknown_ops_left_over_end_with_exit_4_and_a_resumable_run PASSED [ 46%]
+tests/agent_b/test_runner.py::test_csv_for_another_entity_is_refused_before_any_connection PASSED [ 46%]
+tests/agent_b/test_runner.py::test_unreadable_csv_is_refused PASSED      [ 46%]
+tests/agent_b/test_runner.py::test_server_entity_mismatch_is_refused_with_no_writes PASSED [ 46%]
+tests/agent_b/test_runner.py::test_read_tool_failure_exits_1_and_still_writes_run_end PASSED [ 46%]
+tests/agent_b/test_runner.py::test_an_unverified_empty_computer_list_is_not_treated_as_none PASSED [ 46%]
+tests/agent_b/test_runner.py::test_changed_csv_starts_an_independent_run PASSED [ 47%]
+tests/agent_b/test_runner.py::test_a_server_that_cannot_start_is_one_sanitised_line_and_exit_1 PASSED [ 47%]
+tests/agent_b/test_runner.py::test_a_readback_conflict_shows_in_the_audit_and_the_run_still_ends_done PASSED [ 47%]
+tests/agent_b/test_runner.py::test_a_clean_run_prints_its_summary_and_no_warning PASSED [ 47%]
+tests/agent_b/test_runner.py::test_the_report_assertion_can_check_the_written_not_matching_count PASSED [ 47%]
+tests/agent_b/test_runner.py::test_audit_readback_failure_after_done_says_finalise_is_complete PASSED [ 47%]
+tests/agent_b/test_runner.py::test_audit_readback_is_retried_so_one_injected_fault_does_not_end_a_finished_run_in_exit_1 PASSED [ 48%]
+tests/agent_b/test_runner.py::test_stderr_never_carries_a_secret_or_a_traceback PASSED [ 48%]
+tests/agent_b/test_runner.py::test_a_tool_problem_line_and_the_connect_failure_line_are_masked_too PASSED [ 48%]
+tests/common/test_jsonio.py::test_canonical_json_sorts_keys_and_uses_compact_separators PASSED [ 48%]
+tests/common/test_jsonio.py::test_canonical_json_is_independent_of_insertion_order PASSED [ 48%]
+tests/common/test_jsonio.py::test_canonical_json_keeps_unicode_as_utf8_not_escapes PASSED [ 48%]
+tests/common/test_jsonio.py::test_sha256_known_vector PASSED             [ 48%]
+tests/common/test_jsonio.py::test_sha256_of_json_matches_hash_of_canonical_text PASSED [ 49%]
+tests/common/test_jsonio.py::test_sha256_file PASSED                     [ 49%]
+tests/common/test_jsonio.py::test_atomic_write_creates_parent_folders_and_leaves_no_temp_file PASSED [ 49%]
+tests/common/test_jsonio.py::test_atomic_write_replaces_existing_content PASSED [ 49%]
+tests/common/test_jsonio.py::test_atomic_write_of_unserialisable_object_leaves_the_old_file_untouched PASSED [ 49%]
+tests/common/test_jsonio.py::test_atomic_write_removes_its_temp_file_when_the_replace_is_interrupted PASSED [ 49%]
+tests/common/test_transcript.py::test_line_shape_and_sequence PASSED     [ 50%]
+tests/common/test_transcript.py::test_each_line_is_on_disk_before_the_writer_is_closed PASSED [ 50%]
+tests/common/test_transcript.py::test_unknown_event_and_reserved_fields_are_rejected PASSED [ 50%]
+tests/common/test_transcript.py::test_secrets_are_masked_in_values_keys_and_nested_containers PASSED [ 50%]
+tests/common/test_transcript.py::test_secret_that_only_appears_after_stringifying_an_object_is_masked PASSED [ 50%]
+tests/common/test_transcript.py::test_very_short_secrets_are_ignored_rather_than_mangling_every_line PASSED [ 50%]
+tests/common/test_transcript.py::test_mask_without_secrets_returns_the_input_unchanged PASSED [ 50%]
+tests/common/test_transcript.py::test_secret_values_reads_the_env_and_the_env_file_but_only_secret_keys PASSED [ 51%]
+tests/common/test_transcript.py::test_secret_values_with_no_env_file_does_not_fail PASSED [ 51%]
+tests/common/test_transcript.py::test_reader_drops_a_torn_last_line_and_says_so PASSED [ 51%]
+tests/common/test_transcript.py::test_reader_reports_a_bad_line_in_the_middle_without_failing PASSED [ 51%]
+tests/common/test_transcript.py::test_reader_on_a_missing_file_is_empty PASSED [ 51%]
+tests/common/test_transcript.py::test_resume_appends_to_the_same_file_and_carries_seq_on PASSED [ 51%]
+tests/common/test_transcript.py::test_resume_after_a_torn_write_cuts_the_fragment_and_records_the_repair PASSED [ 51%]
+tests/harness/test_assertions.py::test_exit_code PASSED                  [ 52%]
+tests/harness/test_assertions.py::test_transcript_counts_events_of_the_latest_run PASSED [ 52%]
+tests/harness/test_assertions.py::test_checkpoint_fields PASSED          [ 52%]
+tests/harness/test_assertions.py::test_checkpoint_field_targets_and_ticket_kinds PASSED [ 52%]
+tests/harness/test_assertions.py::test_checkpoint_run_number_min PASSED  [ 52%]
+tests/harness/test_assertions.py::test_checkpoint_serial_in_two_kinds_fails PASSED [ 52%]
+tests/harness/test_assertions.py::test_report_agent_b_all_and_writes PASSED [ 53%]
+tests/harness/test_assertions.py::test_report_agent_a_rows_counts_and_expected_file PASSED [ 53%]
+tests/harness/test_assertions.py::test_report_rerun_of_requires_created_to_become_matched_and_skips_unchanged PASSED [ 53%]
+tests/harness/test_assertions.py::test_server_log_forwarded_puts_per_op PASSED [ 53%]
+tests/harness/test_assertions.py::test_server_log_extra_put_explained_by_unknown_or_unfinished_op PASSED [ 53%]
+tests/harness/test_assertions.py::test_only_the_latest_lifetime_of_a_run_id_is_checked PASSED [ 53%]
+tests/harness/test_assertions.py::test_mcp_expectation_and_proxy_delta PASSED [ 53%]
+tests/harness/test_assertions.py::test_mcp_counts_reconitems_markers_too PASSED [ 54%]
+tests/harness/test_assertions.py::test_mcp_each_marker_count PASSED      [ 54%]
+tests/harness/test_assertions.py::test_a_malformed_spec_is_a_failure_not_a_crash PASSED [ 54%]
+tests/harness/test_assertions.py::test_expiry_probe_passes_when_the_reinit_call_still_answers_a_verified_empty PASSED [ 54%]
+tests/harness/test_assertions.py::test_expiry_probe_fails_when_the_reinit_call_lost_the_verification PASSED [ 54%]
+tests/harness/test_assertions.py::test_expiry_probe_fails_when_the_reinit_call_ended_in_a_refusal PASSED [ 54%]
+tests/harness/test_assertions.py::test_expiry_probe_fails_when_no_expiry_is_ever_logged PASSED [ 54%]
+tests/harness/test_assertions.py::test_expiry_probe_skips_when_no_candidate_is_empty PASSED [ 55%]
+tests/harness/test_assertions.py::test_expiry_probe_rejects_an_unverified_empty_at_discovery PASSED [ 55%]
+tests/harness/test_assertions.py::test_list_tools_must_match_exactly_and_in_any_order PASSED [ 55%]
+tests/harness/test_assertions.py::test_version_must_equal_git_head PASSED [ 55%]
+tests/harness/test_assertions.py::test_git_head_is_read_in_the_servers_launch_checkout PASSED [ 55%]
+tests/harness/test_assertions.py::test_a_marker_twice_in_one_ticket_fails_even_when_only_one_ticket_carries_it PASSED [ 55%]
+tests/harness/test_assertions.py::test_interrupted_ops_name_how_far_each_killed_op_got PASSED [ 56%]
+tests/harness/test_assertions.py::test_interrupted_assertion_passes_with_evidence_and_fails_by_name_when_a_kill_missed PASSED [ 56%]
+tests/harness/test_assertions.py::test_user_posts_must_equal_created_users_rows PASSED [ 56%]
+tests/harness/test_assertions.py::test_an_extra_user_post_is_caught_even_though_the_report_row_says_skipped PASSED [ 56%]
+tests/harness/test_assertions.py::test_user_posts_rule_names_a_missing_server_log PASSED [ 56%]
+tests/harness/test_assertions.py::test_report_row_no_glpi_id PASSED      [ 56%]
+tests/harness/test_golden_loader.py::test_the_design_example_loads PASSED [ 56%]
+tests/harness/test_golden_loader.py::test_tasks_load_in_file_order PASSED [ 57%]
+tests/harness/test_golden_loader.py::test_assert_only_task_is_allowed PASSED [ 57%]
+tests/harness/test_golden_loader.py::test_malformed_files_fail_the_load_and_name_the_file[- not a mapping\n-mapping] PASSED [ 57%]
+tests/harness/test_golden_loader.py::test_malformed_files_fail_the_load_and_name_the_file[id: 6\nname: x\nassert:\n  - exit_code: 0\n-'id' must be] PASSED [ 57%]
+tests/harness/test_golden_loader.py::test_malformed_files_fail_the_load_and_name_the_file[id: "01"\nname: x\nbogus: 1\nassert:\n  - exit_code: 0\n-unknown key] PASSED [ 57%]
+tests/harness/test_golden_loader.py::test_malformed_files_fail_the_load_and_name_the_file[id: "01"\nname: x\nassert:\n  - nonsense: 1\n-unknown kind 'nonsense'] PASSED [ 57%]
+tests/harness/test_golden_loader.py::test_malformed_files_fail_the_load_and_name_the_file[id: "01"\nname: x\nassert:\n  - exit_code: 0\n    report: {}\n-exactly one kind] PASSED [ 57%]
+tests/harness/test_golden_loader.py::test_malformed_files_fail_the_load_and_name_the_file[id: "01"\nname: x\n-at least one assertion] PASSED [ 58%]
+tests/harness/test_golden_loader.py::test_malformed_files_fail_the_load_and_name_the_file[id: "01"\nname: x\nsteps:\n  - run: []\nassert:\n  - exit_code: 0\n-non-empty list] PASSED [ 58%]
+tests/harness/test_golden_loader.py::test_malformed_files_fail_the_load_and_name_the_file[id: "01"\nname: x\nsteps:\n  - run: [a]\n    kill_on: {n: 2}\nassert:\n  - exit_code: 0\n-needs 'event'] PASSED [ 58%]
+tests/harness/test_golden_loader.py::test_malformed_files_fail_the_load_and_name_the_file[id: "01"\nname: x\nsteps:\n  - run: [a]\n    kill_on: {event: e, n: 0}\nassert:\n  - exit_code: 0\n-positive] PASSED [ 58%]
+tests/harness/test_golden_loader.py::test_malformed_files_fail_the_load_and_name_the_file[id: "01"\nname: x\nsteps:\n  - run: [a]\n    extra: 1\nassert:\n  - exit_code: 0\n-keys must be] PASSED [ 58%]
+tests/harness/test_golden_loader.py::test_malformed_files_fail_the_load_and_name_the_file[id: "01"\nname: x\nrequires: seed\nassert:\n  - exit_code: 0\n-'requires'] PASSED [ 58%]
+tests/harness/test_golden_loader.py::test_malformed_files_fail_the_load_and_name_the_file[id: [unclosed\n-not valid YAML] PASSED [ 59%]
+tests/harness/test_golden_loader.py::test_malformed_files_fail_the_load_and_name_the_file[id: "01"\nname: x\nassert:\n  - checkpoint: {phse: done}\n-does not understand ['phse']] PASSED [ 59%]
+tests/harness/test_golden_loader.py::test_malformed_files_fail_the_load_and_name_the_file[id: "01"\nname: x\nassert:\n  - transcript: 5\n-does not understand] PASSED [ 59%]
+tests/harness/test_golden_loader.py::test_file_name_must_match_the_id PASSED [ 59%]
+tests/harness/test_golden_loader.py::test_duplicate_ids_are_refused PASSED [ 59%]
+tests/harness/test_golden_loader.py::test_expand_argv_replaces_leading_python_and_placeholders PASSED [ 59%]
+tests/harness/test_golden_loader.py::test_cli_list_and_only PASSED       [ 59%]
+tests/harness/test_golden_loader.py::test_cli_reports_a_malformed_file_with_exit_3 PASSED [ 60%]
+tests/harness/test_golden_loader.py::test_golden_refuses_to_start_with_an_unfinished_run PASSED [ 60%]
+tests/harness/test_golden_run.py::test_passing_task_writes_the_counts_line PASSED [ 60%]
+tests/harness/test_golden_run.py::test_failing_assertion_is_named_and_exits_1 PASSED [ 60%]
+tests/harness/test_golden_run.py::test_wrong_exit_code_fails_the_step_and_skips_the_assertions PASSED [ 60%]
+tests/harness/test_golden_run.py::test_kill_on_that_never_fires_fails_the_task PASSED [ 60%]
+tests/harness/test_golden_run.py::test_kill_then_resume_steps PASSED     [ 60%]
+tests/harness/test_golden_run.py::test_unmet_precondition_is_skipped_named_and_not_passed PASSED [ 61%]
+tests/harness/test_golden_run.py::test_met_precondition_lets_the_task_run PASSED [ 61%]
+tests/harness/test_golden_run.py::test_unknown_precondition_name_skips PASSED [ 61%]
+tests/harness/test_golden_run.py::test_tasks_run_in_order_and_each_is_reported PASSED [ 61%]
+tests/harness/test_golden_run.py::test_format_results_counts_skipped_separately PASSED [ 61%]
+tests/harness/test_golden_run.py::test_the_shipped_golden_dir_loads PASSED [ 61%]
+tests/harness/test_golden_run.py::test_a_probe_that_finds_nothing_to_probe_is_skipped_not_passed PASSED [ 62%]
+tests/harness/test_golden_run.py::test_a_task_that_needs_an_earlier_run_is_skipped_by_name_when_there_is_none PASSED [ 62%]
+tests/harness/test_golden_run.py::test_a_task_that_needs_a_finished_run_is_skipped_when_the_latest_run_is_only_declined PASSED [ 62%]
+tests/harness/test_golden_run.py::test_the_task_runs_when_the_latest_run_has_the_phase_it_needs PASSED [ 62%]
+tests/harness/test_golden_run.py::test_interrupted_evidence_is_printed_under_a_passing_task_and_a_missed_kill_fails_it PASSED [ 62%]
+tests/harness/test_procs.py::test_runs_to_the_end_and_captures_output PASSED [ 62%]
+tests/harness/test_procs.py::test_kill_on_the_nth_event PASSED           [ 62%]
+tests/harness/test_procs.py::test_kill_on_counts_only_events_written_during_this_step PASSED [ 63%]
+tests/harness/test_procs.py::test_kill_on_match_selects_by_substring PASSED [ 63%]
+tests/harness/test_procs.py::test_timeout_kills_and_says_so PASSED       [ 63%]
+tests/harness/test_procs.py::test_stdin_is_closed PASSED                 [ 63%]
+tests/harness/test_status.py::test_status_lists_agent_b_runs_with_counts_and_paths PASSED [ 63%]
+tests/harness/test_status.py::test_status_with_no_runs PASSED            [ 63%]
+tests/harness/test_status.py::test_status_reports_an_unreadable_checkpoint_instead_of_crashing PASSED [ 64%]
+tests/harness/test_status.py::test_agent_a_phase_comes_from_its_transcript PASSED [ 64%]
+tests/harness/test_status.py::test_run_detail_shows_last_20_events_and_the_last_bad_envelope PASSED [ 64%]
+tests/harness/test_status.py::test_run_detail_says_so_when_the_last_line_is_torn PASSED [ 64%]
+tests/harness/test_status.py::test_unknown_run_id_exits_1 PASSED         [ 64%]
+tests/harness/test_status.py::test_last_bad_envelope_none_when_all_ok_and_accepts_result_key PASSED [ 64%]
+tests/harness/test_status.py::test_cli_status_prints_and_returns_code PASSED [ 64%]
+tests/mcp/unit/test_audit_fixes.py::test_backend_error_after_a_write_was_sent_is_unknown PASSED [ 65%]
+tests/mcp/unit/test_audit_fixes.py::test_generic_exception_after_a_write_was_sent_is_unknown PASSED [ 65%]
+tests/mcp/unit/test_audit_fixes.py::test_errors_before_any_write_stay_refusals PASSED [ 65%]
+tests/mcp/unit/test_audit_fixes.py::test_a_backend_error_with_an_undefined_code_becomes_INTERNAL PASSED [ 65%]
+tests/mcp/unit/test_audit_fixes.py::test_a_broken_log_cannot_turn_an_answer_into_an_exception PASSED [ 65%]
+tests/mcp/unit/test_audit_fixes.py::test_a_crashing_validator_becomes_INTERNAL PASSED [ 65%]
+tests/mcp/unit/test_audit_fixes.py::test_cancelled_scope_change_cannot_leave_a_stale_scope_cached PASSED [ 65%]
+tests/mcp/unit/test_audit_fixes.py::test_next_call_retries_initSession_after_a_failed_reinit PASSED [ 66%]
+tests/mcp/unit/test_audit_fixes.py::test_send_a_lost_or_garbled_answer_to_a_write_is_LOST_and_counted[exc0] PASSED [ 66%]
+tests/mcp/unit/test_audit_fixes.py::test_send_a_lost_or_garbled_answer_to_a_write_is_LOST_and_counted[exc1] PASSED [ 66%]
+tests/mcp/unit/test_audit_fixes.py::test_send_a_lost_or_garbled_answer_to_a_write_is_LOST_and_counted[exc2] PASSED [ 66%]
+tests/mcp/unit/test_audit_fixes.py::test_send_a_lost_or_garbled_answer_to_a_write_is_LOST_and_counted[exc3] PASSED [ 66%]
+tests/mcp/unit/test_audit_fixes.py::test_send_connect_error_on_a_write_is_not_forwarded_not_counted_and_clears_the_flag PASSED [ 66%]
+tests/mcp/unit/test_audit_fixes.py::test_send_5xx_on_a_write_is_LOST_and_counted PASSED [ 67%]
+tests/mcp/unit/test_audit_fixes.py::test_a_write_cancelled_in_flight_is_counted_and_logged_as_sent PASSED [ 67%]
+tests/mcp/unit/test_audit_fixes.py::test_glpi_array_401_is_expiry_on_a_read_and_on_a_write[GET-/Computer] PASSED [ 67%]
+tests/mcp/unit/test_audit_fixes.py::test_glpi_array_401_is_expiry_on_a_read_and_on_a_write[POST-/Group] PASSED [ 67%]
+tests/mcp/unit/test_audit_fixes.py::test_glpi_array_401_on_a_write_reinits_and_retries_through_the_backend PASSED [ 67%]
+tests/mcp/unit/test_audit_fixes.py::test_get_item_with_a_non_object_body_is_an_error_not_none PASSED [ 67%]
+tests/mcp/unit/test_audit_fixes.py::test_startup_refuses_a_url_without_proxy_health PASSED [ 67%]
+tests/mcp/unit/test_audit_fixes.py::test_server_log_holds_no_app_or_api_token_even_with_no_masking PASSED [ 68%]
+tests/mcp/unit/test_audit_fixes.py::test_connect_error_tail_is_masked PASSED [ 68%]
+tests/mcp/unit/test_audit_fixes.py::test_fake_client_has_server_url_none_and_protocol_names_it PASSED [ 68%]
+tests/mcp/unit/test_audit_fixes.py::test_fake_client_rejects_an_undefined_refusal_code PASSED [ 68%]
+tests/mcp/unit/test_audit_fixes.py::test_client_timeout_follows_the_tool_budget_for_the_inprocess_client PASSED [ 68%]
+tests/mcp/unit/test_audit_fixes.py::test_launcher_passes_the_child_only_its_own_role_token[onboarding-GLPI_API_TOKEN_ONBOARDING-GLPI_API_TOKEN_INVENTORY] PASSED [ 68%]
+tests/mcp/unit/test_audit_fixes.py::test_launcher_passes_the_child_only_its_own_role_token[inventory-GLPI_API_TOKEN_INVENTORY-GLPI_API_TOKEN_ONBOARDING] PASSED [ 68%]
+tests/mcp/unit/test_audit_fixes.py::test_a_server_log_masks_only_the_secrets_it_was_given PASSED [ 69%]
+tests/mcp/unit/test_backend.py::test_classify_every_response_shape[response0-Kind.OK-ok] PASSED [ 69%]
+tests/mcp/unit/test_backend.py::test_classify_every_response_shape[response1-Kind.OK-ok] PASSED [ 69%]
+tests/mcp/unit/test_backend.py::test_classify_every_response_shape[response2-Kind.NOT_FORWARDED-injected_502] PASSED [ 69%]
+tests/mcp/unit/test_backend.py::test_classify_every_response_shape[response3-Kind.LOST-injected_timeout] PASSED [ 69%]
+tests/mcp/unit/test_backend.py::test_classify_every_response_shape[response4-Kind.LOST-upstream_timeout] PASSED [ 69%]
+tests/mcp/unit/test_backend.py::test_classify_every_response_shape[response5-Kind.LOST-upstream_unreachable] PASSED [ 70%]
+tests/mcp/unit/test_backend.py::test_classify_every_response_shape[response6-Kind.EXPIRED-expired_proxy_401] PASSED [ 70%]
+tests/mcp/unit/test_backend.py::test_classify_every_response_shape[response7-Kind.EXPIRED-expired_glpi_401] PASSED [ 70%]
+tests/mcp/unit/test_backend.py::test_classify_every_response_shape[response8-Kind.LOST-glpi_5xx] PASSED [ 70%]
+tests/mcp/unit/test_backend.py::test_classify_every_response_shape[response9-Kind.LOST-glpi_5xx] PASSED [ 70%]
+tests/mcp/unit/test_backend.py::test_classify_every_response_shape[response10-Kind.GLPI_ERROR-glpi_error] PASSED [ 70%]
+tests/mcp/unit/test_backend.py::test_classify_every_response_shape[response11-Kind.GLPI_ERROR-glpi_error] PASSED [ 70%]
+tests/mcp/unit/test_backend.py::test_classify_every_response_shape[response12-Kind.GLPI_ERROR-http_400] PASSED [ 71%]
+tests/mcp/unit/test_backend.py::test_open_logs_the_seed_fingerprint_and_inits_a_session PASSED [ 71%]
+tests/mcp/unit/test_backend.py::test_open_with_bad_credentials_is_SESSION_FAILED PASSED [ 71%]
+tests/mcp/unit/test_backend.py::test_scope_is_cached_so_the_second_call_sends_no_changeActiveEntities PASSED [ 71%]
+tests/mcp/unit/test_backend.py::test_scope_cache_is_cleared_by_a_reinit PASSED [ 71%]
+tests/mcp/unit/test_backend.py::test_changeActiveEntities_is_retried_on_a_dropped_answer_and_never_unknown_or_counted PASSED [ 71%]
+tests/mcp/unit/test_backend.py::test_read_retries_injected_502_with_backoff_then_succeeds PASSED [ 71%]
+tests/mcp/unit/test_backend.py::test_read_gives_up_after_four_attempts_with_UPSTREAM_UNAVAILABLE PASSED [ 72%]
+tests/mcp/unit/test_backend.py::test_paging_follows_content_range_to_the_end PASSED [ 72%]
+tests/mcp/unit/test_backend.py::test_session_expiring_mid_listing_restarts_the_listing_and_returns_every_row PASSED [ 72%]
+tests/mcp/unit/test_backend.py::test_empty_list_is_verified_only_after_a_live_session_and_the_right_scope PASSED [ 72%]
+tests/mcp/unit/test_backend.py::test_empty_answer_from_an_expired_session_is_never_reported_as_none PASSED [ 72%]
+tests/mcp/unit/test_backend.py::test_empty_after_expiry_is_verified_on_the_new_session PASSED [ 72%]
+tests/mcp/unit/test_backend.py::test_empty_with_the_wrong_active_entity_is_retried_not_reported PASSED [ 73%]
+tests/mcp/unit/test_backend.py::test_unverifiable_empty_is_UPSTREAM_UNAVAILABLE_not_an_empty_list PASSED [ 73%]
+tests/mcp/unit/test_backend.py::test_get_item_returns_none_only_on_404_and_treats_empty_as_expiry PASSED [ 73%]
+tests/mcp/unit/test_backend.py::test_a_right_missing_answer_is_GLPI_RIGHT_MISSING PASSED [ 73%]
+tests/mcp/unit/test_backend.py::test_at_most_two_reinits_per_call PASSED [ 73%]
+tests/mcp/unit/test_backend.py::test_create_applied_returns_the_new_id_and_counts_one_forwarded_write PASSED [ 73%]
+tests/mcp/unit/test_backend.py::test_injected_502_on_a_write_is_retried_and_not_counted PASSED [ 73%]
+tests/mcp/unit/test_backend.py::test_write_never_forwarded_four_times_is_NotApplied_UPSTREAM_UNAVAILABLE PASSED [ 74%]
+tests/mcp/unit/test_backend.py::test_dropped_write_is_Unknown_not_failed_and_is_never_retried PASSED [ 74%]
+tests/mcp/unit/test_backend.py::test_write_with_an_expired_token_reinits_restores_scope_and_retries PASSED [ 74%]
+tests/mcp/unit/test_backend.py::test_glpi_rejecting_a_write_is_NotApplied_with_the_glpi_code PASSED [ 74%]
+tests/mcp/unit/test_backend.py::test_right_missing_on_a_write_is_NotApplied_GLPI_RIGHT_MISSING PASSED [ 74%]
+tests/mcp/unit/test_backend.py::test_update_false_in_the_answer_is_not_reported_as_applied PASSED [ 74%]
+tests/mcp/unit/test_backend.py::test_budget_write_sent_flag_follows_what_was_provably_sent PASSED [ 75%]
+tests/mcp/unit/test_backend.py::test_server_log_holds_no_token_and_no_body PASSED [ 75%]
+tests/mcp/unit/test_backend.py::test_whoami_reports_integer_rights_and_the_write_count PASSED [ 75%]
+tests/mcp/unit/test_backend.py::test_entity_tree_builds_nodes_and_caches PASSED [ 75%]
+tests/mcp/unit/test_backend.py::test_entity_tree_falls_back_to_the_default_scope_when_all_entities_cannot_be_made_active PASSED [ 75%]
+tests/mcp/unit/test_backend.py::test_root_mapping_only_touches_the_first_segment PASSED [ 75%]
+tests/mcp/unit/test_backend.py::test_subtree_check_is_exact_segments[Root > Acme > India > Engineering-True] PASSED [ 75%]
+tests/mcp/unit/test_backend.py::test_subtree_check_is_exact_segments[Root > Acme > India > Engineering > Floor-True] PASSED [ 76%]
+tests/mcp/unit/test_backend.py::test_subtree_check_is_exact_segments[Root > Acme > India-False] PASSED [ 76%]
+tests/mcp/unit/test_backend.py::test_subtree_check_is_exact_segments[Root > Acme > Europe-False] PASSED [ 76%]
+tests/mcp/unit/test_backend.py::test_subtree_check_is_exact_segments[Root > Acme > India > Engineering2-False] PASSED [ 76%]
+tests/mcp/unit/test_backend.py::test_subtree_check_is_exact_segments[root > acme > india > engineering-False] PASSED [ 76%]
+tests/mcp/unit/test_backend.py::test_subtree_check_is_exact_segments[  Root > Acme > India > Engineering  -True] PASSED [ 76%]
+tests/mcp/unit/test_backend.py::test_out_of_scope_is_refused_by_pure_string_work PASSED [ 76%]
+tests/mcp/unit/test_backend.py::test_directory_resolves_exactly_refreshes_once_and_names_candidates_without_using_them PASSED [ 77%]
+tests/mcp/unit/test_client.py::test_fake_client_logs_calls_and_answers_fixed_function_and_sequence_handlers PASSED [ 77%]
+tests/mcp/unit/test_client.py::test_fake_client_answers_TOOL_NOT_AVAILABLE_for_a_tool_without_a_handler PASSED [ 77%]
+tests/mcp/unit/test_client.py::test_fake_client_does_not_let_a_caller_mutate_its_fixed_answers PASSED [ 77%]
+tests/mcp/unit/test_client.py::test_fake_client_rejects_a_handler_that_is_not_an_envelope PASSED [ 77%]
+tests/mcp/unit/test_client.py::test_fake_client_lets_a_simulated_kill_pass_through PASSED [ 77%]
+tests/mcp/unit/test_client.py::test_envelope_builders_have_the_section_3_shapes PASSED [ 78%]
+tests/mcp/unit/test_client.py::test_there_is_one_fixture_file_per_tool_and_every_variant_is_a_valid_envelope PASSED [ 78%]
+tests/mcp/unit/test_client.py::test_every_write_tool_fixture_covers_ok_a_refusal_and_unknown PASSED [ 78%]
+tests/mcp/unit/test_client.py::test_every_list_fixture_reports_total_and_empty_verified_and_session_info_has_six_can_create_keys PASSED [ 78%]
+tests/mcp/unit/test_client.py::test_client_lists_exactly_the_role_map_and_returns_envelopes PASSED [ 78%]
+tests/mcp/unit/test_client.py::test_client_returns_TOOL_NOT_AVAILABLE_not_an_exception_for_a_tool_outside_the_role PASSED [ 78%]
+tests/mcp/unit/test_client.py::test_client_timeout_on_a_write_tool_is_unknown_and_on_a_read_tool_is_UPSTREAM_UNAVAILABLE PASSED [ 78%]
+tests/mcp/unit/test_client.py::test_client_after_close_answers_with_envelopes_and_close_is_idempotent PASSED [ 79%]
+tests/mcp/unit/test_client.py::test_client_passes_arguments_through_the_wrapper PASSED [ 79%]
+tests/mcp/unit/test_client.py::test_connect_refuses_an_unknown_role_before_starting_anything PASSED [ 79%]
+tests/mcp/unit/test_readback_and_rejections.py::test_ensure_tool_listed_with_a_wrong_value_is_CONFLICT_written_true[ensure_location-args0-Location-name] PASSED [ 79%]
+tests/mcp/unit/test_readback_and_rejections.py::test_ensure_tool_listed_with_a_wrong_value_is_CONFLICT_written_true[ensure_group-args1-Group-name] PASSED [ 79%]
+tests/mcp/unit/test_readback_and_rejections.py::test_ensure_tool_listed_with_a_wrong_value_is_CONFLICT_written_true[ensure_supplier-args2-Supplier-phonenumber] PASSED [ 79%]
+tests/mcp/unit/test_readback_and_rejections.py::test_ensure_tool_listed_with_a_wrong_value_is_CONFLICT_written_true[ensure_category-args3-ITILCategory-name] PASSED [ 79%]
+tests/mcp/unit/test_readback_and_rejections.py::test_ensure_tool_listed_in_the_wrong_entity_is_CONFLICT[ensure_location-args0-Location-name] PASSED [ 80%]
+tests/mcp/unit/test_readback_and_rejections.py::test_ensure_tool_listed_in_the_wrong_entity_is_CONFLICT[ensure_group-args1-Group-name] PASSED [ 80%]
+tests/mcp/unit/test_readback_and_rejections.py::test_ensure_tool_listed_in_the_wrong_entity_is_CONFLICT[ensure_supplier-args2-Supplier-phonenumber] PASSED [ 80%]
+tests/mcp/unit/test_readback_and_rejections.py::test_ensure_tool_listed_in_the_wrong_entity_is_CONFLICT[ensure_category-args3-ITILCategory-name] PASSED [ 80%]
+tests/mcp/unit/test_readback_and_rejections.py::test_ensure_tool_not_listed_at_all_is_unknown_with_the_id[ensure_location-args0-Location-name] PASSED [ 80%]
+tests/mcp/unit/test_readback_and_rejections.py::test_ensure_tool_not_listed_at_all_is_unknown_with_the_id[ensure_group-args1-Group-name] PASSED [ 80%]
+tests/mcp/unit/test_readback_and_rejections.py::test_ensure_tool_not_listed_at_all_is_unknown_with_the_id[ensure_supplier-args2-Supplier-phonenumber] PASSED [ 81%]
+tests/mcp/unit/test_readback_and_rejections.py::test_ensure_tool_not_listed_at_all_is_unknown_with_the_id[ensure_category-args3-ITILCategory-name] PASSED [ 81%]
+tests/mcp/unit/test_readback_and_rejections.py::test_a_readback_listing_that_fails_after_the_write_is_unknown_with_the_id PASSED [ 81%]
+tests/mcp/unit/test_readback_and_rejections.py::test_recursive_record_not_seen_from_the_child_entity_is_CONFLICT PASSED [ 81%]
+tests/mcp/unit/test_readback_and_rejections.py::test_ensure_user_wrong_stored_name_is_CONFLICT_written_true PASSED [ 81%]
+tests/mcp/unit/test_readback_and_rejections.py::test_ensure_user_compares_the_email_it_wrote PASSED [ 81%]
+tests/mcp/unit/test_readback_and_rejections.py::test_ensure_user_not_listed_is_unknown_with_the_id PASSED [ 81%]
+tests/mcp/unit/test_readback_and_rejections.py::test_ensure_user_substituted_profile_keeps_its_details_and_gains_the_id PASSED [ 82%]
+tests/mcp/unit/test_readback_and_rejections.py::test_update_computer_listed_with_a_wrong_value_is_CONFLICT PASSED [ 82%]
+tests/mcp/unit/test_readback_and_rejections.py::test_update_computer_listed_in_the_wrong_entity_is_CONFLICT PASSED [ 82%]
+tests/mcp/unit/test_readback_and_rejections.py::test_update_computer_not_listed_is_unknown_with_the_id PASSED [ 82%]
+tests/mcp/unit/test_readback_and_rejections.py::test_ticket_create_listed_with_a_wrong_title_is_CONFLICT PASSED [ 82%]
+tests/mcp/unit/test_readback_and_rejections.py::test_ticket_create_listed_in_the_wrong_entity_is_CONFLICT PASSED [ 82%]
+tests/mcp/unit/test_readback_and_rejections.py::test_ticket_create_not_listed_is_unknown_with_the_id PASSED [ 82%]
+tests/mcp/unit/test_readback_and_rejections.py::test_followup_with_the_ticket_listed_in_the_wrong_entity_is_CONFLICT PASSED [ 83%]
+tests/mcp/unit/test_readback_and_rejections.py::test_followup_not_listed_under_its_ticket_is_unknown_with_the_ticket_id PASSED [ 83%]
+tests/mcp/unit/test_readback_and_rejections.py::test_permission_text_on_ERROR_GLPI_ADD_is_GLPI_RIGHT_MISSING PASSED [ 83%]
+tests/mcp/unit/test_readback_and_rejections.py::test_put_answered_false_is_CONFLICT_written_false PASSED [ 83%]
+tests/mcp/unit/test_readback_and_rejections.py::test_any_other_definitive_rejection_is_CONFLICT_not_INTERNAL PASSED [ 83%]
+tests/mcp/unit/test_readback_and_rejections.py::test_internal_stays_for_a_failure_with_no_glpi_answer_behind_it PASSED [ 83%]
+tests/mcp/unit/test_readback_and_rejections.py::test_a_session_failure_hint_does_not_talk_about_rights PASSED [ 84%]
+tests/mcp/unit/test_readback_and_rejections.py::test_list_users_for_inventory_is_null_with_a_note_and_never_queries_the_partial_listings PASSED [ 84%]
+tests/mcp/unit/test_readback_and_rejections.py::test_list_users_for_onboarding_is_unchanged_and_has_no_notes PASSED [ 84%]
+tests/mcp/unit/test_readback_and_rejections.py::test_list_users_never_names_an_entity_outside_the_session_subtree PASSED [ 84%]
+tests/mcp/unit/test_readback_and_rejections.py::test_two_ids_with_the_same_state_name_are_left_out_of_the_map_and_reported PASSED [ 84%]
+tests/mcp/unit/test_readback_and_rejections.py::test_update_computer_without_expected_is_a_conflict_when_the_value_differs PASSED [ 84%]
+tests/mcp/unit/test_readback_and_rejections.py::test_an_empty_target_is_INVALID_VALUE PASSED [ 84%]
+tests/mcp/unit/test_readback_and_rejections.py::test_list_entity_tree_refuses_a_bad_path_before_any_glpi_call_even_with_refresh PASSED [ 85%]
+tests/mcp/unit/test_skeleton.py::test_registration_lists_exactly_the_role_map[onboarding] PASSED [ 85%]
+tests/mcp/unit/test_skeleton.py::test_registration_lists_exactly_the_role_map[inventory] PASSED [ 85%]
+tests/mcp/unit/test_skeleton.py::test_registration_inventory_cannot_call_ensure_user PASSED [ 85%]
+tests/mcp/unit/test_skeleton.py::test_registration_onboarding_cannot_call_update_computer PASSED [ 85%]
+tests/mcp/unit/test_skeleton.py::test_registration_unknown_tool_name_is_our_envelope_not_the_sdks PASSED [ 85%]
+tests/mcp/unit/test_skeleton.py::test_registration_unknown_role_stops_startup PASSED [ 85%]
+tests/mcp/unit/test_skeleton.py::test_main_exits_2_for_an_unknown_role PASSED [ 86%]
+tests/mcp/unit/test_skeleton.py::test_role_map_is_consistent_with_the_registry PASSED [ 86%]
+tests/mcp/unit/test_skeleton.py::test_every_role_that_can_write_can_also_read_back_through_the_paired_tool PASSED [ 86%]
+tests/mcp/unit/test_skeleton.py::test_version_endpoint_returns_the_git_commit PASSED [ 86%]
+tests/mcp/unit/test_skeleton.py::test_version_outside_a_git_checkout_is_null_not_invented PASSED [ 86%]
+tests/mcp/unit/test_skeleton.py::test_wrapper_missing_required_is_MISSING_REQUIRED_FIELD PASSED [ 86%]
+tests/mcp/unit/test_skeleton.py::test_wrapper_blank_required_is_MISSING_REQUIRED_FIELD_and_reported_before_a_type_error PASSED [ 87%]
+tests/mcp/unit/test_skeleton.py::test_wrapper_wrong_type_unknown_value_and_unknown_argument_are_INVALID_VALUE PASSED [ 87%]
+tests/mcp/unit/test_skeleton.py::test_wrapper_treats_null_and_blank_optional_arguments_as_omitted PASSED [ 87%]
+tests/mcp/unit/test_skeleton.py::test_wrapper_turns_an_exception_into_INTERNAL_without_leaking_it PASSED [ 87%]
+tests/mcp/unit/test_skeleton.py::test_wrapper_rejects_a_malformed_envelope PASSED [ 87%]
+tests/mcp/unit/test_skeleton.py::test_wrapper_budget_before_a_write_is_UPSTREAM_UNAVAILABLE PASSED [ 87%]
+tests/mcp/unit/test_skeleton.py::test_wrapper_budget_after_a_write_is_unknown_not_failed PASSED [ 87%]
+tests/mcp/unit/test_skeleton.py::test_wrapper_serialises_calls_under_one_lock PASSED [ 88%]
+tests/mcp/unit/test_skeleton.py::test_config_defaults_and_bad_numbers PASSED [ 88%]
+tests/mcp/unit/test_skeleton.py::test_credentials_read_only_the_roles_own_token_and_never_repr_it PASSED [ 88%]
+tests/mcp/unit/test_skeleton.py::test_server_log_masks_credential_values PASSED [ 88%]
+tests/mcp/unit/test_skeleton.py::test_server_log_refuses_an_unknown_event PASSED [ 88%]
+tests/mcp/unit/test_startup.py::test_startup_resolves_the_entity_sets_the_scope_and_logs_the_seed_fingerprint PASSED [ 88%]
+tests/mcp/unit/test_startup.py::test_startup_with_an_entity_that_does_not_exist_fails_closed PASSED [ 89%]
+tests/mcp/unit/test_startup.py::test_the_server_does_not_start_when_startup_fails PASSED [ 89%]
+tests/mcp/unit/test_startup.py::test_the_lifespan_opens_the_session_and_kills_it_on_shutdown PASSED [ 89%]
+tests/mcp/unit/test_startup.py::test_a_backend_error_inside_a_tool_becomes_a_structured_refusal PASSED [ 89%]
+tests/mcp/unit/test_startup.py::test_an_out_of_scope_entity_is_refused_with_zero_glpi_calls PASSED [ 89%]
+tests/mcp/unit/test_startup.py::test_a_nonexistent_entity_names_the_likely_fix_in_the_hint_and_does_not_use_it PASSED [ 89%]
+tests/mcp/unit/test_startup.py::test_a_budget_overrun_after_a_dropped_write_is_unknown PASSED [ 89%]
+tests/mcp/unit/test_tools_inventory.py::test_session_info_always_has_all_six_can_create_keys PASSED [ 90%]
+tests/mcp/unit/test_tools_inventory.py::test_session_info_reports_what_the_profile_can_create PASSED [ 90%]
+tests/mcp/unit/test_tools_inventory.py::test_session_info_with_a_dead_session_is_SESSION_FAILED_not_no_rights PASSED [ 90%]
+tests/mcp/unit/test_tools_inventory.py::test_list_entity_tree_is_the_session_subtree_in_input_spelling PASSED [ 90%]
+tests/mcp/unit/test_tools_inventory.py::test_list_entity_tree_refuses_outside_the_subtree_without_a_call PASSED [ 90%]
+tests/mcp/unit/test_tools_inventory.py::test_list_computers_returns_raw_ids_for_the_session_entity_only PASSED [ 90%]
+tests/mcp/unit/test_tools_inventory.py::test_list_computers_empty_is_verified_not_assumed PASSED [ 90%]
+tests/mcp/unit/test_tools_inventory.py::test_list_computers_after_session_expiry_never_reports_none PASSED [ 91%]
+tests/mcp/unit/test_tools_inventory.py::test_list_computers_upstream_failure_is_a_refusal_not_an_empty_list PASSED [ 91%]
+tests/mcp/unit/test_tools_inventory.py::test_find_by_serial_is_equality_not_substring_and_every_serial_is_a_key PASSED [ 91%]
+tests/mcp/unit/test_tools_inventory.py::test_find_by_serial_input_refusals PASSED [ 91%]
+tests/mcp/unit/test_tools_inventory.py::test_resolve_values_builds_name_maps_and_never_proves_a_location PASSED [ 91%]
+tests/mcp/unit/test_tools_inventory.py::test_resolve_values_reports_ids_that_have_no_readable_name PASSED [ 91%]
+tests/mcp/unit/test_tools_inventory.py::test_update_computer_applies_only_differing_fields_and_reads_back PASSED [ 92%]
+tests/mcp/unit/test_tools_inventory.py::test_update_computer_second_run_is_already_applied_with_no_write PASSED [ 92%]
+tests/mcp/unit/test_tools_inventory.py::test_update_computer_conflict_when_the_value_moved_underneath PASSED [ 92%]
+tests/mcp/unit/test_tools_inventory.py::test_update_computer_refuses_every_location_target_out_of_scope PASSED [ 92%]
+tests/mcp/unit/test_tools_inventory.py::test_update_computer_unresolvable_state_or_user_is_NOT_FOUND PASSED [ 92%]
+tests/mcp/unit/test_tools_inventory.py::test_update_computer_input_refusals PASSED [ 92%]
+tests/mcp/unit/test_tools_inventory.py::test_update_computer_lost_answer_that_did_commit_is_applied_by_lookup PASSED [ 92%]
+tests/mcp/unit/test_tools_inventory.py::test_update_computer_lost_answer_that_did_not_commit_is_unknown PASSED [ 93%]
+tests/mcp/unit/test_tools_inventory.py::test_update_computer_right_missing_is_a_refusal PASSED [ 93%]
+tests/mcp/unit/test_tools_inventory.py::test_marker_shapes_are_hex_and_use_the_entity_id PASSED [ 93%]
+tests/mcp/unit/test_tools_inventory.py::test_ensure_ticket_creates_once_and_reads_back PASSED [ 93%]
+tests/mcp/unit/test_tools_inventory.py::test_ensure_ticket_same_items_again_matches_with_no_write PASSED [ 93%]
+tests/mcp/unit/test_tools_inventory.py::test_ensure_ticket_new_items_add_exactly_one_followup_and_repeat_matches PASSED [ 93%]
+tests/mcp/unit/test_tools_inventory.py::test_ensure_ticket_seed_tickets_that_mention_serials_are_never_matched PASSED [ 93%]
+tests/mcp/unit/test_tools_inventory.py::test_ensure_ticket_two_marked_tickets_are_AMBIGUOUS PASSED [ 94%]
+tests/mcp/unit/test_tools_inventory.py::test_ensure_ticket_input_refusals PASSED [ 94%]
+tests/mcp/unit/test_tools_inventory.py::test_ensure_ticket_lost_create_answer_that_committed_is_found_not_duplicated PASSED [ 94%]
+tests/mcp/unit/test_tools_inventory.py::test_ensure_ticket_lost_create_answer_that_did_not_commit_is_unknown_then_retry_creates_once PASSED [ 94%]
+tests/mcp/unit/test_tools_inventory.py::test_ensure_ticket_lost_followup_answer_is_resolved_by_lookup PASSED [ 94%]
+tests/mcp/unit/test_tools_inventory.py::test_list_discrepancy_tickets_shows_only_marked_tickets_with_kind_and_followups PASSED [ 94%]
+tests/mcp/unit/test_tools_inventory.py::test_list_discrepancy_tickets_empty_is_verified_when_the_entity_has_no_tickets PASSED [ 95%]
+tests/mcp/unit/test_tools_inventory.py::test_each_role_sees_only_its_own_tools_in_the_wrapper PASSED [ 95%]
+tests/mcp/unit/test_tools_inventory.py::test_update_computer_accepts_an_unset_expected_value_of_zero PASSED [ 95%]
+tests/mcp/unit/test_tools_onboarding.py::test_ensure_location_creates_and_reads_back_in_the_entitys_own_listing PASSED [ 95%]
+tests/mcp/unit/test_tools_onboarding.py::test_ensure_location_matches_by_scope_not_by_name_alone PASSED [ 95%]
+tests/mcp/unit/test_tools_onboarding.py::test_ensure_location_refuses_a_conflict_a_near_match_and_a_missing_parent PASSED [ 95%]
+tests/mcp/unit/test_tools_onboarding.py::test_ensure_location_with_a_parent_in_the_same_entity PASSED [ 95%]
+tests/mcp/unit/test_tools_onboarding.py::test_ensure_location_required_scope_and_input_refusals PASSED [ 96%]
+tests/mcp/unit/test_tools_onboarding.py::test_ensure_location_lost_answer_is_resolved_by_lookup_and_never_duplicates PASSED [ 96%]
+tests/mcp/unit/test_tools_onboarding.py::test_ensure_location_unresolved_lost_answer_is_unknown_and_safe_to_retry PASSED [ 96%]
+tests/mcp/unit/test_tools_onboarding.py::test_ensure_location_right_missing_is_a_structured_refusal PASSED [ 96%]
+tests/mcp/unit/test_tools_onboarding.py::test_ensure_group_created_matched_and_conflict PASSED [ 96%]
+tests/mcp/unit/test_tools_onboarding.py::test_ensure_group_unknown_after_a_lost_answer PASSED [ 96%]
+tests/mcp/unit/test_tools_onboarding.py::test_ensure_supplier_created_with_type_and_phone_never_recursive PASSED [ 96%]
+tests/mcp/unit/test_tools_onboarding.py::test_ensure_supplier_blank_phone_keeps_glpis_value_and_says_so PASSED [ 97%]
+tests/mcp/unit/test_tools_onboarding.py::test_ensure_supplier_refusals PASSED [ 97%]
+tests/mcp/unit/test_tools_onboarding.py::test_ensure_category_created_under_a_parent_matched_and_missing_parent PASSED [ 97%]
+tests/mcp/unit/test_tools_onboarding.py::test_ensure_category_same_name_under_another_parent_is_a_different_record PASSED [ 97%]
+tests/mcp/unit/test_tools_onboarding.py::test_ensure_category_near_match_and_lost_answer PASSED [ 97%]
+tests/mcp/unit/test_tools_onboarding.py::test_ensure_user_creates_user_and_authorization_in_one_write_and_reads_back PASSED [ 97%]
+tests/mcp/unit/test_tools_onboarding.py::test_ensure_user_second_run_matches_with_no_write PASSED [ 98%]
+tests/mcp/unit/test_tools_onboarding.py::test_ensure_user_admin_is_granted PASSED [ 98%]
+tests/mcp/unit/test_tools_onboarding.py::test_ensure_user_technician_is_refused_before_any_write_and_identically_on_the_second_run PASSED [ 98%]
+tests/mcp/unit/test_tools_onboarding.py::test_ensure_user_an_existing_user_with_an_ungrantable_profile_is_matched_as_usual PASSED [ 98%]
+tests/mcp/unit/test_tools_onboarding.py::test_ensure_user_conflicts_when_the_login_exists_with_another_authorization_or_value PASSED [ 98%]
+tests/mcp/unit/test_tools_onboarding.py::test_ensure_user_safety_net_a_silently_substituted_profile_is_a_conflict_after_the_write PASSED [ 98%]
+tests/mcp/unit/test_tools_onboarding.py::test_ensure_user_input_refusals PASSED [ 98%]
+tests/mcp/unit/test_tools_onboarding.py::test_ensure_user_lost_answer_is_resolved_by_lookup_and_unresolved_is_unknown PASSED [ 99%]
+tests/mcp/unit/test_tools_onboarding.py::test_list_locations_as_the_ui_lists_them_includes_inherited_recursive_ones PASSED [ 99%]
+tests/mcp/unit/test_tools_onboarding.py::test_list_tools_report_a_verified_empty_list PASSED [ 99%]
+tests/mcp/unit/test_tools_onboarding.py::test_list_groups_suppliers_categories_rows PASSED [ 99%]
+tests/mcp/unit/test_tools_onboarding.py::test_list_users_includes_authorizations_and_email PASSED [ 99%]
+tests/mcp/unit/test_tools_onboarding.py::test_lists_refuse_a_path_outside_the_session_without_any_call PASSED [ 99%]
+tests/mcp/unit/test_coverage_meta.py::test_all_18_tools_exist_and_each_answered_ok_in_a_unit_test PASSED [100%]
+
+=================================== PASSES ====================================
+___________________ test_exit_3_for_an_unreadable_workbook ____________________
+---------------------------- Captured stderr call -----------------------------
+agent-a: cannot read workbook 'C:\\Users\\Asus\\AppData\\Local\\Temp\\pytest-of-Asus\\pytest-136\\test_exit_3_for_an_unreadable_0\\bad.xlsx': BadZipFile: File is not a zip file
+________ test_exit_3_when_the_session_entity_is_not_the_configured_one ________
+---------------------------- Captured stderr call -----------------------------
+agent-a: session entity 'Root > Acme' is not the configured entity 'Root > Acme > Europe'
+_____________________ test_exit_1_when_session_info_fails _____________________
+---------------------------- Captured stderr call -----------------------------
+agent-a: session_info failed: SESSION_FAILED
+__________ test_exit_1_and_a_run_end_event_when_the_client_blows_up ___________
+---------------------------- Captured stderr call -----------------------------
+agent-a: internal error: RuntimeError
+_ test_a_call_that_raises_mid_run_still_leaves_a_partial_report_with_the_row_in_flight_unknown _
+---------------------------- Captured stderr call -----------------------------
+agent-a: internal error: RuntimeError
+___________________________ test_cli_list_and_only ____________________________
+---------------------------- Captured stderr call -----------------------------
+golden: no task with id 99
+_ test_client_returns_TOOL_NOT_AVAILABLE_not_an_exception_for_a_tool_outside_the_role _
+------------------------------ Captured log call ------------------------------
+WARNING  client:session.py:1133 Tool ensure_user not listed by server, cannot validate any structured content
+_____________ test_registration_inventory_cannot_call_ensure_user _____________
+------------------------------ Captured log call ------------------------------
+WARNING  client:session.py:1133 Tool ensure_user not listed by server, cannot validate any structured content
+__________ test_registration_onboarding_cannot_call_update_computer ___________
+------------------------------ Captured log call ------------------------------
+WARNING  client:session.py:1133 Tool update_computer not listed by server, cannot validate any structured content
+______ test_registration_unknown_tool_name_is_our_envelope_not_the_sdks _______
+------------------------------ Captured log call ------------------------------
+WARNING  client:session.py:1133 Tool no_such_tool not listed by server, cannot validate any structured content
+=========================== short test summary info ===========================
+PASSED tests/agent_a/test_report.py::test_run_id_format
+PASSED tests/agent_a/test_report.py::test_counts_cover_all_four_statuses_even_when_zero
+PASSED tests/agent_a/test_report.py::test_every_row_carries_the_contract_keys
+PASSED tests/agent_a/test_report.py::test_writes_none_is_kept_as_null_not_zero
+PASSED tests/agent_a/test_report.py::test_an_unknown_status_is_refused
+PASSED tests/agent_a/test_report.py::test_markdown_lists_each_row_and_escapes_pipes
+PASSED tests/agent_a/test_report.py::test_transient_counts_only_the_three_transient_codes_on_skipped_rows
+PASSED tests/agent_a/test_report.py::test_an_unknown_row_with_a_transient_looking_code_is_not_counted_as_transient
+PASSED tests/agent_a/test_report.py::test_markdown_summary_says_run_again_when_rows_are_transient_and_not_otherwise
+PASSED tests/agent_a/test_report.py::test_a_rows_details_are_a_structured_field_in_json_and_short_ones_show_in_markdown
+PASSED tests/agent_a/test_report.py::test_write_report_writes_json_and_md_that_agree
+PASSED tests/agent_a/test_report.py::test_the_same_inputs_give_the_same_report_bytes
+PASSED tests/agent_a/test_rules.py::test_exactly_the_three_rows_with_a_blank_required_cell_are_stopped
+PASSED tests/agent_a/test_rules.py::test_locations_r4_hyderabad_hub_is_missing_visible_first
+PASSED tests/agent_a/test_rules.py::test_users_r10_is_missing_profile_not_a_duplicate_of_r2
+PASSED tests/agent_a/test_rules.py::test_users_r23_is_missing_visible
+PASSED tests/agent_a/test_rules.py::test_users_r9_and_r11_pass_the_offline_rules
+PASSED tests/agent_a/test_rules.py::test_no_row_of_workbook_xlsx_is_a_step_2_duplicate_or_conflict
+PASSED tests/agent_a/test_rules.py::test_same_name_in_different_scope_is_not_a_duplicate
+PASSED tests/agent_a/test_rules.py::test_step_1_lists_every_blank_required_field_in_column_order
+PASSED tests/agent_a/test_rules.py::test_a_blank_optional_cell_is_fine
+PASSED tests/agent_a/test_rules.py::test_step_1_wins_over_step_2
+PASSED tests/agent_a/test_rules.py::test_a_row_with_a_missing_required_field_is_never_a_candidate_for_step_2
+PASSED tests/agent_a/test_rules.py::test_zero_and_none_text_are_values_not_blanks
+PASSED tests/agent_a/test_rules.py::test_an_identical_later_row_is_a_duplicate_of_the_first
+PASSED tests/agent_a/test_rules.py::test_a_later_row_with_fewer_cells_is_a_duplicate_subset
+PASSED tests/agent_a/test_rules.py::test_three_identical_rows_are_both_duplicates_of_the_first
+PASSED tests/agent_a/test_rules.py::test_conflicting_rows_are_all_ambiguous_and_name_every_row
+PASSED tests/agent_a/test_rules.py::test_a_repeat_in_a_conflicting_group_is_ambiguous_too
+PASSED tests/agent_a/test_rules.py::test_a_later_row_that_adds_information_is_ambiguous_never_merged
+PASSED tests/agent_a/test_rules.py::test_keys_are_exact_case_and_inner_whitespace_matter
+PASSED tests/agent_a/test_rules.py::test_the_same_name_in_another_entity_is_not_a_duplicate
+PASSED tests/agent_a/test_rules.py::test_the_parent_is_part_of_a_location_key
+PASSED tests/agent_a/test_rules.py::test_display_keys
+PASSED tests/agent_a/test_rules.py::test_a_row_with_a_blank_required_key_cell_has_no_key
+PASSED tests/agent_a/test_runner.py::test_first_run_totals_match_contract_v31
+PASSED tests/agent_a/test_runner.py::test_first_run_totals_per_sheet
+PASSED tests/agent_a/test_runner.py::test_the_report_has_one_entry_per_workbook_row_in_order
+PASSED tests/agent_a/test_runner.py::test_missing_required_fields_are_reported_first
+PASSED tests/agent_a/test_runner.py::test_entities_r2_r3_cannot_be_created_and_r4_is_matched
+PASSED tests/agent_a/test_runner.py::test_rows_in_entities_that_do_not_exist_name_the_entities_row
+PASSED tests/agent_a/test_runner.py::test_users_r11_misspelt_entity_names_engineering_as_the_likely_fix
+PASSED tests/agent_a/test_runner.py::test_users_r9_is_a_conflict_and_technicians_are_right_missing
+PASSED tests/agent_a/test_runner.py::test_maya_iyer_is_created_as_admin
+PASSED tests/agent_a/test_runner.py::test_same_name_in_another_scope_is_created_not_matched
+PASSED tests/agent_a/test_runner.py::test_a_child_is_created_after_its_parent
+PASSED tests/agent_a/test_runner.py::test_blank_workbook_phone_keeps_glpis_value_and_says_so
+PASSED tests/agent_a/test_runner.py::test_blank_cells_are_never_sent
+PASSED tests/agent_a/test_runner.py::test_recursive_is_sent_only_where_the_sheet_has_a_visible_column
+PASSED tests/agent_a/test_runner.py::test_rows_stopped_by_a_rule_or_the_entity_check_never_reach_a_tool
+PASSED tests/agent_a/test_runner.py::test_writes_is_the_delta_of_session_info_writes
+PASSED tests/agent_a/test_runner.py::test_the_report_files_and_transcript_exist
+PASSED tests/agent_a/test_runner.py::test_second_run_changes_nothing
+PASSED tests/agent_a/test_runner.py::test_unknown_then_found_on_the_retry_is_created_with_a_note
+PASSED tests/agent_a/test_runner.py::test_unknown_twice_is_unknown_and_exit_4
+PASSED tests/agent_a/test_runner.py::test_unknown_then_created_stays_created_without_the_note
+PASSED tests/agent_a/test_runner.py::test_a_refusal_is_copied_over_with_its_details_as_a_structured_field
+PASSED tests/agent_a/test_runner.py::test_a_refusal_without_details_has_an_empty_details_object_and_no_note
+PASSED tests/agent_a/test_runner.py::test_rows_stopped_by_the_runner_itself_carry_empty_details
+PASSED tests/agent_a/test_runner.py::test_rows_stopped_by_a_rule_carry_the_rules_details
+PASSED tests/agent_a/test_runner.py::test_technician_refusals_carry_written_false_as_a_machine_checkable_field
+PASSED tests/agent_a/test_runner.py::test_a_malformed_ok_result_is_unknown_not_created
+PASSED tests/agent_a/test_runner.py::test_exit_3_for_an_unreadable_workbook
+PASSED tests/agent_a/test_runner.py::test_exit_3_when_the_session_entity_is_not_the_configured_one
+PASSED tests/agent_a/test_runner.py::test_exit_1_when_session_info_fails
+PASSED tests/agent_a/test_runner.py::test_exit_1_and_a_run_end_event_when_the_client_blows_up
+PASSED tests/agent_a/test_runner.py::test_writes_is_null_not_zero_when_session_info_cannot_be_read_at_the_end
+PASSED tests/agent_a/test_runner.py::test_a_child_listed_before_its_parent_is_created_after_it
+PASSED tests/agent_a/test_runner.py::test_a_child_of_a_skipped_parent_row_is_not_found_and_names_the_parent_row
+PASSED tests/agent_a/test_runner.py::test_two_workbook_rows_that_could_be_the_parent_are_not_guessed_between
+PASSED tests/agent_a/test_runner.py::test_a_visible_value_that_is_not_yes_or_no_is_invalid_and_never_sent
+PASSED tests/agent_a/test_runner.py::test_an_entity_outside_the_session_subtree_is_refused_before_any_tool_call
+PASSED tests/agent_a/test_runner.py::test_a_profile_that_can_create_entities_still_has_no_tool_to_do_it
+PASSED tests/agent_a/test_runner.py::test_a_path_missing_from_the_tree_is_looked_up_again_once_before_it_is_refused
+PASSED tests/agent_a/test_runner.py::test_a_path_that_is_still_missing_after_the_refresh_is_not_found
+PASSED tests/agent_a/test_runner.py::test_a_failed_tree_refresh_is_not_reported_as_does_not_exist
+PASSED tests/agent_a/test_runner.py::test_unknown_then_refused_on_the_retry_is_a_skip
+PASSED tests/agent_a/test_runner.py::test_the_id_seen_on_the_first_unknown_is_kept_when_the_retry_has_none
+PASSED tests/agent_a/test_runner.py::test_a_transient_refusal_says_it_is_not_a_decision_about_the_row
+PASSED tests/agent_a/test_runner.py::test_a_row_skipped_on_a_transient_code_makes_the_run_exit_4_and_is_counted[UPSTREAM_UNAVAILABLE]
+PASSED tests/agent_a/test_runner.py::test_a_row_skipped_on_a_transient_code_makes_the_run_exit_4_and_is_counted[SESSION_FAILED]
+PASSED tests/agent_a/test_runner.py::test_a_row_skipped_on_a_transient_code_makes_the_run_exit_4_and_is_counted[INTERNAL]
+PASSED tests/agent_a/test_runner.py::test_a_final_skip_still_exits_0[GLPI_RIGHT_MISSING]
+PASSED tests/agent_a/test_runner.py::test_a_final_skip_still_exits_0[CONFLICT]
+PASSED tests/agent_a/test_runner.py::test_a_final_skip_still_exits_0[NOT_FOUND]
+PASSED tests/agent_a/test_runner.py::test_a_final_skip_still_exits_0[INVALID_VALUE]
+PASSED tests/agent_a/test_runner.py::test_a_final_skip_still_exits_0[OUT_OF_SCOPE]
+PASSED tests/agent_a/test_runner.py::test_a_failed_tree_refresh_makes_the_run_exit_4
+PASSED tests/agent_a/test_runner.py::test_a_clean_run_has_zero_transient_and_exits_0
+PASSED tests/agent_a/test_runner.py::test_the_closing_session_info_is_retried_so_writes_is_still_measured
+PASSED tests/agent_a/test_runner.py::test_a_call_that_raises_mid_run_still_leaves_a_partial_report_with_the_row_in_flight_unknown
+PASSED tests/agent_a/test_runner.py::test_a_complete_run_says_so
+PASSED tests/agent_a/test_runner.py::test_a_readback_mismatch_is_a_final_skip_that_names_the_record_and_is_not_retried
+PASSED tests/agent_a/test_runner.py::test_the_next_run_matches_the_record_a_mismatch_left_behind_instead_of_creating_it_again
+PASSED tests/agent_a/test_runner.py::test_a_rejected_write_with_written_false_is_a_skip_whose_details_are_kept
+PASSED tests/agent_a/test_runner.py::test_a_permission_rejection_is_right_missing_and_not_transient
+PASSED tests/agent_a/test_runner_local.py::test_a_false_right_skips_the_row_without_calling_a_tool
+PASSED tests/agent_a/test_runner_local.py::test_a_missing_can_create_key_is_read_as_no_right_and_is_named
+PASSED tests/agent_a/test_runner_local.py::test_the_not_checked_note_names_each_unresolved_reference
+PASSED tests/agent_a/test_runner_local.py::test_no_note_when_the_row_has_no_reference_to_check
+PASSED tests/agent_a/test_runner_local.py::test_entities_r2_is_right_missing_when_the_right_is_false
+PASSED tests/agent_a/test_runner_local.py::test_entities_r2_is_right_missing_when_the_key_is_absent
+PASSED tests/agent_a/test_runner_local.py::test_entities_r4_engineering_is_matched_whatever_the_right
+PASSED tests/agent_a/test_runner_local.py::test_rows_in_a_missing_entity_name_the_entities_row
+PASSED tests/agent_a/test_runner_local.py::test_a_misspelt_entity_path_names_the_likely_fix_but_is_not_used
+PASSED tests/agent_a/test_runner_local.py::test_run_id_is_used_as_is_when_nothing_exists
+PASSED tests/agent_a/test_runner_local.py::test_run_id_waits_a_second_when_a_transcript_or_report_exists[t/{id}.jsonl]
+PASSED tests/agent_a/test_runner_local.py::test_run_id_waits_a_second_when_a_transcript_or_report_exists[r/{id}.json]
+PASSED tests/agent_a/test_runner_local.py::test_run_id_waits_a_second_when_a_transcript_or_report_exists[r/{id}.md]
+PASSED tests/agent_a/test_runner_local.py::test_the_run_id_keeps_the_contract_format
+PASSED tests/agent_a/test_workbook.py::test_the_six_sheets_load_in_contract_order
+PASSED tests/agent_a/test_workbook.py::test_row_counts_per_sheet_match_the_workbook
+PASSED tests/agent_a/test_workbook.py::test_row_numbers_are_the_excel_row_numbers
+PASSED tests/agent_a/test_workbook.py::test_required_columns_come_from_the_star_in_the_header
+PASSED tests/agent_a/test_workbook.py::test_a_blank_cell_is_none_and_is_not_filled_from_a_neighbour
+PASSED tests/agent_a/test_workbook.py::test_users_r10_has_no_profile_and_no_email_even_though_r2_has_both
+PASSED tests/agent_a/test_workbook.py::test_users_r23_has_no_visible_flag
+PASSED tests/agent_a/test_workbook.py::test_workbook_hash_is_the_sha256_of_the_file
+PASSED tests/agent_a/test_workbook.py::test_clean_cell[None-None]
+PASSED tests/agent_a/test_workbook.py::test_clean_cell[-None]
+PASSED tests/agent_a/test_workbook.py::test_clean_cell[   -None]
+PASSED tests/agent_a/test_workbook.py::test_clean_cell[\t\n-None]
+PASSED tests/agent_a/test_workbook.py::test_clean_cell[  Yes -Yes]
+PASSED tests/agent_a/test_workbook.py::test_clean_cell[0-0_0]
+PASSED tests/agent_a/test_workbook.py::test_clean_cell[0-0_1]
+PASSED tests/agent_a/test_workbook.py::test_clean_cell[12.0-12]
+PASSED tests/agent_a/test_workbook.py::test_clean_cell[none-none]
+PASSED tests/agent_a/test_workbook.py::test_clean_cell[same as above-same as above]
+PASSED tests/agent_a/test_workbook.py::test_clean_cell[Mumbai  Office-Mumbai  Office]
+PASSED tests/agent_a/test_workbook.py::test_clean_cell[mumbai office-mumbai office]
+PASSED tests/agent_a/test_workbook.py::test_fully_blank_rows_are_not_records_but_keep_row_numbers
+PASSED tests/agent_a/test_workbook.py::test_a_missing_sheet_is_a_workbook_error
+PASSED tests/agent_a/test_workbook.py::test_a_missing_column_is_a_workbook_error
+PASSED tests/agent_a/test_workbook.py::test_a_duplicate_column_is_a_workbook_error
+PASSED tests/agent_a/test_workbook.py::test_a_file_that_is_not_a_workbook_is_a_workbook_error
+PASSED tests/agent_a/test_workbook.py::test_a_missing_file_is_a_workbook_error
+PASSED tests/agent_b/test_adapters.py::test_session_entity_has_no_id_and_the_id_comes_from_the_tree
+PASSED tests/agent_b/test_adapters.py::test_a_refusal_becomes_a_toolproblem_naming_code_and_reason
+PASSED tests/agent_b/test_adapters.py::test_computers_raw_ids_and_unverified_empty
+PASSED tests/agent_b/test_adapters.py::test_maps_with_empty_locations_in_scope_leave_every_location_unproven
+PASSED tests/agent_b/test_adapters.py::test_maps_mark_listed_locations_in_scope_by_id_or_name
+PASSED tests/agent_b/test_adapters.py::test_tickets_use_marker_and_items_markers_and_scan_followups
+PASSED tests/agent_b/test_adapters.py::test_a_ticket_title_is_never_used_as_a_marker
+PASSED tests/agent_b/test_adapters.py::test_two_identical_followups_on_one_ticket_count_twice_not_once
+PASSED tests/agent_b/test_adapters.py::test_the_real_tools_union_shape_is_not_double_counted
+PASSED tests/agent_b/test_adapters.py::test_the_body_marker_repeated_by_a_followup_counts_twice_in_the_real_shape
+PASSED tests/agent_b/test_adapters.py::test_an_unverified_empty_ticket_list_is_a_transient_refusal_not_none
+PASSED tests/agent_b/test_adapters.py::test_empty_states_or_a_fully_empty_resolve_result_is_refused_unless_verified
+PASSED tests/agent_b/test_adapters.py::test_an_entity_with_no_users_but_states_and_locations_is_still_usable
+PASSED tests/agent_b/test_against_real_tools.py::test_decline_plans_from_the_real_tools_and_writes_nothing
+PASSED tests/agent_b/test_against_real_tools.py::test_yes_run_applies_through_the_real_tools_and_a_rerun_changes_nothing
+PASSED tests/agent_b/test_against_real_tools.py::test_kill_right_after_a_real_write_then_restart_duplicates_nothing[1]
+PASSED tests/agent_b/test_against_real_tools.py::test_kill_right_after_a_real_write_then_restart_duplicates_nothing[2]
+PASSED tests/agent_b/test_against_real_tools.py::test_kill_right_after_a_real_write_then_restart_duplicates_nothing[3]
+PASSED tests/agent_b/test_against_real_tools.py::test_kill_right_after_a_real_write_then_restart_duplicates_nothing[4]
+PASSED tests/agent_b/test_against_real_tools.py::test_kill_right_after_a_real_write_then_restart_duplicates_nothing[5]
+PASSED tests/agent_b/test_audit.py::test_the_marker_once_in_the_ticket_matches
+PASSED tests/agent_b/test_audit.py::test_two_identical_followups_are_a_mismatch_not_a_match
+PASSED tests/agent_b/test_audit.py::test_a_missing_marker_or_a_second_ticket_with_the_key_is_a_mismatch
+PASSED tests/agent_b/test_audit.py::test_a_ticket_row_without_counts_still_reads_as_present_once
+PASSED tests/agent_b/test_checkpoint.py::test_run_id_format_and_first_run
+PASSED tests/agent_b/test_checkpoint.py::test_checkpoint_matches_contract_schema
+PASSED tests/agent_b/test_checkpoint.py::test_lifecycle_yes_path
+PASSED tests/agent_b/test_checkpoint.py::test_lifecycle_decline_path
+PASSED tests/agent_b/test_checkpoint.py::test_cannot_skip_the_question[approved]
+PASSED tests/agent_b/test_checkpoint.py::test_cannot_skip_the_question[finalising]
+PASSED tests/agent_b/test_checkpoint.py::test_cannot_skip_the_question[done]
+PASSED tests/agent_b/test_checkpoint.py::test_cannot_skip_the_question[declined]
+PASSED tests/agent_b/test_checkpoint.py::test_cannot_finish_with_pending_ops
+PASSED tests/agent_b/test_checkpoint.py::test_final_status_cannot_be_rewritten
+PASSED tests/agent_b/test_checkpoint.py::test_pending_ops_are_in_plan_order_and_skip_final
+PASSED tests/agent_b/test_checkpoint.py::test_resume_picks_latest_unfinished_run_and_starts_n_plus_1_after_done
+PASSED tests/agent_b/test_checkpoint.py::test_runs_with_other_csv_or_entity_are_independent
+PASSED tests/agent_b/test_checkpoint.py::test_reload_round_trip_keeps_hash_valid
+PASSED tests/agent_b/test_checkpoint.py::test_tampered_plan_is_detected
+PASSED tests/agent_b/test_checkpoint.py::test_approval_bound_to_a_different_plan_is_refused
+PASSED tests/agent_b/test_checkpoint.py::test_torn_or_foreign_files_raise_checkpointerror
+PASSED tests/agent_b/test_checkpoint.py::test_save_is_atomic_when_serialisation_fails
+PASSED tests/agent_b/test_checkpoint.py::test_unfinished_lists_only_resumable_runs
+PASSED tests/agent_b/test_csvfile.py::test_real_inventory_csv_line_numbers_and_counts
+PASSED tests/agent_b/test_csvfile.py::test_mixed_line_endings_keep_physical_line_numbers
+PASSED tests/agent_b/test_csvfile.py::test_lone_cr_and_unicode_separators_do_not_shift_lines
+PASSED tests/agent_b/test_csvfile.py::test_blank_cells_are_none_and_outer_whitespace_stripped
+PASSED tests/agent_b/test_csvfile.py::test_blank_lines_are_skipped_but_counted
+PASSED tests/agent_b/test_csvfile.py::test_short_row_pads_blank
+PASSED tests/agent_b/test_csvfile.py::test_bom_is_accepted_and_sha_is_of_the_bytes_with_the_bom_kept
+PASSED tests/agent_b/test_csvfile.py::test_sha_does_not_depend_on_the_line_ending_style
+PASSED tests/agent_b/test_csvfile.py::test_unreadable_input_raises_csverror[-empty]
+PASSED tests/agent_b/test_csvfile.py::test_unreadable_input_raises_csverror[Serial*,State*\nS1,Certified\n-first line]
+PASSED tests/agent_b/test_csvfile.py::test_unreadable_input_raises_csverror[# Entity:   \nSerial*,State*\n-blank]
+PASSED tests/agent_b/test_csvfile.py::test_unreadable_input_raises_csverror[# Entity: A\n# only comments\n-no header]
+PASSED tests/agent_b/test_csvfile.py::test_unreadable_input_raises_csverror[# Entity: A\nSerial*,Asset name\nS1,x\n-State]
+PASSED tests/agent_b/test_csvfile.py::test_unreadable_input_raises_csverror[# Entity: A\nAsset name,State*\nx,Certified\n-Serial]
+PASSED tests/agent_b/test_csvfile.py::test_unreadable_input_raises_csverror[# Entity: A\nSerial*,State*\nS1,Certified,extra\n-3 cells]
+PASSED tests/agent_b/test_csvfile.py::test_unreadable_input_raises_csverror[# Entity: A\n\xff\xfe\n-UTF-8]
+PASSED tests/agent_b/test_csvfile.py::test_error_carries_the_line_number
+PASSED tests/agent_b/test_csvfile.py::test_missing_file_is_a_csverror
+PASSED tests/agent_b/test_fake_shapes.py::test_read_tools_have_the_fixtures_result_keys[session_info]
+PASSED tests/agent_b/test_fake_shapes.py::test_read_tools_have_the_fixtures_result_keys[list_entity_tree]
+PASSED tests/agent_b/test_fake_shapes.py::test_read_tools_have_the_fixtures_result_keys[list_computers]
+PASSED tests/agent_b/test_fake_shapes.py::test_read_tools_have_the_fixtures_result_keys[resolve_computer_values]
+PASSED tests/agent_b/test_fake_shapes.py::test_computer_rows_have_the_fixtures_keys
+PASSED tests/agent_b/test_fake_shapes.py::test_ticket_envelopes_have_the_fixtures_keys
+PASSED tests/agent_b/test_fake_shapes.py::test_update_computer_envelope_has_the_fixtures_result_keys
+PASSED tests/agent_b/test_fake_shapes.py::test_location_targets_are_refused_like_the_fixture
+PASSED tests/agent_b/test_fake_shapes.py::test_adapters_read_the_fixtures_themselves
+PASSED tests/agent_b/test_finalise.py::test_happy_path
+PASSED tests/agent_b/test_finalise.py::test_op_start_is_written_before_the_call_and_op_result_after_the_checkpoint
+PASSED tests/agent_b/test_finalise.py::test_kill_window_1_before_op_start[0]
+PASSED tests/agent_b/test_finalise.py::test_kill_window_1_before_op_start[1]
+PASSED tests/agent_b/test_finalise.py::test_kill_window_1_before_op_start[8]
+PASSED tests/agent_b/test_finalise.py::test_kill_window_1_before_op_start[15]
+PASSED tests/agent_b/test_finalise.py::test_kill_window_1_before_op_start[16]
+PASSED tests/agent_b/test_finalise.py::test_kill_window_1_before_op_start[17]
+PASSED tests/agent_b/test_finalise.py::test_kill_window_1_before_op_start[20]
+PASSED tests/agent_b/test_finalise.py::test_kill_window_1_before_op_start[21]
+PASSED tests/agent_b/test_finalise.py::test_kill_window_2_after_the_write_before_the_checkpoint[0]
+PASSED tests/agent_b/test_finalise.py::test_kill_window_2_after_the_write_before_the_checkpoint[1]
+PASSED tests/agent_b/test_finalise.py::test_kill_window_2_after_the_write_before_the_checkpoint[8]
+PASSED tests/agent_b/test_finalise.py::test_kill_window_2_after_the_write_before_the_checkpoint[15]
+PASSED tests/agent_b/test_finalise.py::test_kill_window_2_after_the_write_before_the_checkpoint[16]
+PASSED tests/agent_b/test_finalise.py::test_kill_window_2_after_the_write_before_the_checkpoint[17]
+PASSED tests/agent_b/test_finalise.py::test_kill_window_2_after_the_write_before_the_checkpoint[20]
+PASSED tests/agent_b/test_finalise.py::test_kill_window_2_after_the_write_before_the_checkpoint[21]
+PASSED tests/agent_b/test_finalise.py::test_kill_window_3_after_the_checkpoint[0]
+PASSED tests/agent_b/test_finalise.py::test_kill_window_3_after_the_checkpoint[1]
+PASSED tests/agent_b/test_finalise.py::test_kill_window_3_after_the_checkpoint[8]
+PASSED tests/agent_b/test_finalise.py::test_kill_window_3_after_the_checkpoint[15]
+PASSED tests/agent_b/test_finalise.py::test_kill_window_3_after_the_checkpoint[16]
+PASSED tests/agent_b/test_finalise.py::test_kill_window_3_after_the_checkpoint[17]
+PASSED tests/agent_b/test_finalise.py::test_kill_window_3_after_the_checkpoint[20]
+PASSED tests/agent_b/test_finalise.py::test_kill_window_3_after_the_checkpoint[21]
+PASSED tests/agent_b/test_finalise.py::test_repeated_kills_still_converge
+PASSED tests/agent_b/test_finalise.py::test_lost_response_is_unknown_then_resolved_by_the_end_of_the_run
+PASSED tests/agent_b/test_finalise.py::test_unknown_that_stays_unknown_ends_with_exit_4_and_is_resumable
+PASSED tests/agent_b/test_finalise.py::test_transient_refusal_is_unknown_not_final
+PASSED tests/agent_b/test_finalise.py::test_conflict_and_other_refusals_are_final
+PASSED tests/agent_b/test_finalise.py::test_a_conflict_does_not_stop_the_other_ops
+PASSED tests/agent_b/test_finalise.py::test_stale_ticket_gets_one_followup_and_a_rerun_adds_none
+PASSED tests/agent_b/test_finalise.py::test_finalise_refuses_an_unapproved_run
+PASSED tests/agent_b/test_finalise.py::test_tool_call_shapes_follow_the_contract
+PASSED tests/agent_b/test_finalise.py::test_conflict_written_true_keeps_the_id_and_is_not_applied
+PASSED tests/agent_b/test_finalise.py::test_conflict_written_false_has_no_id
+PASSED tests/agent_b/test_finalise.py::test_readback_conflict_is_final_recorded_with_written_and_never_retried
+PASSED tests/agent_b/test_finalise.py::test_rejected_write_is_conflict_written_false_and_changes_nothing
+PASSED tests/agent_b/test_finalise.py::test_an_unmarked_conflict_is_recorded_without_a_written_flag
+PASSED tests/agent_b/test_finalise.py::test_expected_is_the_current_value_even_when_it_is_zero
+PASSED tests/agent_b/test_finalise.py::test_an_ok_envelope_with_an_unrecognised_outcome_is_unknown_not_applied
+PASSED tests/agent_b/test_finalise.py::test_an_unrecognised_ok_outcome_ends_exit_4_and_the_op_is_retried_once
+PASSED tests/agent_b/test_finalise.py::test_a_kill_around_a_followup_adds_exactly_one_followup[before_op_start]
+PASSED tests/agent_b/test_finalise.py::test_a_kill_around_a_followup_adds_exactly_one_followup[after_the_write]
+PASSED tests/agent_b/test_finalise.py::test_a_kill_around_a_followup_adds_exactly_one_followup[after_the_checkpoint]
+PASSED tests/agent_b/test_planner.py::test_t1_proves_column_has_18_update_ops
+PASSED tests/agent_b/test_planner.py::test_t1_fails_column_has_16_update_ops
+PASSED tests/agent_b/test_planner.py::test_state_and_location_fields_set_match_the_contract_table
+PASSED tests/agent_b/test_planner.py::test_location_only_ops_are_021_and_033
+PASSED tests/agent_b/test_planner.py::test_ops_carry_expected_values_from_glpi
+PASSED tests/agent_b/test_planner.py::test_six_downgrades_flagged
+PASSED tests/agent_b/test_planner.py::test_ticket_kinds_t1_proves
+PASSED tests/agent_b/test_planner.py::test_ticket_kinds_t1_fails_use_unresolved_value
+PASSED tests/agent_b/test_planner.py::test_serial_proof_sn10_maps_only_to_010
+PASSED tests/agent_b/test_planner.py::test_duplicate_and_unknown_serials_appear_only_in_their_tickets
+PASSED tests/agent_b/test_planner.py::test_single_row_traps
+PASSED tests/agent_b/test_planner.py::test_missing_state_row_changes_nothing_else
+PASSED tests/agent_b/test_planner.py::test_missing_state_keeps_other_fields_reconciled
+PASSED tests/agent_b/test_planner.py::test_blank_location_and_user_never_clear
+PASSED tests/agent_b/test_planner.py::test_blank_user_with_glpi_value_is_a_note
+PASSED tests/agent_b/test_planner.py::test_user_resolves_only_when_present
+PASSED tests/agent_b/test_planner.py::test_serial_matching_is_exact_equality_not_substring
+PASSED tests/agent_b/test_planner.py::test_serial_matching_more_than_one_glpi_computer_is_duplicate
+PASSED tests/agent_b/test_planner.py::test_unknown_state_token_blocks_only_that_field
+PASSED tests/agent_b/test_planner.py::test_unresolvable_state_or_location_name_goes_to_unresolved_value
+PASSED tests/agent_b/test_planner.py::test_equal_location_id_needs_no_proof
+PASSED tests/agent_b/test_planner.py::test_untouched_computers_get_no_ops
+PASSED tests/agent_b/test_planner.py::test_markers_follow_contract
+PASSED tests/agent_b/test_planner.py::test_op_order_is_updates_by_computer_id_then_tickets_by_kind
+PASSED tests/agent_b/test_planner.py::test_plan_hash_is_deterministic_and_order_independent
+PASSED tests/agent_b/test_planner.py::test_plan_hash_changes_with_the_plan
+PASSED tests/agent_b/test_planner.py::test_second_pass_after_applying_the_plan_has_no_update_ops
+PASSED tests/agent_b/test_question.py::test_render_lists_updates_downgrades_and_tickets
+PASSED tests/agent_b/test_question.py::test_downgrades_are_listed_separately
+PASSED tests/agent_b/test_question.py::test_render_shows_blocked_and_skipped_reasons
+PASSED tests/agent_b/test_question.py::test_render_is_deterministic
+PASSED tests/agent_b/test_question.py::test_render_in_fail_closed_mode_names_unresolved_values
+PASSED tests/agent_b/test_question.py::test_only_an_exact_yes_approves[yes-yes]
+PASSED tests/agent_b/test_question.py::test_only_an_exact_yes_approves[ YES \n-yes]
+PASSED tests/agent_b/test_question.py::test_only_an_exact_yes_approves[Yes-yes]
+PASSED tests/agent_b/test_question.py::test_only_an_exact_yes_approves[y-no]
+PASSED tests/agent_b/test_question.py::test_only_an_exact_yes_approves[no-no]
+PASSED tests/agent_b/test_question.py::test_only_an_exact_yes_approves[-no]
+PASSED tests/agent_b/test_question.py::test_only_an_exact_yes_approves[None-no]
+PASSED tests/agent_b/test_question.py::test_only_an_exact_yes_approves[yes please-no]
+PASSED tests/agent_b/test_question.py::test_ask_with_flag_prints_the_question_and_does_not_read_stdin
+PASSED tests/agent_b/test_question.py::test_ask_reads_stdin_when_there_is_no_flag
+PASSED tests/agent_b/test_question.py::test_ask_at_eof_declines
+PASSED tests/agent_b/test_question.py::test_ask_can_print_through_a_callback
+PASSED tests/agent_b/test_question.py::test_question_is_recorded_once_per_plan
+PASSED tests/agent_b/test_question.py::test_header_count_and_listed_rows_agree_and_skipped_rows_are_counted
+PASSED tests/agent_b/test_runner.py::test_decline_writes_nothing_and_asks_once
+PASSED tests/agent_b/test_runner.py::test_yes_run_finalises_audits_and_ends_done
+PASSED tests/agent_b/test_runner.py::test_run_start_records_the_server_log_and_args_without_secrets
+PASSED tests/agent_b/test_runner.py::test_rerun_after_done_is_a_new_run_with_no_updates_and_matched_tickets
+PASSED tests/agent_b/test_runner.py::test_kill_mid_updates_then_restart_resumes_the_same_run_and_never_reasks
+PASSED tests/agent_b/test_runner.py::test_kill_while_waiting_for_the_answer_shows_the_same_plan_and_keeps_one_question
+PASSED tests/agent_b/test_runner.py::test_stdin_answer_other_than_yes_declines
+PASSED tests/agent_b/test_runner.py::test_declined_plan_can_be_put_again_only_as_a_new_run
+PASSED tests/agent_b/test_runner.py::test_unknown_ops_left_over_end_with_exit_4_and_a_resumable_run
+PASSED tests/agent_b/test_runner.py::test_csv_for_another_entity_is_refused_before_any_connection
+PASSED tests/agent_b/test_runner.py::test_unreadable_csv_is_refused
+PASSED tests/agent_b/test_runner.py::test_server_entity_mismatch_is_refused_with_no_writes
+PASSED tests/agent_b/test_runner.py::test_read_tool_failure_exits_1_and_still_writes_run_end
+PASSED tests/agent_b/test_runner.py::test_an_unverified_empty_computer_list_is_not_treated_as_none
+PASSED tests/agent_b/test_runner.py::test_changed_csv_starts_an_independent_run
+PASSED tests/agent_b/test_runner.py::test_a_server_that_cannot_start_is_one_sanitised_line_and_exit_1
+PASSED tests/agent_b/test_runner.py::test_a_readback_conflict_shows_in_the_audit_and_the_run_still_ends_done
+PASSED tests/agent_b/test_runner.py::test_a_clean_run_prints_its_summary_and_no_warning
+PASSED tests/agent_b/test_runner.py::test_the_report_assertion_can_check_the_written_not_matching_count
+PASSED tests/agent_b/test_runner.py::test_audit_readback_failure_after_done_says_finalise_is_complete
+PASSED tests/agent_b/test_runner.py::test_audit_readback_is_retried_so_one_injected_fault_does_not_end_a_finished_run_in_exit_1
+PASSED tests/agent_b/test_runner.py::test_stderr_never_carries_a_secret_or_a_traceback
+PASSED tests/agent_b/test_runner.py::test_a_tool_problem_line_and_the_connect_failure_line_are_masked_too
+PASSED tests/common/test_jsonio.py::test_canonical_json_sorts_keys_and_uses_compact_separators
+PASSED tests/common/test_jsonio.py::test_canonical_json_is_independent_of_insertion_order
+PASSED tests/common/test_jsonio.py::test_canonical_json_keeps_unicode_as_utf8_not_escapes
+PASSED tests/common/test_jsonio.py::test_sha256_known_vector
+PASSED tests/common/test_jsonio.py::test_sha256_of_json_matches_hash_of_canonical_text
+PASSED tests/common/test_jsonio.py::test_sha256_file
+PASSED tests/common/test_jsonio.py::test_atomic_write_creates_parent_folders_and_leaves_no_temp_file
+PASSED tests/common/test_jsonio.py::test_atomic_write_replaces_existing_content
+PASSED tests/common/test_jsonio.py::test_atomic_write_of_unserialisable_object_leaves_the_old_file_untouched
+PASSED tests/common/test_jsonio.py::test_atomic_write_removes_its_temp_file_when_the_replace_is_interrupted
+PASSED tests/common/test_transcript.py::test_line_shape_and_sequence
+PASSED tests/common/test_transcript.py::test_each_line_is_on_disk_before_the_writer_is_closed
+PASSED tests/common/test_transcript.py::test_unknown_event_and_reserved_fields_are_rejected
+PASSED tests/common/test_transcript.py::test_secrets_are_masked_in_values_keys_and_nested_containers
+PASSED tests/common/test_transcript.py::test_secret_that_only_appears_after_stringifying_an_object_is_masked
+PASSED tests/common/test_transcript.py::test_very_short_secrets_are_ignored_rather_than_mangling_every_line
+PASSED tests/common/test_transcript.py::test_mask_without_secrets_returns_the_input_unchanged
+PASSED tests/common/test_transcript.py::test_secret_values_reads_the_env_and_the_env_file_but_only_secret_keys
+PASSED tests/common/test_transcript.py::test_secret_values_with_no_env_file_does_not_fail
+PASSED tests/common/test_transcript.py::test_reader_drops_a_torn_last_line_and_says_so
+PASSED tests/common/test_transcript.py::test_reader_reports_a_bad_line_in_the_middle_without_failing
+PASSED tests/common/test_transcript.py::test_reader_on_a_missing_file_is_empty
+PASSED tests/common/test_transcript.py::test_resume_appends_to_the_same_file_and_carries_seq_on
+PASSED tests/common/test_transcript.py::test_resume_after_a_torn_write_cuts_the_fragment_and_records_the_repair
+PASSED tests/harness/test_assertions.py::test_exit_code
+PASSED tests/harness/test_assertions.py::test_transcript_counts_events_of_the_latest_run
+PASSED tests/harness/test_assertions.py::test_checkpoint_fields
+PASSED tests/harness/test_assertions.py::test_checkpoint_field_targets_and_ticket_kinds
+PASSED tests/harness/test_assertions.py::test_checkpoint_run_number_min
+PASSED tests/harness/test_assertions.py::test_checkpoint_serial_in_two_kinds_fails
+PASSED tests/harness/test_assertions.py::test_report_agent_b_all_and_writes
+PASSED tests/harness/test_assertions.py::test_report_agent_a_rows_counts_and_expected_file
+PASSED tests/harness/test_assertions.py::test_report_rerun_of_requires_created_to_become_matched_and_skips_unchanged
+PASSED tests/harness/test_assertions.py::test_server_log_forwarded_puts_per_op
+PASSED tests/harness/test_assertions.py::test_server_log_extra_put_explained_by_unknown_or_unfinished_op
+PASSED tests/harness/test_assertions.py::test_only_the_latest_lifetime_of_a_run_id_is_checked
+PASSED tests/harness/test_assertions.py::test_mcp_expectation_and_proxy_delta
+PASSED tests/harness/test_assertions.py::test_mcp_counts_reconitems_markers_too
+PASSED tests/harness/test_assertions.py::test_mcp_each_marker_count
+PASSED tests/harness/test_assertions.py::test_a_malformed_spec_is_a_failure_not_a_crash
+PASSED tests/harness/test_assertions.py::test_expiry_probe_passes_when_the_reinit_call_still_answers_a_verified_empty
+PASSED tests/harness/test_assertions.py::test_expiry_probe_fails_when_the_reinit_call_lost_the_verification
+PASSED tests/harness/test_assertions.py::test_expiry_probe_fails_when_the_reinit_call_ended_in_a_refusal
+PASSED tests/harness/test_assertions.py::test_expiry_probe_fails_when_no_expiry_is_ever_logged
+PASSED tests/harness/test_assertions.py::test_expiry_probe_skips_when_no_candidate_is_empty
+PASSED tests/harness/test_assertions.py::test_expiry_probe_rejects_an_unverified_empty_at_discovery
+PASSED tests/harness/test_assertions.py::test_list_tools_must_match_exactly_and_in_any_order
+PASSED tests/harness/test_assertions.py::test_version_must_equal_git_head
+PASSED tests/harness/test_assertions.py::test_git_head_is_read_in_the_servers_launch_checkout
+PASSED tests/harness/test_assertions.py::test_a_marker_twice_in_one_ticket_fails_even_when_only_one_ticket_carries_it
+PASSED tests/harness/test_assertions.py::test_interrupted_ops_name_how_far_each_killed_op_got
+PASSED tests/harness/test_assertions.py::test_interrupted_assertion_passes_with_evidence_and_fails_by_name_when_a_kill_missed
+PASSED tests/harness/test_assertions.py::test_user_posts_must_equal_created_users_rows
+PASSED tests/harness/test_assertions.py::test_an_extra_user_post_is_caught_even_though_the_report_row_says_skipped
+PASSED tests/harness/test_assertions.py::test_user_posts_rule_names_a_missing_server_log
+PASSED tests/harness/test_assertions.py::test_report_row_no_glpi_id
+PASSED tests/harness/test_golden_loader.py::test_the_design_example_loads
+PASSED tests/harness/test_golden_loader.py::test_tasks_load_in_file_order
+PASSED tests/harness/test_golden_loader.py::test_assert_only_task_is_allowed
+PASSED tests/harness/test_golden_loader.py::test_malformed_files_fail_the_load_and_name_the_file[- not a mapping\n-mapping]
+PASSED tests/harness/test_golden_loader.py::test_malformed_files_fail_the_load_and_name_the_file[id: 6\nname: x\nassert:\n  - exit_code: 0\n-'id' must be]
+PASSED tests/harness/test_golden_loader.py::test_malformed_files_fail_the_load_and_name_the_file[id: "01"\nname: x\nbogus: 1\nassert:\n  - exit_code: 0\n-unknown key]
+PASSED tests/harness/test_golden_loader.py::test_malformed_files_fail_the_load_and_name_the_file[id: "01"\nname: x\nassert:\n  - nonsense: 1\n-unknown kind 'nonsense']
+PASSED tests/harness/test_golden_loader.py::test_malformed_files_fail_the_load_and_name_the_file[id: "01"\nname: x\nassert:\n  - exit_code: 0\n    report: {}\n-exactly one kind]
+PASSED tests/harness/test_golden_loader.py::test_malformed_files_fail_the_load_and_name_the_file[id: "01"\nname: x\n-at least one assertion]
+PASSED tests/harness/test_golden_loader.py::test_malformed_files_fail_the_load_and_name_the_file[id: "01"\nname: x\nsteps:\n  - run: []\nassert:\n  - exit_code: 0\n-non-empty list]
+PASSED tests/harness/test_golden_loader.py::test_malformed_files_fail_the_load_and_name_the_file[id: "01"\nname: x\nsteps:\n  - run: [a]\n    kill_on: {n: 2}\nassert:\n  - exit_code: 0\n-needs 'event']
+PASSED tests/harness/test_golden_loader.py::test_malformed_files_fail_the_load_and_name_the_file[id: "01"\nname: x\nsteps:\n  - run: [a]\n    kill_on: {event: e, n: 0}\nassert:\n  - exit_code: 0\n-positive]
+PASSED tests/harness/test_golden_loader.py::test_malformed_files_fail_the_load_and_name_the_file[id: "01"\nname: x\nsteps:\n  - run: [a]\n    extra: 1\nassert:\n  - exit_code: 0\n-keys must be]
+PASSED tests/harness/test_golden_loader.py::test_malformed_files_fail_the_load_and_name_the_file[id: "01"\nname: x\nrequires: seed\nassert:\n  - exit_code: 0\n-'requires']
+PASSED tests/harness/test_golden_loader.py::test_malformed_files_fail_the_load_and_name_the_file[id: [unclosed\n-not valid YAML]
+PASSED tests/harness/test_golden_loader.py::test_malformed_files_fail_the_load_and_name_the_file[id: "01"\nname: x\nassert:\n  - checkpoint: {phse: done}\n-does not understand ['phse']]
+PASSED tests/harness/test_golden_loader.py::test_malformed_files_fail_the_load_and_name_the_file[id: "01"\nname: x\nassert:\n  - transcript: 5\n-does not understand]
+PASSED tests/harness/test_golden_loader.py::test_file_name_must_match_the_id
+PASSED tests/harness/test_golden_loader.py::test_duplicate_ids_are_refused
+PASSED tests/harness/test_golden_loader.py::test_expand_argv_replaces_leading_python_and_placeholders
+PASSED tests/harness/test_golden_loader.py::test_cli_list_and_only
+PASSED tests/harness/test_golden_loader.py::test_cli_reports_a_malformed_file_with_exit_3
+PASSED tests/harness/test_golden_loader.py::test_golden_refuses_to_start_with_an_unfinished_run
+PASSED tests/harness/test_golden_run.py::test_passing_task_writes_the_counts_line
+PASSED tests/harness/test_golden_run.py::test_failing_assertion_is_named_and_exits_1
+PASSED tests/harness/test_golden_run.py::test_wrong_exit_code_fails_the_step_and_skips_the_assertions
+PASSED tests/harness/test_golden_run.py::test_kill_on_that_never_fires_fails_the_task
+PASSED tests/harness/test_golden_run.py::test_kill_then_resume_steps
+PASSED tests/harness/test_golden_run.py::test_unmet_precondition_is_skipped_named_and_not_passed
+PASSED tests/harness/test_golden_run.py::test_met_precondition_lets_the_task_run
+PASSED tests/harness/test_golden_run.py::test_unknown_precondition_name_skips
+PASSED tests/harness/test_golden_run.py::test_tasks_run_in_order_and_each_is_reported
+PASSED tests/harness/test_golden_run.py::test_format_results_counts_skipped_separately
+PASSED tests/harness/test_golden_run.py::test_the_shipped_golden_dir_loads
+PASSED tests/harness/test_golden_run.py::test_a_probe_that_finds_nothing_to_probe_is_skipped_not_passed
+PASSED tests/harness/test_golden_run.py::test_a_task_that_needs_an_earlier_run_is_skipped_by_name_when_there_is_none
+PASSED tests/harness/test_golden_run.py::test_a_task_that_needs_a_finished_run_is_skipped_when_the_latest_run_is_only_declined
+PASSED tests/harness/test_golden_run.py::test_the_task_runs_when_the_latest_run_has_the_phase_it_needs
+PASSED tests/harness/test_golden_run.py::test_interrupted_evidence_is_printed_under_a_passing_task_and_a_missed_kill_fails_it
+PASSED tests/harness/test_procs.py::test_runs_to_the_end_and_captures_output
+PASSED tests/harness/test_procs.py::test_kill_on_the_nth_event
+PASSED tests/harness/test_procs.py::test_kill_on_counts_only_events_written_during_this_step
+PASSED tests/harness/test_procs.py::test_kill_on_match_selects_by_substring
+PASSED tests/harness/test_procs.py::test_timeout_kills_and_says_so
+PASSED tests/harness/test_procs.py::test_stdin_is_closed
+PASSED tests/harness/test_status.py::test_status_lists_agent_b_runs_with_counts_and_paths
+PASSED tests/harness/test_status.py::test_status_with_no_runs
+PASSED tests/harness/test_status.py::test_status_reports_an_unreadable_checkpoint_instead_of_crashing
+PASSED tests/harness/test_status.py::test_agent_a_phase_comes_from_its_transcript
+PASSED tests/harness/test_status.py::test_run_detail_shows_last_20_events_and_the_last_bad_envelope
+PASSED tests/harness/test_status.py::test_run_detail_says_so_when_the_last_line_is_torn
+PASSED tests/harness/test_status.py::test_unknown_run_id_exits_1
+PASSED tests/harness/test_status.py::test_last_bad_envelope_none_when_all_ok_and_accepts_result_key
+PASSED tests/harness/test_status.py::test_cli_status_prints_and_returns_code
+PASSED tests/mcp/unit/test_audit_fixes.py::test_backend_error_after_a_write_was_sent_is_unknown
+PASSED tests/mcp/unit/test_audit_fixes.py::test_generic_exception_after_a_write_was_sent_is_unknown
+PASSED tests/mcp/unit/test_audit_fixes.py::test_errors_before_any_write_stay_refusals
+PASSED tests/mcp/unit/test_audit_fixes.py::test_a_backend_error_with_an_undefined_code_becomes_INTERNAL
+PASSED tests/mcp/unit/test_audit_fixes.py::test_a_broken_log_cannot_turn_an_answer_into_an_exception
+PASSED tests/mcp/unit/test_audit_fixes.py::test_a_crashing_validator_becomes_INTERNAL
+PASSED tests/mcp/unit/test_audit_fixes.py::test_cancelled_scope_change_cannot_leave_a_stale_scope_cached
+PASSED tests/mcp/unit/test_audit_fixes.py::test_next_call_retries_initSession_after_a_failed_reinit
+PASSED tests/mcp/unit/test_audit_fixes.py::test_send_a_lost_or_garbled_answer_to_a_write_is_LOST_and_counted[exc0]
+PASSED tests/mcp/unit/test_audit_fixes.py::test_send_a_lost_or_garbled_answer_to_a_write_is_LOST_and_counted[exc1]
+PASSED tests/mcp/unit/test_audit_fixes.py::test_send_a_lost_or_garbled_answer_to_a_write_is_LOST_and_counted[exc2]
+PASSED tests/mcp/unit/test_audit_fixes.py::test_send_a_lost_or_garbled_answer_to_a_write_is_LOST_and_counted[exc3]
+PASSED tests/mcp/unit/test_audit_fixes.py::test_send_connect_error_on_a_write_is_not_forwarded_not_counted_and_clears_the_flag
+PASSED tests/mcp/unit/test_audit_fixes.py::test_send_5xx_on_a_write_is_LOST_and_counted
+PASSED tests/mcp/unit/test_audit_fixes.py::test_a_write_cancelled_in_flight_is_counted_and_logged_as_sent
+PASSED tests/mcp/unit/test_audit_fixes.py::test_glpi_array_401_is_expiry_on_a_read_and_on_a_write[GET-/Computer]
+PASSED tests/mcp/unit/test_audit_fixes.py::test_glpi_array_401_is_expiry_on_a_read_and_on_a_write[POST-/Group]
+PASSED tests/mcp/unit/test_audit_fixes.py::test_glpi_array_401_on_a_write_reinits_and_retries_through_the_backend
+PASSED tests/mcp/unit/test_audit_fixes.py::test_get_item_with_a_non_object_body_is_an_error_not_none
+PASSED tests/mcp/unit/test_audit_fixes.py::test_startup_refuses_a_url_without_proxy_health
+PASSED tests/mcp/unit/test_audit_fixes.py::test_server_log_holds_no_app_or_api_token_even_with_no_masking
+PASSED tests/mcp/unit/test_audit_fixes.py::test_connect_error_tail_is_masked
+PASSED tests/mcp/unit/test_audit_fixes.py::test_fake_client_has_server_url_none_and_protocol_names_it
+PASSED tests/mcp/unit/test_audit_fixes.py::test_fake_client_rejects_an_undefined_refusal_code
+PASSED tests/mcp/unit/test_audit_fixes.py::test_client_timeout_follows_the_tool_budget_for_the_inprocess_client
+PASSED tests/mcp/unit/test_audit_fixes.py::test_launcher_passes_the_child_only_its_own_role_token[onboarding-GLPI_API_TOKEN_ONBOARDING-GLPI_API_TOKEN_INVENTORY]
+PASSED tests/mcp/unit/test_audit_fixes.py::test_launcher_passes_the_child_only_its_own_role_token[inventory-GLPI_API_TOKEN_INVENTORY-GLPI_API_TOKEN_ONBOARDING]
+PASSED tests/mcp/unit/test_audit_fixes.py::test_a_server_log_masks_only_the_secrets_it_was_given
+PASSED tests/mcp/unit/test_backend.py::test_classify_every_response_shape[response0-Kind.OK-ok]
+PASSED tests/mcp/unit/test_backend.py::test_classify_every_response_shape[response1-Kind.OK-ok]
+PASSED tests/mcp/unit/test_backend.py::test_classify_every_response_shape[response2-Kind.NOT_FORWARDED-injected_502]
+PASSED tests/mcp/unit/test_backend.py::test_classify_every_response_shape[response3-Kind.LOST-injected_timeout]
+PASSED tests/mcp/unit/test_backend.py::test_classify_every_response_shape[response4-Kind.LOST-upstream_timeout]
+PASSED tests/mcp/unit/test_backend.py::test_classify_every_response_shape[response5-Kind.LOST-upstream_unreachable]
+PASSED tests/mcp/unit/test_backend.py::test_classify_every_response_shape[response6-Kind.EXPIRED-expired_proxy_401]
+PASSED tests/mcp/unit/test_backend.py::test_classify_every_response_shape[response7-Kind.EXPIRED-expired_glpi_401]
+PASSED tests/mcp/unit/test_backend.py::test_classify_every_response_shape[response8-Kind.LOST-glpi_5xx]
+PASSED tests/mcp/unit/test_backend.py::test_classify_every_response_shape[response9-Kind.LOST-glpi_5xx]
+PASSED tests/mcp/unit/test_backend.py::test_classify_every_response_shape[response10-Kind.GLPI_ERROR-glpi_error]
+PASSED tests/mcp/unit/test_backend.py::test_classify_every_response_shape[response11-Kind.GLPI_ERROR-glpi_error]
+PASSED tests/mcp/unit/test_backend.py::test_classify_every_response_shape[response12-Kind.GLPI_ERROR-http_400]
+PASSED tests/mcp/unit/test_backend.py::test_open_logs_the_seed_fingerprint_and_inits_a_session
+PASSED tests/mcp/unit/test_backend.py::test_open_with_bad_credentials_is_SESSION_FAILED
+PASSED tests/mcp/unit/test_backend.py::test_scope_is_cached_so_the_second_call_sends_no_changeActiveEntities
+PASSED tests/mcp/unit/test_backend.py::test_scope_cache_is_cleared_by_a_reinit
+PASSED tests/mcp/unit/test_backend.py::test_changeActiveEntities_is_retried_on_a_dropped_answer_and_never_unknown_or_counted
+PASSED tests/mcp/unit/test_backend.py::test_read_retries_injected_502_with_backoff_then_succeeds
+PASSED tests/mcp/unit/test_backend.py::test_read_gives_up_after_four_attempts_with_UPSTREAM_UNAVAILABLE
+PASSED tests/mcp/unit/test_backend.py::test_paging_follows_content_range_to_the_end
+PASSED tests/mcp/unit/test_backend.py::test_session_expiring_mid_listing_restarts_the_listing_and_returns_every_row
+PASSED tests/mcp/unit/test_backend.py::test_empty_list_is_verified_only_after_a_live_session_and_the_right_scope
+PASSED tests/mcp/unit/test_backend.py::test_empty_answer_from_an_expired_session_is_never_reported_as_none
+PASSED tests/mcp/unit/test_backend.py::test_empty_after_expiry_is_verified_on_the_new_session
+PASSED tests/mcp/unit/test_backend.py::test_empty_with_the_wrong_active_entity_is_retried_not_reported
+PASSED tests/mcp/unit/test_backend.py::test_unverifiable_empty_is_UPSTREAM_UNAVAILABLE_not_an_empty_list
+PASSED tests/mcp/unit/test_backend.py::test_get_item_returns_none_only_on_404_and_treats_empty_as_expiry
+PASSED tests/mcp/unit/test_backend.py::test_a_right_missing_answer_is_GLPI_RIGHT_MISSING
+PASSED tests/mcp/unit/test_backend.py::test_at_most_two_reinits_per_call
+PASSED tests/mcp/unit/test_backend.py::test_create_applied_returns_the_new_id_and_counts_one_forwarded_write
+PASSED tests/mcp/unit/test_backend.py::test_injected_502_on_a_write_is_retried_and_not_counted
+PASSED tests/mcp/unit/test_backend.py::test_write_never_forwarded_four_times_is_NotApplied_UPSTREAM_UNAVAILABLE
+PASSED tests/mcp/unit/test_backend.py::test_dropped_write_is_Unknown_not_failed_and_is_never_retried
+PASSED tests/mcp/unit/test_backend.py::test_write_with_an_expired_token_reinits_restores_scope_and_retries
+PASSED tests/mcp/unit/test_backend.py::test_glpi_rejecting_a_write_is_NotApplied_with_the_glpi_code
+PASSED tests/mcp/unit/test_backend.py::test_right_missing_on_a_write_is_NotApplied_GLPI_RIGHT_MISSING
+PASSED tests/mcp/unit/test_backend.py::test_update_false_in_the_answer_is_not_reported_as_applied
+PASSED tests/mcp/unit/test_backend.py::test_budget_write_sent_flag_follows_what_was_provably_sent
+PASSED tests/mcp/unit/test_backend.py::test_server_log_holds_no_token_and_no_body
+PASSED tests/mcp/unit/test_backend.py::test_whoami_reports_integer_rights_and_the_write_count
+PASSED tests/mcp/unit/test_backend.py::test_entity_tree_builds_nodes_and_caches
+PASSED tests/mcp/unit/test_backend.py::test_entity_tree_falls_back_to_the_default_scope_when_all_entities_cannot_be_made_active
+PASSED tests/mcp/unit/test_backend.py::test_root_mapping_only_touches_the_first_segment
+PASSED tests/mcp/unit/test_backend.py::test_subtree_check_is_exact_segments[Root > Acme > India > Engineering-True]
+PASSED tests/mcp/unit/test_backend.py::test_subtree_check_is_exact_segments[Root > Acme > India > Engineering > Floor-True]
+PASSED tests/mcp/unit/test_backend.py::test_subtree_check_is_exact_segments[Root > Acme > India-False]
+PASSED tests/mcp/unit/test_backend.py::test_subtree_check_is_exact_segments[Root > Acme > Europe-False]
+PASSED tests/mcp/unit/test_backend.py::test_subtree_check_is_exact_segments[Root > Acme > India > Engineering2-False]
+PASSED tests/mcp/unit/test_backend.py::test_subtree_check_is_exact_segments[root > acme > india > engineering-False]
+PASSED tests/mcp/unit/test_backend.py::test_subtree_check_is_exact_segments[  Root > Acme > India > Engineering  -True]
+PASSED tests/mcp/unit/test_backend.py::test_out_of_scope_is_refused_by_pure_string_work
+PASSED tests/mcp/unit/test_backend.py::test_directory_resolves_exactly_refreshes_once_and_names_candidates_without_using_them
+PASSED tests/mcp/unit/test_client.py::test_fake_client_logs_calls_and_answers_fixed_function_and_sequence_handlers
+PASSED tests/mcp/unit/test_client.py::test_fake_client_answers_TOOL_NOT_AVAILABLE_for_a_tool_without_a_handler
+PASSED tests/mcp/unit/test_client.py::test_fake_client_does_not_let_a_caller_mutate_its_fixed_answers
+PASSED tests/mcp/unit/test_client.py::test_fake_client_rejects_a_handler_that_is_not_an_envelope
+PASSED tests/mcp/unit/test_client.py::test_fake_client_lets_a_simulated_kill_pass_through
+PASSED tests/mcp/unit/test_client.py::test_envelope_builders_have_the_section_3_shapes
+PASSED tests/mcp/unit/test_client.py::test_there_is_one_fixture_file_per_tool_and_every_variant_is_a_valid_envelope
+PASSED tests/mcp/unit/test_client.py::test_every_write_tool_fixture_covers_ok_a_refusal_and_unknown
+PASSED tests/mcp/unit/test_client.py::test_every_list_fixture_reports_total_and_empty_verified_and_session_info_has_six_can_create_keys
+PASSED tests/mcp/unit/test_client.py::test_client_lists_exactly_the_role_map_and_returns_envelopes
+PASSED tests/mcp/unit/test_client.py::test_client_returns_TOOL_NOT_AVAILABLE_not_an_exception_for_a_tool_outside_the_role
+PASSED tests/mcp/unit/test_client.py::test_client_timeout_on_a_write_tool_is_unknown_and_on_a_read_tool_is_UPSTREAM_UNAVAILABLE
+PASSED tests/mcp/unit/test_client.py::test_client_after_close_answers_with_envelopes_and_close_is_idempotent
+PASSED tests/mcp/unit/test_client.py::test_client_passes_arguments_through_the_wrapper
+PASSED tests/mcp/unit/test_client.py::test_connect_refuses_an_unknown_role_before_starting_anything
+PASSED tests/mcp/unit/test_readback_and_rejections.py::test_ensure_tool_listed_with_a_wrong_value_is_CONFLICT_written_true[ensure_location-args0-Location-name]
+PASSED tests/mcp/unit/test_readback_and_rejections.py::test_ensure_tool_listed_with_a_wrong_value_is_CONFLICT_written_true[ensure_group-args1-Group-name]
+PASSED tests/mcp/unit/test_readback_and_rejections.py::test_ensure_tool_listed_with_a_wrong_value_is_CONFLICT_written_true[ensure_supplier-args2-Supplier-phonenumber]
+PASSED tests/mcp/unit/test_readback_and_rejections.py::test_ensure_tool_listed_with_a_wrong_value_is_CONFLICT_written_true[ensure_category-args3-ITILCategory-name]
+PASSED tests/mcp/unit/test_readback_and_rejections.py::test_ensure_tool_listed_in_the_wrong_entity_is_CONFLICT[ensure_location-args0-Location-name]
+PASSED tests/mcp/unit/test_readback_and_rejections.py::test_ensure_tool_listed_in_the_wrong_entity_is_CONFLICT[ensure_group-args1-Group-name]
+PASSED tests/mcp/unit/test_readback_and_rejections.py::test_ensure_tool_listed_in_the_wrong_entity_is_CONFLICT[ensure_supplier-args2-Supplier-phonenumber]
+PASSED tests/mcp/unit/test_readback_and_rejections.py::test_ensure_tool_listed_in_the_wrong_entity_is_CONFLICT[ensure_category-args3-ITILCategory-name]
+PASSED tests/mcp/unit/test_readback_and_rejections.py::test_ensure_tool_not_listed_at_all_is_unknown_with_the_id[ensure_location-args0-Location-name]
+PASSED tests/mcp/unit/test_readback_and_rejections.py::test_ensure_tool_not_listed_at_all_is_unknown_with_the_id[ensure_group-args1-Group-name]
+PASSED tests/mcp/unit/test_readback_and_rejections.py::test_ensure_tool_not_listed_at_all_is_unknown_with_the_id[ensure_supplier-args2-Supplier-phonenumber]
+PASSED tests/mcp/unit/test_readback_and_rejections.py::test_ensure_tool_not_listed_at_all_is_unknown_with_the_id[ensure_category-args3-ITILCategory-name]
+PASSED tests/mcp/unit/test_readback_and_rejections.py::test_a_readback_listing_that_fails_after_the_write_is_unknown_with_the_id
+PASSED tests/mcp/unit/test_readback_and_rejections.py::test_recursive_record_not_seen_from_the_child_entity_is_CONFLICT
+PASSED tests/mcp/unit/test_readback_and_rejections.py::test_ensure_user_wrong_stored_name_is_CONFLICT_written_true
+PASSED tests/mcp/unit/test_readback_and_rejections.py::test_ensure_user_compares_the_email_it_wrote
+PASSED tests/mcp/unit/test_readback_and_rejections.py::test_ensure_user_not_listed_is_unknown_with_the_id
+PASSED tests/mcp/unit/test_readback_and_rejections.py::test_ensure_user_substituted_profile_keeps_its_details_and_gains_the_id
+PASSED tests/mcp/unit/test_readback_and_rejections.py::test_update_computer_listed_with_a_wrong_value_is_CONFLICT
+PASSED tests/mcp/unit/test_readback_and_rejections.py::test_update_computer_listed_in_the_wrong_entity_is_CONFLICT
+PASSED tests/mcp/unit/test_readback_and_rejections.py::test_update_computer_not_listed_is_unknown_with_the_id
+PASSED tests/mcp/unit/test_readback_and_rejections.py::test_ticket_create_listed_with_a_wrong_title_is_CONFLICT
+PASSED tests/mcp/unit/test_readback_and_rejections.py::test_ticket_create_listed_in_the_wrong_entity_is_CONFLICT
+PASSED tests/mcp/unit/test_readback_and_rejections.py::test_ticket_create_not_listed_is_unknown_with_the_id
+PASSED tests/mcp/unit/test_readback_and_rejections.py::test_followup_with_the_ticket_listed_in_the_wrong_entity_is_CONFLICT
+PASSED tests/mcp/unit/test_readback_and_rejections.py::test_followup_not_listed_under_its_ticket_is_unknown_with_the_ticket_id
+PASSED tests/mcp/unit/test_readback_and_rejections.py::test_permission_text_on_ERROR_GLPI_ADD_is_GLPI_RIGHT_MISSING
+PASSED tests/mcp/unit/test_readback_and_rejections.py::test_put_answered_false_is_CONFLICT_written_false
+PASSED tests/mcp/unit/test_readback_and_rejections.py::test_any_other_definitive_rejection_is_CONFLICT_not_INTERNAL
+PASSED tests/mcp/unit/test_readback_and_rejections.py::test_internal_stays_for_a_failure_with_no_glpi_answer_behind_it
+PASSED tests/mcp/unit/test_readback_and_rejections.py::test_a_session_failure_hint_does_not_talk_about_rights
+PASSED tests/mcp/unit/test_readback_and_rejections.py::test_list_users_for_inventory_is_null_with_a_note_and_never_queries_the_partial_listings
+PASSED tests/mcp/unit/test_readback_and_rejections.py::test_list_users_for_onboarding_is_unchanged_and_has_no_notes
+PASSED tests/mcp/unit/test_readback_and_rejections.py::test_list_users_never_names_an_entity_outside_the_session_subtree
+PASSED tests/mcp/unit/test_readback_and_rejections.py::test_two_ids_with_the_same_state_name_are_left_out_of_the_map_and_reported
+PASSED tests/mcp/unit/test_readback_and_rejections.py::test_update_computer_without_expected_is_a_conflict_when_the_value_differs
+PASSED tests/mcp/unit/test_readback_and_rejections.py::test_an_empty_target_is_INVALID_VALUE
+PASSED tests/mcp/unit/test_readback_and_rejections.py::test_list_entity_tree_refuses_a_bad_path_before_any_glpi_call_even_with_refresh
+PASSED tests/mcp/unit/test_skeleton.py::test_registration_lists_exactly_the_role_map[onboarding]
+PASSED tests/mcp/unit/test_skeleton.py::test_registration_lists_exactly_the_role_map[inventory]
+PASSED tests/mcp/unit/test_skeleton.py::test_registration_inventory_cannot_call_ensure_user
+PASSED tests/mcp/unit/test_skeleton.py::test_registration_onboarding_cannot_call_update_computer
+PASSED tests/mcp/unit/test_skeleton.py::test_registration_unknown_tool_name_is_our_envelope_not_the_sdks
+PASSED tests/mcp/unit/test_skeleton.py::test_registration_unknown_role_stops_startup
+PASSED tests/mcp/unit/test_skeleton.py::test_main_exits_2_for_an_unknown_role
+PASSED tests/mcp/unit/test_skeleton.py::test_role_map_is_consistent_with_the_registry
+PASSED tests/mcp/unit/test_skeleton.py::test_every_role_that_can_write_can_also_read_back_through_the_paired_tool
+PASSED tests/mcp/unit/test_skeleton.py::test_version_endpoint_returns_the_git_commit
+PASSED tests/mcp/unit/test_skeleton.py::test_version_outside_a_git_checkout_is_null_not_invented
+PASSED tests/mcp/unit/test_skeleton.py::test_wrapper_missing_required_is_MISSING_REQUIRED_FIELD
+PASSED tests/mcp/unit/test_skeleton.py::test_wrapper_blank_required_is_MISSING_REQUIRED_FIELD_and_reported_before_a_type_error
+PASSED tests/mcp/unit/test_skeleton.py::test_wrapper_wrong_type_unknown_value_and_unknown_argument_are_INVALID_VALUE
+PASSED tests/mcp/unit/test_skeleton.py::test_wrapper_treats_null_and_blank_optional_arguments_as_omitted
+PASSED tests/mcp/unit/test_skeleton.py::test_wrapper_turns_an_exception_into_INTERNAL_without_leaking_it
+PASSED tests/mcp/unit/test_skeleton.py::test_wrapper_rejects_a_malformed_envelope
+PASSED tests/mcp/unit/test_skeleton.py::test_wrapper_budget_before_a_write_is_UPSTREAM_UNAVAILABLE
+PASSED tests/mcp/unit/test_skeleton.py::test_wrapper_budget_after_a_write_is_unknown_not_failed
+PASSED tests/mcp/unit/test_skeleton.py::test_wrapper_serialises_calls_under_one_lock
+PASSED tests/mcp/unit/test_skeleton.py::test_config_defaults_and_bad_numbers
+PASSED tests/mcp/unit/test_skeleton.py::test_credentials_read_only_the_roles_own_token_and_never_repr_it
+PASSED tests/mcp/unit/test_skeleton.py::test_server_log_masks_credential_values
+PASSED tests/mcp/unit/test_skeleton.py::test_server_log_refuses_an_unknown_event
+PASSED tests/mcp/unit/test_startup.py::test_startup_resolves_the_entity_sets_the_scope_and_logs_the_seed_fingerprint
+PASSED tests/mcp/unit/test_startup.py::test_startup_with_an_entity_that_does_not_exist_fails_closed
+PASSED tests/mcp/unit/test_startup.py::test_the_server_does_not_start_when_startup_fails
+PASSED tests/mcp/unit/test_startup.py::test_the_lifespan_opens_the_session_and_kills_it_on_shutdown
+PASSED tests/mcp/unit/test_startup.py::test_a_backend_error_inside_a_tool_becomes_a_structured_refusal
+PASSED tests/mcp/unit/test_startup.py::test_an_out_of_scope_entity_is_refused_with_zero_glpi_calls
+PASSED tests/mcp/unit/test_startup.py::test_a_nonexistent_entity_names_the_likely_fix_in_the_hint_and_does_not_use_it
+PASSED tests/mcp/unit/test_startup.py::test_a_budget_overrun_after_a_dropped_write_is_unknown
+PASSED tests/mcp/unit/test_tools_inventory.py::test_session_info_always_has_all_six_can_create_keys
+PASSED tests/mcp/unit/test_tools_inventory.py::test_session_info_reports_what_the_profile_can_create
+PASSED tests/mcp/unit/test_tools_inventory.py::test_session_info_with_a_dead_session_is_SESSION_FAILED_not_no_rights
+PASSED tests/mcp/unit/test_tools_inventory.py::test_list_entity_tree_is_the_session_subtree_in_input_spelling
+PASSED tests/mcp/unit/test_tools_inventory.py::test_list_entity_tree_refuses_outside_the_subtree_without_a_call
+PASSED tests/mcp/unit/test_tools_inventory.py::test_list_computers_returns_raw_ids_for_the_session_entity_only
+PASSED tests/mcp/unit/test_tools_inventory.py::test_list_computers_empty_is_verified_not_assumed
+PASSED tests/mcp/unit/test_tools_inventory.py::test_list_computers_after_session_expiry_never_reports_none
+PASSED tests/mcp/unit/test_tools_inventory.py::test_list_computers_upstream_failure_is_a_refusal_not_an_empty_list
+PASSED tests/mcp/unit/test_tools_inventory.py::test_find_by_serial_is_equality_not_substring_and_every_serial_is_a_key
+PASSED tests/mcp/unit/test_tools_inventory.py::test_find_by_serial_input_refusals
+PASSED tests/mcp/unit/test_tools_inventory.py::test_resolve_values_builds_name_maps_and_never_proves_a_location
+PASSED tests/mcp/unit/test_tools_inventory.py::test_resolve_values_reports_ids_that_have_no_readable_name
+PASSED tests/mcp/unit/test_tools_inventory.py::test_update_computer_applies_only_differing_fields_and_reads_back
+PASSED tests/mcp/unit/test_tools_inventory.py::test_update_computer_second_run_is_already_applied_with_no_write
+PASSED tests/mcp/unit/test_tools_inventory.py::test_update_computer_conflict_when_the_value_moved_underneath
+PASSED tests/mcp/unit/test_tools_inventory.py::test_update_computer_refuses_every_location_target_out_of_scope
+PASSED tests/mcp/unit/test_tools_inventory.py::test_update_computer_unresolvable_state_or_user_is_NOT_FOUND
+PASSED tests/mcp/unit/test_tools_inventory.py::test_update_computer_input_refusals
+PASSED tests/mcp/unit/test_tools_inventory.py::test_update_computer_lost_answer_that_did_commit_is_applied_by_lookup
+PASSED tests/mcp/unit/test_tools_inventory.py::test_update_computer_lost_answer_that_did_not_commit_is_unknown
+PASSED tests/mcp/unit/test_tools_inventory.py::test_update_computer_right_missing_is_a_refusal
+PASSED tests/mcp/unit/test_tools_inventory.py::test_marker_shapes_are_hex_and_use_the_entity_id
+PASSED tests/mcp/unit/test_tools_inventory.py::test_ensure_ticket_creates_once_and_reads_back
+PASSED tests/mcp/unit/test_tools_inventory.py::test_ensure_ticket_same_items_again_matches_with_no_write
+PASSED tests/mcp/unit/test_tools_inventory.py::test_ensure_ticket_new_items_add_exactly_one_followup_and_repeat_matches
+PASSED tests/mcp/unit/test_tools_inventory.py::test_ensure_ticket_seed_tickets_that_mention_serials_are_never_matched
+PASSED tests/mcp/unit/test_tools_inventory.py::test_ensure_ticket_two_marked_tickets_are_AMBIGUOUS
+PASSED tests/mcp/unit/test_tools_inventory.py::test_ensure_ticket_input_refusals
+PASSED tests/mcp/unit/test_tools_inventory.py::test_ensure_ticket_lost_create_answer_that_committed_is_found_not_duplicated
+PASSED tests/mcp/unit/test_tools_inventory.py::test_ensure_ticket_lost_create_answer_that_did_not_commit_is_unknown_then_retry_creates_once
+PASSED tests/mcp/unit/test_tools_inventory.py::test_ensure_ticket_lost_followup_answer_is_resolved_by_lookup
+PASSED tests/mcp/unit/test_tools_inventory.py::test_list_discrepancy_tickets_shows_only_marked_tickets_with_kind_and_followups
+PASSED tests/mcp/unit/test_tools_inventory.py::test_list_discrepancy_tickets_empty_is_verified_when_the_entity_has_no_tickets
+PASSED tests/mcp/unit/test_tools_inventory.py::test_each_role_sees_only_its_own_tools_in_the_wrapper
+PASSED tests/mcp/unit/test_tools_inventory.py::test_update_computer_accepts_an_unset_expected_value_of_zero
+PASSED tests/mcp/unit/test_tools_onboarding.py::test_ensure_location_creates_and_reads_back_in_the_entitys_own_listing
+PASSED tests/mcp/unit/test_tools_onboarding.py::test_ensure_location_matches_by_scope_not_by_name_alone
+PASSED tests/mcp/unit/test_tools_onboarding.py::test_ensure_location_refuses_a_conflict_a_near_match_and_a_missing_parent
+PASSED tests/mcp/unit/test_tools_onboarding.py::test_ensure_location_with_a_parent_in_the_same_entity
+PASSED tests/mcp/unit/test_tools_onboarding.py::test_ensure_location_required_scope_and_input_refusals
+PASSED tests/mcp/unit/test_tools_onboarding.py::test_ensure_location_lost_answer_is_resolved_by_lookup_and_never_duplicates
+PASSED tests/mcp/unit/test_tools_onboarding.py::test_ensure_location_unresolved_lost_answer_is_unknown_and_safe_to_retry
+PASSED tests/mcp/unit/test_tools_onboarding.py::test_ensure_location_right_missing_is_a_structured_refusal
+PASSED tests/mcp/unit/test_tools_onboarding.py::test_ensure_group_created_matched_and_conflict
+PASSED tests/mcp/unit/test_tools_onboarding.py::test_ensure_group_unknown_after_a_lost_answer
+PASSED tests/mcp/unit/test_tools_onboarding.py::test_ensure_supplier_created_with_type_and_phone_never_recursive
+PASSED tests/mcp/unit/test_tools_onboarding.py::test_ensure_supplier_blank_phone_keeps_glpis_value_and_says_so
+PASSED tests/mcp/unit/test_tools_onboarding.py::test_ensure_supplier_refusals
+PASSED tests/mcp/unit/test_tools_onboarding.py::test_ensure_category_created_under_a_parent_matched_and_missing_parent
+PASSED tests/mcp/unit/test_tools_onboarding.py::test_ensure_category_same_name_under_another_parent_is_a_different_record
+PASSED tests/mcp/unit/test_tools_onboarding.py::test_ensure_category_near_match_and_lost_answer
+PASSED tests/mcp/unit/test_tools_onboarding.py::test_ensure_user_creates_user_and_authorization_in_one_write_and_reads_back
+PASSED tests/mcp/unit/test_tools_onboarding.py::test_ensure_user_second_run_matches_with_no_write
+PASSED tests/mcp/unit/test_tools_onboarding.py::test_ensure_user_admin_is_granted
+PASSED tests/mcp/unit/test_tools_onboarding.py::test_ensure_user_technician_is_refused_before_any_write_and_identically_on_the_second_run
+PASSED tests/mcp/unit/test_tools_onboarding.py::test_ensure_user_an_existing_user_with_an_ungrantable_profile_is_matched_as_usual
+PASSED tests/mcp/unit/test_tools_onboarding.py::test_ensure_user_conflicts_when_the_login_exists_with_another_authorization_or_value
+PASSED tests/mcp/unit/test_tools_onboarding.py::test_ensure_user_safety_net_a_silently_substituted_profile_is_a_conflict_after_the_write
+PASSED tests/mcp/unit/test_tools_onboarding.py::test_ensure_user_input_refusals
+PASSED tests/mcp/unit/test_tools_onboarding.py::test_ensure_user_lost_answer_is_resolved_by_lookup_and_unresolved_is_unknown
+PASSED tests/mcp/unit/test_tools_onboarding.py::test_list_locations_as_the_ui_lists_them_includes_inherited_recursive_ones
+PASSED tests/mcp/unit/test_tools_onboarding.py::test_list_tools_report_a_verified_empty_list
+PASSED tests/mcp/unit/test_tools_onboarding.py::test_list_groups_suppliers_categories_rows
+PASSED tests/mcp/unit/test_tools_onboarding.py::test_list_users_includes_authorizations_and_email
+PASSED tests/mcp/unit/test_tools_onboarding.py::test_lists_refuse_a_path_outside_the_session_without_any_call
+PASSED tests/mcp/unit/test_coverage_meta.py::test_all_18_tools_exist_and_each_answered_ok_in_a_unit_test
+===================== 664 passed, 14 deselected in 27.99s =====================

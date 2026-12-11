@@ -46,13 +46,25 @@ def test_short_row_pads_blank():
     assert f.rows[0].state is None and f.rows[0].asset_name == "n"
 
 
-def test_bom_is_accepted_and_sha_is_of_the_raw_bytes():
+def test_bom_is_accepted_and_sha_is_of_the_bytes_with_the_bom_kept():
     raw = b"\xef\xbb\xbf# Entity: A\nSerial*,State*\nS1,Certified\n"
     f = parse_csv_text(raw)
     assert f.entity_path == "A"
     import hashlib
 
-    assert f.sha256 == hashlib.sha256(raw).hexdigest()
+    assert f.sha256 == hashlib.sha256(raw).hexdigest()  # LF only, so identical to the raw-byte hash
+
+
+def test_sha_does_not_depend_on_the_line_ending_style():
+    # The same committed file is LF, CRLF or mixed depending on core.autocrlf; the run id must not change with it.
+    lf = b"# Entity: A\nSerial*,State*\nS1,Certified\nS2,In use\n"
+    crlf = lf.replace(b"\n", b"\r\n")
+    mixed = b"# Entity: A\nSerial*,State*\r\nS1,Certified\r\nS2,In use\n"
+    lone_cr = lf.replace(b"\n", b"\r")
+    shas = {parse_csv_text(x).sha256 for x in (lf, crlf, mixed, lone_cr)}
+    assert len(shas) == 1
+    other = parse_csv_text(b"# Entity: A\nSerial*,State*\nS1,Certified\nS2,Missing\n").sha256
+    assert other not in shas  # a real content change still changes the hash
 
 
 @pytest.mark.parametrize(
