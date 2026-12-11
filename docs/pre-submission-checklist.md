@@ -1,0 +1,106 @@
+# Pre-submission checklist
+
+Personal checklist, not a deliverable. Part 1 is what to test yourself. Part 2 is what the assignment still needs before `claude-code-transcripts/` is built. Part 3 is the packaging order.
+
+Run commands from the repo root in Git Bash. `[ ]` = not done yet.
+
+---
+
+## Part 1. Things to test yourself
+
+### 1.1 No writes to GLPI (safe, any time). Run 2026-12-11 on `b0d6995`: all pass
+
+Goldens 08 and 10 start a real MCP server, which logs in, so they cost a few proxy calls (18 for both together). They write nothing, and 08's refusal itself makes no call.
+
+| ☑ | Check | How | Expect / result |
+|---|---|---|---|
+| ☑ | Counts match the claims | `uv run python -m pytest tests -m "not live" -v -rA > $TEMP/off.txt 2>&1`, then read the last line | `662 passed, 14 deselected` (`test-output/phase4-merged-offline.txt`). Result: `662 passed, 14 deselected in 25.56s`, exit 0 |
+| ☑ | `/version` is the real commit | `GLPI_MCP_ROLE=onboarding GLPI_MCP_ENTITY="Root > Acme" GLPI_MCP_PORT=8765 uv run python -m mcp_server`, then `curl http://127.0.0.1:8765/version` | `commit` equals `git rev-parse HEAD`. Result: `b0d69958...`, equal; `dirty` true (untracked checklist) |
+| ☑ | Role map is fail closed | `uv run python -m harness golden --only 10` | PASS: inventory is refused `ensure_user` with `TOOL_NOT_AVAILABLE`. Result: PASS 13.8 s. The stderr line "Tool ensure_user not listed by server" is expected here |
+| ☑ | Scope refusal makes no proxy call | `uv run python -m harness golden --only 08` | PASS, `proxy_calls_delta == 0`. Result: PASS 8.55 s |
+| ☑ | Hooks bite | Fed the hook scripts test inputs (with `cwd` set): staging everything, `cat .env`, a test run piped to tail, and edits to `proxy/proxy.py`, `.env`, `docker-compose.yml` are denied; `docker compose down -v` and `proxy/config.yml` ask; controls allowed | Result: 11 of 11 as expected. Not yet tried by asking a fresh Claude Code session |
+
+### 1.2 Against the live stack, state as it is now (after the golden run)
+
+| ☐ | Check | How | Expect |
+|---|---|---|---|
+| ☐ | **UI is the ground truth** | Sign in at http://localhost:8080 with the UI admin from `.env`. Open `reports/agent-a/a-20261211T034843Z.md`; for 3 rows it calls `created`, find the record in the UI under the entity the report names; for 3 rows it calls `skipped_with_reason`, confirm they are **not** there | created rows visible, skipped rows absent |
+| ☐ | One ticket per discrepancy group | In the UI, search tickets in `India > Engineering` for `RECONKEY-`; compare with `reports/agent-b/b-65ae417ba477-2.md` | one ticket per kind listed in the report, none twice |
+| ☐ | Computer states | 16 computers show `Certified 2026-Q4` as planned; the seed's own tickets are untouched | matches the Agent B report |
+| ☐ | Agent A rerun changes nothing | `uv run python -m agents.agent_a run --workbook workbook.xlsx`, open the new `reports/agent-a/*.md` | exit 0, created 0, writes 0 |
+| ☐ | Read a run like the live session will | `uv run python -m harness status`, then `--run <run_id>` for one run | last 20 events and the last non-ok envelope with its reason |
+
+Your own records (`zz-p3-…` live-test scratch) should not appear anywhere in the UI.
+
+### 1.3 Needs a fresh seed (this is destructive: `docker compose down -v && docker compose up -d --build`)
+
+| ☐ | Check | How | Expect |
+|---|---|---|---|
+| ☐ | Decline writes nothing | `uv run python -m agents.agent_b run --csv inventory.csv`, answer `no` | exit 2, one question, report shows 0 writes, UI unchanged |
+| ☐ | **Kill and resume** | rerun with `--answer yes`; while `harness status` shows the run finalising, hard-kill the agent's python process (Task Manager, End task); run the same command again | same run is resumed (same run id), ends `done`, exit 0; UI shows one ticket per kind and each computer updated once; audit report says all match |
+| ☐ | Kill a second time at another moment | repeat with a different kill point | same result |
+| ☐ | Agent A first run | `uv run python -m agents.agent_a run --workbook workbook.xlsx` | 23 created, 14 matched, 17 skipped; Locations r4, Users r10 and r23 are `MISSING_REQUIRED_FIELD` and reported first |
+
+### 1.4 Rehearse the live session (the assignment changes the proxy seed and adds a record)
+
+- ☐ Change only the `seed` key in `proxy/config.yml` (never the rates; the hook asks, so you approve), restart the proxy as `proxy/README.md` says, then `uv run python -m harness golden --only 09`, `--only 08`, `--only 10`. These must not depend on a fault schedule. Restore the seed afterwards.
+- ☐ Add one record in the UI (for example a user under Acme, or a computer in Engineering) and rerun the matching agent. Golden 01 and 04 counts will change; that is expected, not a bug. Check the report says what it found and nothing is duplicated.
+
+### 1.5 Clean machine
+
+- ☐ Clone into a **new folder**, stop the current stack first (`docker compose down -v`, since the port is shared), and follow `README.md` literally: `git clone`, `cp .env.example .env` (fill it), `docker compose up -d --build`, `uv sync`, the two pytest/golden commands. Time it and count the commands (the assignment says under ten).
+
+---
+
+## Part 2. What ASSIGNMENT.pdf still needs (before packaging)
+
+Section references are to the PDF: 03 the work, 04 how you run Claude Code, 05 deliverables.
+
+### Deliverables (§05)
+
+| Status | Item | What is left |
+|---|---|---|
+| done | Repo with full history | Do not squash or rebase. Branches `feat/*` are merged into `main`. |
+| done | `README.md`, under ten commands | Test it on a clean machine (1.5). |
+| done | `docs/tool-catalog.md` | Skim once for rows that disagree with `REPORT.md`. |
+| done | `test-output/` with counts | Several early files are work-in-progress (`mcp-3.3-wip.txt`, `mcp-skeleton.txt`); leave them, or say in the README table which files are final: `golden.txt`, `main-full-suite.txt`, `phase4-merged-offline.txt`, `live-checks.txt`. |
+| done | `transcripts/` incl. killed-and-resumed Agent B run | Two sets of Agent B runs are there (`b-6e395e8e259b-*` from slot 3, `b-65ae417ba477-*` from the Phase 4 run). Say which one is the golden-06 evidence in `README.md`. |
+| ☐ | `WORKLOG.md` | See below. |
+| ☐ | `REPORT.md`, two pages at most | Render it and count pages. Check the claims: "two live runs lost to memory", "3 Technician users refused" (the workbook has 5 Technician rows), subagent counts (see below). |
+| ☐ | `claude-code-transcripts/` | Part 3. |
+
+### `WORKLOG.md` gaps (§04 evidence: agent map, ownership, communication, where the split failed)
+
+- ☐ **§4 subagent table is empty.** On disk the saved subagent transcripts are: `spec-auditor` 4 in the Lead folder, 1 in Agent A's, 1 in Agent B's; `glpi-explorer` 2 in the Lead folder; `test-runner` none. Fill the table from these.
+- ☐ **§6 transcript folders are stale.** The Lead folder `d--Software-Development-assignment-pack` holds 7 session files, not 1, and the three worktree folders each hold subagent folders. Record them all before any worktree is removed.
+- ☐ **§3 communication log stops at 2026-12-10 17:28.** Later messages (slot requests, audits, CRs, the scope-cut decision) are in prose paragraphs in §5. Add the rows, or say in §3 where they are.
+- ☐ **§10 redactions** is empty. It must list every `[REDACTED]` replacement, with file and what was replaced.
+- ☐ §1 agent map: add the final session names and the fact that the four older sessions (`assignment-pack-df`, `-e8`, `-ea`, the CLAUDE.md fork) are in the Lead folder and will be packaged too.
+
+### Claims check (§06: "anything claimed and found false costs more than anything left undone")
+
+- ☐ Run the `spec-to-code-compliance` skill on `REPORT.md` and `README.md`, and open every file path they name.
+- ☐ `REPORT.md` should also list the two reviews not done: `ponytail-review` was never run on the MCP diff, and the M2 fix pass was not re-audited.
+- ☐ No number anywhere without a file in `test-output/`.
+
+### Tier 3 (stretch, any one)
+
+Nothing started. The cheapest is the **mutation test**: disable the subtree check in `mcp_server/backend/entities.py`, run its unit test (red), restore it (green), save both outputs in `test-output/`. About 15 minutes. Decide yes or no; if no, `REPORT.md` already says "not started".
+
+### Optional
+
+- ☐ `requirements.txt` for pip users (`uv export --no-hashes > requirements.txt`). Not required, since the README uses uv.
+- ☐ A second golden run under another proxy seed (1.4), then record it in `WORKLOG.md`.
+
+---
+
+## Part 3. Packaging order
+
+1. Finish the `WORKLOG.md` and `REPORT.md` items above and commit them. Nothing should be left uncommitted, because the transcripts are checked against the git history.
+2. Do the manual tests you want (Part 1) **before** packaging, so those sessions are included.
+3. Close every Claude Code session you still have open, so their `.jsonl` files stop changing. The Lead session that does the packaging is the last one; its own file will keep growing, so copy it last and say so in `WORKLOG.md`.
+4. Build `claude-code-transcripts/`: copy **unchanged** the four folders under `~/.claude/projects/` (`d--Software-Development-assignment-pack`, `D--wt-mcp`, `D--wt-agent-a`, `D--wt-agent-b`), including their `<session-id>/subagents/` folders and the headless `claude -p` session (`decd2a26…`). Add any other directory you used Claude Code from, even a throwaway one.
+5. Secret scan the copy with the six known values (counts only, never print them). Replace any hit with `[REDACTED]` and add one row per replacement to `WORKLOG.md` §10. Edit nothing else.
+6. Only now remove the worktrees (`git worktree remove`, asks first), after §6 of `WORKLOG.md` lists their transcript folders.
+7. Zip it. **Do not zip the folder as it is.** The working folder holds `.env` (real tokens), `.venv/`, `logs/` and `state/`. Zip the repo with `.git` but without those, or use `git bundle create ../submission.bundle --all` plus the untracked-but-wanted folders. Check the zip for a `.env` file before sending it.
+8. Send to careers@uselever.ai. Then book the live session: 20 min walkthrough, 40 min debugging with changed seed and a new record, 15 min reading a failed transcript, 15 min questions.
