@@ -14,7 +14,7 @@ Every number below points to a file in `test-output/`, `reports/` or `WORKLOG.md
 |---|---|
 | `/api.php` (OAuth) backend | See above; the interface allows adding it. |
 | LLM-driven agents | The rules leave no judgement calls, and determinism is what "second run changes nothing" needs. The only LLM use is the recorded turn. |
-| Tier 3 (UI-only tool, runbook, mutation test) | Not started. `/version` and masked logs exist as Tier 1 requirements. |
+| Tier 3 (UI-only tool, runbook, mutation test) | Only the mutation test was done: with `is_within` forced to `True`, 12 of 233 MCP unit tests fail; restored, 233 pass (`test-output/mutation/`). No UI-only tool, no runbook. |
 | Agent B location updates (T1) | inventory.bot cannot prove a location is in scope, so the plan has 16 field updates, not 18. |
 | 5 Technician users in Agent A's workbook (T6) | onboarding.bot cannot grant that profile. Three (r3, r20, r22) are refused before any write; the other two are skipped for other reasons (r9 conflicts with an existing user, r13 names an entity that does not exist). |
 | Full golden run on another proxy seed | Only goldens 08, 09 and 10 ran under another seed, and passed (`test-output/checklist-1.4/`). The full suite ran on the default seed only. |
@@ -47,4 +47,4 @@ Every number below points to a file in `test-output/`, `reports/` or `WORKLOG.md
 - Put `harness/` and `golden/` on `main` early; Agent A found they were missing when it needed them.
 - Run the README on a clean clone before calling the suite green; ours failed there and passed in every checkout it was built in.
 - Run fewer sessions at once (16 GB); two live runs were lost to memory (golden 01 in slot 2, golden 06 in slot 3).
-- Add the second-seed run and the mutation test.
+- Add the full second-seed run; the mutation test covers one guard only.

@@ -122,7 +122,7 @@ Section references are to the PDF: 03 the work, 04 how you run Claude Code, 05 d
 
 ### Tier 3 (stretch, any one)
 
-Nothing started. The cheapest is the **mutation test**: disable the subtree check in `mcp_server/backend/entities.py`, run its unit test (red), restore it (green), save both outputs in `test-output/`. About 15 minutes. Decide yes or no; if no, `REPORT.md` already says "not started".
+☑ **Mutation test done** (2026-12-11): `is_within` in `mcp_server/backend/entities.py` forced to `return True`. `tests/mcp/unit`: baseline 233 passed; mutated 12 failed, 221 passed; restored (`git checkout`, empty diff) 233 passed. Outputs: `test-output/mutation/{1-baseline-green,2-mutated-red,3-restored-green}.txt`. The UI-only tool and the runbook were not started.
 
 ### Optional
 
