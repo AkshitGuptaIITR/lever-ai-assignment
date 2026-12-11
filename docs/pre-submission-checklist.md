@@ -111,7 +111,7 @@ Section references are to the PDF: 03 the work, 04 how you run Claude Code, 05 d
 - ☑ **§4 subagent table.** Filled: 8 runs (6 `spec-auditor`, 2 `glpi-explorer`, no `test-runner`), from the saved subagent transcripts.
 - ☑ **§6 transcript folders.** Filled: all 7 Lead sessions and the three teammate sessions, with what each is.
 - ☑ **§3 communication log.** Rows added from 17:32 on 12-10 to 03:41 on 12-11, written from the `SendMessage` calls in the saved sessions (summaries, with a note on the source); 12 blank lines that broke the table were removed.
-- ☐ **§10 redactions** is empty. It must list every `[REDACTED]` replacement, with file and what was replaced.
+- ◐ **§10 redactions** filled for the first copy: 34 files identical to their sources, scan 0 hits, no replacement, and the 377 literal `[REDACTED]` strings explained (instruction text and our masking code). Redo the copy, comparison and scan after the last session closes and update §10.
 - ☑ §1 agent map: note added (final Lead session, teammates ended, the four older sessions are in the Lead folder and are packaged too). Which older file is which name was not recorded; §6 says what each file's first prompt shows.
 
 ### Claims check (§06: "anything claimed and found false costs more than anything left undone")
