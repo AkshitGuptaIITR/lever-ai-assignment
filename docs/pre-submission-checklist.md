@@ -36,14 +36,22 @@ No `zz-p3` scratch record appears in the locations, groups, suppliers, categorie
 
 The rerun left three new untracked files (`reports/agent-a/a-20261211T071215Z.{json,md}`, `transcripts/agent-a/a-20261211T071215Z.jsonl`). Commit or delete them before packaging.
 
-### 1.3 Needs a fresh seed (this is destructive: `docker compose down -v && docker compose up -d --build`)
+### 1.3 Needs a fresh seed (this is destructive: `docker compose down -v && docker compose up -d --build`). Run 2026-12-11 on `e715fa4`, partly done
 
-| ☐ | Check | How | Expect |
+You ran the reset yourself. I checked it before using it: containers about 40 s old, proxy `api_calls` 0, fingerprint `4c388ec9`. Agent B's run id comes from the entity id and the CSV hash, so after a reset it is `b-65ae417ba477-N` again. To avoid colliding with the committed reports and the old `state/agent-b/`, the Agent B runs below used separate `--state-dir`, `--transcripts-dir` and `--reports-dir` folders in the scratchpad (`...\scratchpad\r13\`). Agent A has no `--reports-dir`, so its report went to `reports/agent-a/`.
+
+| ☑ | Check | How | Expect / result |
 |---|---|---|---|
-| ☐ | Decline writes nothing | `uv run python -m agents.agent_b run --csv inventory.csv`, answer `no` | exit 2, one question, report shows 0 writes, UI unchanged |
-| ☐ | **Kill and resume** | rerun with `--answer yes`; while `harness status` shows the run finalising, hard-kill the agent's python process (Task Manager, End task); run the same command again | same run is resumed (same run id), ends `done`, exit 0; UI shows one ticket per kind and each computer updated once; audit report says all match |
-| ☐ | Kill a second time at another moment | repeat with a different kill point | same result |
-| ☐ | Agent A first run | `uv run python -m agents.agent_a run --workbook workbook.xlsx` | 23 created, 14 matched, 17 skipped; Locations r4, Users r10 and r23 are `MISSING_REQUIRED_FIELD` and reported first |
+| ☑ | Decline writes nothing | `uv run python -m agents.agent_b run --csv inventory.csv --answer no` | Result: exit 2, one question (`Apply this plan? [yes/no]`), report `declined`, **writes 0**. A read-only snapshot before and after is identical (same 40-computer digest, 0 tickets) |
+| ☑ | **Kill and resume** | `--answer yes`; kill the process tree I started while it is finalising; run the same command again | Result: killed at **5 of 22 ops** (computers 1, 3, 5, 7, 9 changed in GLPI, matching the checkpoint). The same command resumed **the same run id `-2`** (`"resumed": true` in the transcript), ended `done`, exit 0, 17 writes (22 minus 5), no `-3` created. Final state: 16 computers changed, each equal to its target; **6 tickets, one per kind, 6 distinct markers**; audit `all_match` true, `written_not_matching` 0 |
+| ☐ | Kill a second time at another moment | repeat with a different kill point | **Not done.** It needs a second fresh seed (another reset). Suggested kill point: in the ticket phase, after about 18 of 22 ops |
+| ☑ | Agent A first run | `uv run python -m agents.agent_a run --workbook workbook.xlsx` | Result: **23 created, 14 matched, 17 skipped**, 23 writes, exit 0; Locations r4, Users r10 and Users r23 are `MISSING_REQUIRED_FIELD` |
+
+**What the first kill did and did not test.** The op that was in flight when I killed it (`upd-10`, computer 10) had been sent with no result recorded. On resume it was sent again with `expected: {states_id: 2}` and came back `applied`, so the first call had not reached GLPI. The transcript shows 17 `update_computer` calls for 16 computers, and computer 10 is the only one called twice. This shows resuming from a pending op and a single write per computer. It does **not** show the case where GLPI committed the write but the answer was lost: that case is covered by the compare-and-set check (`expected`) and by unit tests, not by this live run.
+
+**Stale local state.** The repo's own `state/agent-b/` still holds the checkpoints of the earlier runs (`b-65ae417ba477-{1,2,3}`, all finished on the old data). With the stack reset, a default `harness golden` or Agent B run would find them. Clear `state/` (it is gitignored) before the next default run.
+
+Three new untracked files came from the Agent A run: `reports/agent-a/a-20261211T074535Z.{json,md}` and `transcripts/agent-a/a-20261211T074535Z.jsonl`. They are not scanned for secrets yet.
 
 ### 1.4 Rehearse the live session (the assignment changes the proxy seed and adds a record)
 
