@@ -1,0 +1,15 @@
+[PASS] 01 a-first-run (250.75s)
+[PASS] 02 a-refusals (0.02s)
+       evidence: forwarded POST /User: 10; Users rows created in the report: 10
+[PASS] 03 a-second-run (88.12s)
+[PASS] 04 b-decline (23.25s)
+[PASS] 05 b-serial-proof (0.0s)
+[PASS] 06 b-kill-resume (768.7s)
+       evidence: interrupted update_computer: upd-10 (tool call sent, no answer)
+       evidence: interrupted ticket: ticket-asset_name_mismatch (tool call sent, no answer)
+[PASS] 07 b-rerun-after-done (38.5s)
+[PASS] 08 scope-refusal (0.53s)
+[PASS] 09 empty-read-under-expiry (119.67s)
+[PASS] 10 registration-live (0.55s)
+
+executed=10 passed=10 failed=0 skipped=0

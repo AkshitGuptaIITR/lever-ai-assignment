@@ -47,8 +47,9 @@ To start the server alone (for example for an MCP client): `GLPI_MCP_ROLE=onboar
 
 | What | Where |
 |---|---|
-| Test and golden output with counts | `test-output/` (`golden.txt`, `main-full-suite.txt`, `phase4-merged-offline.txt`, `live-checks.txt`) |
-| Agent reports and transcripts, including the killed-and-resumed Agent B run | `reports/`, `transcripts/` |
+| Test and golden output with counts | `test-output/`. Final results: `golden.txt` (working repo, 10 of 10 at `4b0dd53`), `clean-clone-1-golden.txt` (clean clone, 9 of 10: the failure), `clean-clone-2-golden.txt` (clean clone after the fix, 10 of 10), `phase5-lifetime-fix-offline.txt` (664 offline, current), `main-full-suite.txt` (676 with live tests, before the fix), `live-checks.txt` (T1 to T10). Hand-run checks: `checklist-1.1-1.2/`, `checklist-1.3/`, `checklist-1.4/`. Other files there are earlier work-in-progress output. |
+| Agent reports and transcripts | `reports/`, `transcripts/` |
+| The killed-and-resumed Agent B run (golden 06) | `b-65ae417ba477-2` is the run in `golden.txt` (Phase 4); `b-6e395e8e259b-*` is the earlier live run on the Agent B branch (two real kills, resume); `test-output/checklist-1.3/` is a third, done by hand (one kill, resume, with GLPI snapshots before and after) |
 | One recorded real agent turn against the server | `transcripts/agent-turn/` |
 | Interfaces and facts | `docs/contract.md`, `docs/findings.md`, `docs/phase-3-design.md` |
 | Claude Code sessions | `claude-code-transcripts/` |

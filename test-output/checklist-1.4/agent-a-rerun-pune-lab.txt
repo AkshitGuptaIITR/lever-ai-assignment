@@ -1,0 +1,22 @@
+rerun: {'created': 0, 'matched_existing': 37, 'rows': 54, 'skipped_with_reason': 17, 'transient': 0, 'unknown': 0} writes 0 exit 0 complete True
+first run was: {'created': 23, 'matched_existing': 14, 'rows': 54, 'skipped_with_reason': 17, 'transient': 0, 'unknown': 0} writes 23
+workbook row: Locations 3 Root > Acme > India > Engineering | Pune Lab matched_existing glpi_id 13 notes []
+rows whose GLPI id differs from the first run: []
+locations total: 17
+   1 | Mumbai Office | Root > Acme
+   2 | Pune Lab | Root > Acme
+   3 | Bengaluru HQ | Root > Acme
+   4 | Mumbai Office | Root > Acme > India
+   5 | Hyderabad Hub | Root > Acme > India
+   6 | Chennai Lab | Root > Acme > India
+   7 | mumbai office | Root > Acme > India > Sales
+   8 | Delhi Sales Office | Root > Acme > India > Sales
+   9 | Floor 3 Lab | Root > Acme > India > Engineering
+   10 | Floor 4 Lab | Root > Acme > India > Engineering
+   11 | Amsterdam Warehouse | Root > Acme > Europe
+   12 | Berlin Office | Root > Acme > Europe > Berlin
+   13 | Pune Lab | Root > Acme > India > Engineering
+   14 | Floor 5 Lab | Root > Acme > India > Engineering
+   15 | Floor 5 Lab > Server Room | Root > Acme > India > Engineering
+   16 | Kolkata Office | Root > Acme > India
+   19 | Pune Lab | Root > Acme > India

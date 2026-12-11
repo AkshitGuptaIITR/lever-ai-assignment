@@ -1,0 +1,17 @@
+[PASS] 01 a-first-run (251.09s)
+[PASS] 02 a-refusals (0.02s)
+       evidence: forwarded POST /User: 10; Users rows created in the report: 10
+[PASS] 03 a-second-run (89.34s)
+[PASS] 04 b-decline (24.45s)
+[PASS] 05 b-serial-proof (0.0s)
+[FAIL] 06 b-kill-resume (243.17s)
+       - server_log b-6e395e8e259b-2: logs\mcp\inventory-20261211T033219Z-30976.jsonl does not exist
+       evidence: interrupted update_computer: upd-10 (tool call sent, no answer), upd-10 (tool call sent, no answer)
+       evidence: interrupted ticket: ticket-asset_name_mismatch (tool call sent, no answer), ticket-asset_name_mismatch (tool call sent, no answer)
+[PASS] 07 b-rerun-after-done (30.66s)
+[PASS] 08 scope-refusal (0.45s)
+[PASS] 09 empty-read-under-expiry (120.62s)
+[PASS] 10 registration-live (0.64s)
+
+failing tasks: 06 b-kill-resume
+executed=10 passed=9 failed=1 skipped=0

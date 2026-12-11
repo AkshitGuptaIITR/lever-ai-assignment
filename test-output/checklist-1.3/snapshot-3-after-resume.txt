@@ -1,0 +1,2 @@
+computers: 40 sha: 2436e89602ff0d29 states: {'1': 14, '2': 24, '3': 1, '4': 1}
+discrepancy tickets: 6 [(16, 'asset_name_mismatch'), (17, 'duplicate_serial'), (18, 'missing_required_field'), (19, 'unknown_serial'), (20, 'unmapped_state'), (21, 'unresolved_value')]

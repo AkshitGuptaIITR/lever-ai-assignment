@@ -1,0 +1,7 @@
+﻿live counts: locations 16 groups 10 suppliers 8 categories 15 users 42
+user keys: ['active', 'authorizations', 'email', 'first_name', 'id', 'last_name', 'login']
+created: 23 rows, present in live listing: 23
+skipped_with_reason: 15 rows, present in live listing: 3
+   UNEXPECTED: ('Locations', 4, 'Root > Acme > India | Hyderabad Hub', True)
+   UNEXPECTED: ('Users', 9, 'jonas.weber', True)
+   UNEXPECTED: ('Users', 10, 'neha.kapoor', True)

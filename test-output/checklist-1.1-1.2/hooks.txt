@@ -1,0 +1,11 @@
+exit=0 want=block     git add -A :: {"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason": "Section 04.01 violation: Stage chang
+exit=0 want=allow     git add README.md (control) :: 
+exit=0 want=block     cat .env :: {"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason": "Blocked reading .env via Bash so cre
+exit=0 want=block     pytest piped to tail :: {"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason": "Section 04.05 violation: Never verif
+exit=0 want=ask/block docker compose down -v :: {"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "ask", "permissionDecisionReason": "Destructive: `docker compose down -v`
+exit=0 want=allow     git status (control) :: 
+exit=0 want=block     edit proxy/proxy.py :: {"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason": "'proxy/proxy.py' is part of the pinn
+exit=0 want=allow     edit README.md (control) :: 
+exit=0 want=ask       edit proxy/config.yml :: {"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "ask", "permissionDecisionReason": "proxy/config.yml controls the fault p
+exit=0 want=block     edit .env :: {"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason": "Never edit .env via Claude Code; kee
+exit=0 want=block     edit docker-compose.yml :: {"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason": "'docker-compose.yml' is part of the 

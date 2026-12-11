@@ -1,0 +1,14 @@
+﻿tickets status: ok
+ticket count: 6
+   {'id': '16', 'title': 'Inventory reconciliation: asset_name_mismatch (Root > Acme > India > Engineering)', 'marker': 'RECONKEY-545e21093b5607bc', 'kind': 'asset_name_mismatch'}
+   {'id': '17', 'title': 'Inventory reconciliation: duplicate_serial (Root > Acme > India > Engineering)', 'marker': 'RECONKEY-8c26ecafc4624fea', 'kind': 'duplicate_serial'}
+   {'id': '18', 'title': 'Inventory reconciliation: missing_required_field (Root > Acme > India > Engineering)', 'marker': 'RECONKEY-45db2ae2656dfd93', 'kind': 'missing_required_field'}
+   {'id': '19', 'title': 'Inventory reconciliation: unknown_serial (Root > Acme > India > Engineering)', 'marker': 'RECONKEY-7232a82cddcab62f', 'kind': 'unknown_serial'}
+   {'id': '20', 'title': 'Inventory reconciliation: unmapped_state (Root > Acme > India > Engineering)', 'marker': 'RECONKEY-bd92a26b359ed250', 'kind': 'unmapped_state'}
+   {'id': '21', 'title': 'Inventory reconciliation: unresolved_value (Root > Acme > India > Engineering)', 'marker': 'RECONKEY-d8639244bd66796b', 'kind': 'unresolved_value'}
+duplicate titles: {}
+computers status: ok
+computer count: 40 keys: ['entity_path', 'id', 'locations_id', 'name', 'serial', 'states_id', 'users_id']
+by states_id {'1': 14, '2': 24, '3': 1, '4': 1}
+with 'Certified 2026-Q4' in any field: 0
+sample: {"id": 1, "name": "ENG-LT-001", "serial": "5CG2307X13", "entity_path": "Root > Acme > India > Engineering", "states_id": 1, "locations_id": 9, "users_id": 19}
