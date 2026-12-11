@@ -1,7 +1,9 @@
 Plan for Root > Acme > India > Engineering
-run b-6e395e8e259b-1, plan 9d06b9fe03c1
+run b-65ae417ba477-1, plan 9d06b9fe03c1
 
 COMPUTER UPDATES: 16 computers, 16 fields
+  10 listed here; 6 state downgrades are counted above but listed in the next section (a computer with a downgrade and another change appears in both)
+SKIPPED ROWS: 11 CSV rows get no update (blank required field, duplicate or unknown serial); each is in a discrepancy ticket below
   ENG-LT-001 (5CG2307X13, CSV line 4): state: In use -> Certified 2026-Q4
   ENG-LT-003 (5CG2321X39, CSV line 6): state: In use -> Certified 2026-Q4
   ENG-LT-005 (5CG2335X65, CSV line 8): state: In use -> Certified 2026-Q4

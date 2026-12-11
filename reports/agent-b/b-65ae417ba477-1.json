@@ -1,0 +1,10 @@
+{
+  "all_match": true,
+  "entity_path": "Root > Acme > India > Engineering",
+  "ops": [],
+  "phase": "declined",
+  "planned_ticket_ops": 6,
+  "planned_update_ops": 16,
+  "run_id": "b-65ae417ba477-1",
+  "writes": 0
+}
