@@ -217,7 +217,7 @@ Baseline recorded in step 3.0: the pack's own proxy tests, `cd proxy && uv run p
 
 Raw Claude Code sessions live in `~/.claude/projects/`. Never delete them; record each folder here before its worktree is removed.
 
-Checked 2026-12-11 (about 09:30 UTC) against the files on disk. Only this session was still running; `ListAgents` showed no other session.
+Checked 2026-12-11 (about 09:10 UTC) against the files on disk. Only this session was still running; `ListAgents` showed no other session.
 
 | Session | Folder under `~/.claude/projects/` | Session files and what they are |
 |---|---|---|
@@ -267,8 +267,12 @@ Who asked, the user's approval, and the time. Every reset also clears `state/`.
 
 ## 10. Redactions
 
-Every `[REDACTED]` replacement made in a transcript, with the file and what was replaced. None so far.
+Every `[REDACTED]` replacement made in a transcript, with the file and what was replaced. **None so far.**
+
+Copy of 2026-12-11 14:02 UTC: `claude-code-transcripts/` was made by copying the four folders in §6 from `~/.claude/projects/` (`d--Software-Development-assignment-pack`, `D--wt-mcp`, `D--wt-agent-a`, `D--wt-agent-b`): 34 files, 46.6 MB, each file checked byte for byte (SHA-256) against its source, none different. The folder is in `.gitignore`: it is shipped in the zip, not committed. A scan of the 34 copied files for the 6 known secret values (values loaded from `.env` inside the scanning process, counts only) found **0 occurrences**, so nothing was replaced and the files are unchanged. The scan finds exact values only; it cannot find a secret it does not know.
+
+This copy is a snapshot. The Lead's current session file (`1a891385…`) was still being written; it, and any other file that changed, must be copied again after the last session closes, then compared and scanned again. The final copy time and result are recorded here.
 
 | File | What was replaced |
 |---|---|
-| | |
+| (none) | |

@@ -18,6 +18,10 @@ proxy/logs/
 # Agent B runtime checkpoints (docs/contract.md §8.3)
 state/
 
+# Raw Claude Code sessions: a copy of ~/.claude/projects/ made at packaging and shipped inside the zip, not in git
+# (the Lead session's own file keeps growing, and a secret redacted later would stay in an earlier commit).
+claude-code-transcripts/
+
 # OS / editor
 .DS_Store
 Thumbs.db
