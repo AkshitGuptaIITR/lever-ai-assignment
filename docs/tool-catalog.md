@@ -160,3 +160,43 @@ Tickets in the session entity that carry a `RECONKEY-` marker, with kind (`null`
 | Dropdown right missing yet FK writable | T2, T8 | names from values in use, `unresolved_ids` |
 | Titles are free text (the seed mentions serials); content is stored unchanged | T5 | hex markers in content, never the title |
 | Followup route for a role without ticket edit | T10 | `POST /ITILFollowup` |
+
+## 5. Refusal codes per tool (what the code does today)
+
+Every tool can also return, from the wrapper and the backend, whatever its inputs and GLPI cause: `MISSING_REQUIRED_FIELD` (blank or missing required input, `details.fields`), `INVALID_VALUE` (schema: type, enum, unknown argument), `TOOL_NOT_AVAILABLE` (not in the role's map), `UPSTREAM_UNAVAILABLE` (4 read attempts used up, session expired again after 2 re-inits, or the 300 s budget ran out before a write was sent), `SESSION_FAILED` (initSession failed), `GLPI_RIGHT_MISSING` (a read or write GLPI answers with `ERROR_RIGHT_MISSING`), and `INTERNAL` (an unexpected exception, or a GLPI read error with a code the backend does not know). Those are **not** repeated below. The table lists the codes a tool raises itself or through its helpers, with the situation. `unknown` is listed where the tool can return it. A write tool never returns a refusal other than `CONFLICT written: true` after a forwarded write (section 2).
+
+| Tool | Code | When |
+|---|---|---|
+| `session_info` | `SESSION_FAILED` | `getFullSession` shows the session is not alive after the backend's re-init. |
+| `list_entity_tree` | `OUT_OF_SCOPE` | `entity_path` is not below the session entity (no GLPI call). |
+| | `NOT_FOUND` | the path is in scope but no such entity, even after one tree refresh; `resolve_hint` names near candidates. |
+| `ensure_location` | `OUT_OF_SCOPE`, `NOT_FOUND` | as `list_entity_tree`, for `entity_path`. |
+| | `NOT_FOUND` | `parent_location` is not visible from the entity (its own, or recursive in an ancestor). |
+| | `AMBIGUOUS` | several records match (name and parent); a name differing only in case or whitespace; several visible parents; after a lost answer, several matches. |
+| | `CONFLICT` | the existing record differs (`details.field/existing/input`); GLPI says it already exists; a definitive GLPI rejection (`written: false`); the failed readback (`written: true`). |
+| | `unknown` | a lost answer with no match after 3 lookups (`safe_to_retry`); an id not in the scoped listing; a failing readback listing. |
+| `ensure_group` | same as `ensure_location`, without the parent codes | |
+| `ensure_supplier` | same as `ensure_group` | |
+| | `INVALID_VALUE` | `type` is not a supplier type GLPI knows; `resolve_hint` lists the valid names. |
+| `ensure_category` | same as `ensure_location` | `parent_category` plays the part of `parent_location`; the key is the full name `Parent > Name`. |
+| `ensure_user` | `OUT_OF_SCOPE`, `NOT_FOUND` | as `list_entity_tree`, for `entity_path`. |
+| | `INVALID_VALUE` | `profile` is not a profile name GLPI knows. |
+| | `AMBIGUOUS` | several users with the login; a login differing only in case or whitespace; after a lost answer, several. |
+| | `GLPI_RIGHT_MISSING` | the user does not exist and the profile is on the role's ungrantable list (`Technician` for onboarding): refused **before** any write, `details.written: false`. |
+| | `CONFLICT` | the login exists with another (profile, entity, recursive), or another name or email (`written: false`); a definitive GLPI rejection (`written: false`); the failed readback or a substituted profile (`written: true`, `granted_profile`, `requested_profile`). |
+| | `unknown` | as `ensure_location`; also when the authorization or email cannot be read back. |
+| `list_locations`, `list_groups`, `list_suppliers`, `list_categories`, `list_users` | `OUT_OF_SCOPE`, `NOT_FOUND` | as `list_entity_tree`, for `entity_path`. Nothing else is raised by the tool itself; an empty list is returned only after verification, otherwise `UPSTREAM_UNAVAILABLE`. |
+| `list_computers` | none of its own | session entity only, no argument. |
+| `find_computers_by_serial` | none of its own | only the wrapper's `MISSING_REQUIRED_FIELD` / `INVALID_VALUE`. |
+| `resolve_computer_values` | none of its own | |
+| `update_computer` | `NOT_FOUND` | the computer is not in the session entity's listing; `states_id` is not one any computer there uses (two ids sharing a name count as not resolvable); `users_id` is not visible in the entity. |
+| | `OUT_OF_SCOPE` | any `locations_id` in `target` (T1). |
+| | `CONFLICT` | a field is neither the expected nor the target value (also when `expected` is missing for a differing field); a definitive GLPI rejection, including a `PUT` answered false (`written: false`); the failed readback (`written: true`). |
+| | `unknown` | a lost answer whose fields do not hold the target after 3 re-reads (`glpi_id` = the computer); the computer is not in the scoped listing after the write. |
+| `ensure_discrepancy_ticket` | `INVALID_VALUE` | `kind` not one of the 7; a repeated `item_key`; (schema) empty `items`. |
+| | `AMBIGUOUS` | several tickets carry the `RECONKEY` marker, also after a lost answer. |
+| | `CONFLICT` | a definitive GLPI rejection (`written: false`); the failed readback of the ticket or its followup (`written: true`). |
+| | `unknown` | a lost create or followup answer with nothing found after 3 lookups; the ticket or followup is not listed after the write. |
+| `list_discrepancy_tickets` | none of its own | |
+
+Most rows have a test in `tests/mcp/unit/` (`test_tools_onboarding.py`, `test_tools_inventory.py`, `test_readback_and_rejections.py`). Not every combination is tested (for example a lost answer with several matches for every ensure tool); the table states what the code does, taken from reading it, not from a test per cell.
