@@ -41,7 +41,7 @@ uv run python -m harness status                                       # runs so 
 
 Exit codes: `0` done, `2` declined (Agent B), `3` refused at start, `4` unknown or transient rows remain (run again), `1` internal error. Killing Agent B mid-finalise and running the same command again resumes the same run; GLPI, not the checkpoint, decides what is already done.
 
-To start the server alone (for example for an MCP client): `GLPI_MCP_ROLE=onboarding GLPI_MCP_ENTITY="Root > Acme" GLPI_MCP_PORT=8765 uv run python -m mcp_server`, then `GET http://127.0.0.1:8765/version` and MCP over `/mcp`. Roles: `onboarding` (Root > Acme) and `inventory` (Root > Acme > India > Engineering).
+To start the server alone (for example for an MCP client): `GLPI_MCP_ROLE=onboarding GLPI_MCP_ENTITY="Root > Acme" GLPI_MCP_PORT=8765 uv run python -m mcp_server`, then `GET http://127.0.0.1:8765/version` and MCP over `/mcp`. Roles: `onboarding` (Root > Acme) and `inventory` (Root > Acme > India > Engineering). `/version` returns `{"commit", "dirty"}` for the checkout the server was started from, read once at startup: after a commit or an edit, restart the server before trusting it. Outside a git checkout both are `null`.
 
 ## Where the evidence is
 
