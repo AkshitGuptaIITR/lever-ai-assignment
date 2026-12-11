@@ -60,9 +60,32 @@ Three new untracked files came from the Agent A run: `reports/agent-a/a-20261211
   - Not tested: the Agent B variant (a second computer reusing `5CG2307X13`). Add it only if you want that case rehearsed too; golden 04 counts would change.
   - Leftover: the `Root entity` `Pune Lab` is still in GLPI. Agent A cannot see it. Delete it in the UI if you want the seed's records back to normal (I cannot, and the scoped role would not be allowed to).
 
-### 1.5 Clean machine
+### 1.5 Clean machine. Run 2026-12-11 on `4a842f9`: **FAILED, golden 06 fails on a clean clone (9 of 10)**
 
-- ☐ Clone into a **new folder**, stop the current stack first (`docker compose down -v`, since the port is shared), and follow `README.md` literally: `git clone`, `cp .env.example .env` (fill it), `docker compose up -d --build`, `uv sync`, the two pytest/golden commands. Time it and count the commands (the assignment says under ten).
+Setup: `docker compose down -v` in the working repo (you approved it), then `git clone` into `D:\clean-test\assignment-pack` (282 tracked files, same as the source), `.env` copied across as a file (never opened), and the README commands run in order. `docker-compose.yml` fixes the project name `assignment-pack`, so a clone shares the working repo's containers and volumes unless that stack is removed first.
+
+| Step | Result |
+|---|---|
+| `git clone` | 1 s, HEAD `4a842f9` |
+| `docker compose up -d --build` | 35 s; `glpi-configure` and `glpi-init` exited 0; proxy `4c388ec9`, `api_calls` 0 |
+| `uv sync` | 3 s (warm uv cache, so a cold machine takes longer), Python 3.11.8 |
+| `uv run python -m pytest tests -m "not live" -v -rA` | 39 s, **662 passed, 14 deselected**, same as the working repo |
+| `uv run python -m harness golden --out-file test-output/golden.txt` | 762 s, exit 1, **`executed=10 passed=9 failed=1 skipped=0`** |
+
+README command count: 6 (under ten).
+
+**The failure.** Golden 06 (`b-kill-resume`) fails with `server_log b-6e395e8e259b-2: logs\mcp\inventory-20261211T033219Z-30976.jsonl does not exist`. Tasks 01 to 05 and 07 to 10 pass.
+
+**Cause (checked, not guessed).**
+1. Agent B's run id is `sha256(entity_id | sha256(inventory.csv bytes))`. The committed blob of `inventory.csv` has LF line endings. `core.autocrlf=true` on this Windows machine gives the clone CRLF endings (37 CRs, 2219 bytes) and gives the working repo a different mix (35 CRs, 2217 bytes), so the two checkouts hash differently: `5c91892cf6a8` against `8fd4bdd2b18a`. The same committed file therefore gives different run ids in different checkouts.
+2. The clone's id, `b-6e395e8e259b-*`, is the same as the slot-3 evidence already committed in `reports/agent-b/` and `transcripts/agent-b/` (slot 3 ran in a CRLF worktree). The new run **overwrote the reports and appended to the committed transcripts** (`git status` in the clone shows them modified).
+3. Golden 06 checks the server log of every `run_start` in the transcript. The appended transcript still holds the old slot-3 `run_start` events, whose logs are under `logs/`, which is gitignored and so absent in a clone. That is the failing line.
+
+So a clean checkout fails whenever the committed evidence has the same run id as its new run. In the working repo, Phase 4 passed because its run id (`65ae417ba477`) was new and its `logs/` folder existed. This means "10 of 10 on a clean machine" is **not true** for the current commit, and `README.md` and `REPORT.md` both say 10 of 10. The result in the working repo (10 of 10 on 2026-12-11 03:46 UTC, `test-output/golden.txt`) is still correct for that environment.
+
+Other things seen on this run: the asyncio `ConnectionResetError` traceback and `Tool ensure_user not listed by server` appeared again in the golden console (the second is expected; the first is still untraced, and it did not fail anything).
+
+Open decision: fix before packaging (the assertion should only require server logs from the step's own run, and the CSV hash should not depend on line endings) or disclose it in the README and REPORT. Until decided, the clone stack is still running on port 8080 and the working repo's stack is down.
 
 ---
 
