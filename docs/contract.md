@@ -630,6 +630,8 @@ Each `result` sits inside the §3 `ok` envelope. `docs/tool-catalog.md` repeats 
   | 4 | `unknown` ops remain; the run stays resumable |
   | 1 | internal error |
 
+  **Transient skips are not "done" (decided 2026-12-10 on the Agent A audit).** Agent A reports a row refused with `UPSTREAM_UNAVAILABLE`, `SESSION_FAILED` or `INTERNAL` as `skipped_with_reason` with a "run again" note. Such a row is not a decision. So Agent A exits 4 when any row is `unknown` or any row was skipped on one of those three codes, and the report carries a count `transient` next to `unknown`. A run with only final skips (a missing field, a refusal about rights) still exits 0. Each report row also carries the refusal's `details` object as a structured field (`details`), so a harness can check `written: false` without parsing the notes.
+
 - **Status view:** `uv run python -m harness status [--state-dir DIR] [--run RUN_ID]` lists, for each run:
   - agent, `run_id`, phase;
   - op counts by status;
