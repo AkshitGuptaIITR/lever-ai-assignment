@@ -53,10 +53,12 @@ You ran the reset yourself. I checked it before using it: containers about 40 s 
 
 Three new untracked files came from the Agent A run: `reports/agent-a/a-20261211T074535Z.{json,md}` and `transcripts/agent-a/a-20261211T074535Z.jsonl`. They are not scanned for secrets yet.
 
-### 1.4 Rehearse the live session (the assignment changes the proxy seed and adds a record)
+### 1.4 Rehearse the live session (the assignment changes the proxy seed and adds a record). Seed half done 2026-12-11
 
-- ☐ Change only the `seed` key in `proxy/config.yml` (never the rates; the hook asks, so you approve), restart the proxy as `proxy/README.md` says, then `uv run python -m harness golden --only 09`, `--only 08`, `--only 10`. These must not depend on a fault schedule. Restore the seed afterwards.
-- ☐ Add one record in the UI (for example a user under Acme, or a computer in Engineering) and rerun the matching agent. Golden 01 and 04 counts will change; that is expected, not a bug. Check the report says what it found and nothing is duplicated.
+- ☑ **Seed change.** I changed only the `seed` line in `proxy/config.yml` (`candidate-2026` to `rehearsal-2026-b`; you approved the hook prompt), restarted only the proxy container (`docker compose restart proxy`; the database was untouched), and the fingerprint went from `4c388ec9` to `ed2359a2` with `api_calls` 0. Result: golden **09 PASS** (155.95 s, `skipped=0`, so the expiry probe did find a re-init), golden **08 PASS** (9.59 s), golden **10 PASS** (20.31 s). In those 143 API calls the fault log shows 7 injected 502s, about 35 delays, 1 session expiry and 2 expired-session `200 []` replies, so the schedule really was different and the three goldens did not depend on it. The seed is restored (`4c388ec9`, no diff in `proxy/config.yml`). Goldens 08 and 10 do not exercise faults much; 09 does.
+- ☐ **Added record (yours to add, mine to rerun).** Add one record in the UI, then I rerun the matching agent and check the report says what it found and nothing is duplicated. Golden 01 and 04 counts will change; that is expected, not a bug. Suggested records:
+  - for Agent A: a location `Pune Lab` under `India` (not under Engineering). The workbook row is `India > Engineering | Pune Lab`, so Agent A must still match the Engineering one and leave the new one alone (match by scope as well as name);
+  - for Agent B: a second computer in Engineering that reuses the serial `5CG2307X13` (the serial of `ENG-LT-001`). Agent B must then refuse to pick one and list it under `duplicate_serial`.
 
 ### 1.5 Clean machine
 
