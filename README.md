@@ -1,58 +1,54 @@
-# assignment-pack
+# GLPI MCP server, Agent A, Agent B and the golden-task harness
 
-Everything you need to run the Founding Engineer assignment locally. Read
-`ASSIGNMENT.pdf` first; this file only explains what is in the box and how to
-start it. Anything unclear, or any question at any point: careers@uselever.ai.
+An MCP server over GLPI 11.0.12 (behind the fault proxy), two deterministic agents that use it, and a harness that runs ten golden tasks against the real stack.
 
-## What is in the box
+- **MCP server** (`mcp_server/`): 18 task-shaped tools, two roles (`onboarding`, `inventory`), scoped readback after every write, `/version` endpoint. Tools and refusals: [`docs/tool-catalog.md`](docs/tool-catalog.md).
+- **Agent A** (`agents/agent_a/`): `workbook.xlsx` to an organisation plus a reconciliation report.
+- **Agent B** (`agents/agent_b/`): `inventory.csv` to a reconciliation of the computers in `Root > Acme > India > Engineering`, one human question, crash-safe finalise.
+- **Harness** (`harness/`, `golden/`): `golden` runs the tasks, `status` shows runs.
+- What was built and left out, and how Claude Code was run: [`REPORT.md`](REPORT.md). Agent map, messages and gates: [`WORKLOG.md`](WORKLOG.md).
 
-| Path | What it is |
+## Run it (6 commands)
+
+You need Docker, Git and [uv](https://docs.astral.sh/uv/) (uv fetches Python 3.11 itself). The credential values come separately from the assignment; the commands below never print them.
+
+```
+git clone <repository-url> assignment-pack && cd assignment-pack      # or unzip the submission and cd into it
+cp .env.example .env                                                  # then open .env and fill in the values you were sent
+docker compose up -d --build                                          # 1-3 minutes; glpi-configure and glpi-init exit 0, that is expected
+uv sync                                                               # builds .venv from uv.lock
+uv run python -m pytest tests -m "not live" -v -rA                    # unit and registration tests, no GLPI needed
+uv run python -m harness golden --out-file test-output/golden.txt     # the ten golden tasks, live, about 15 minutes
+```
+
+The last line of `test-output/golden.txt` is `executed= passed= failed= skipped=`.
+
+Notes:
+- The commands are written for Git Bash or any POSIX shell (they use `&&`). The proxy listens on http://localhost:8080 (UI and API). GLPI's own port is not published.
+- **The golden suite needs a fresh seed.** Task 01 expects Agent A's first run on seed data, and the tasks share state in order. To go back to seed: `docker compose down -v && docker compose up -d --build`. This deletes the database volumes.
+- To also run the live tests (scratch records `zz-p3-…` only, always cleaned up): `uv run python -m pytest tests -v -rA`.
+- If credentials or the proxy are missing, live tests are *skipped* with a reason, never counted as passed.
+
+## Run the pieces by hand
+
+Run these on a fresh seed, one at a time. Each agent starts and stops its own MCP server on a free `127.0.0.1` port and reads credentials from `.env` itself (set `GLPI_ENV_FILE` to use another file).
+
+```
+uv run python -m agents.agent_a run --workbook workbook.xlsx          # report in reports/agent-a/, transcript in transcripts/agent-a/
+uv run python -m agents.agent_b run --csv inventory.csv               # asks one question on stdin: yes applies, anything else declines
+uv run python -m harness status                                       # runs so far; add --run <run_id> for the end of one run
+```
+
+Exit codes: `0` done, `2` declined (Agent B), `3` refused at start, `4` unknown or transient rows remain (run again), `1` internal error. Killing Agent B mid-finalise and running the same command again resumes the same run; GLPI, not the checkpoint, decides what is already done.
+
+To start the server alone (for example for an MCP client): `GLPI_MCP_ROLE=onboarding GLPI_MCP_ENTITY="Root > Acme" GLPI_MCP_PORT=8765 uv run python -m mcp_server`, then `GET http://127.0.0.1:8765/version` and MCP over `/mcp`. Roles: `onboarding` (Root > Acme) and `inventory` (Root > Acme > India > Engineering).
+
+## Where the evidence is
+
+| What | Where |
 |---|---|
-| `docker-compose.yml` | GLPI 11.0.12 (pinned), MariaDB 11.4, and the fault proxy. GLPI's own port is not published. |
-| `seed/` | The seeded organisation, loaded by MariaDB on its first start only. |
-| `init/` | A small GLPI script that installs your API tokens from `.env`, run by the `glpi-init` service at every start. GLPI keeps tokens encrypted with a per-instance key, so the seed cannot carry them. |
-| `proxy/` | The fault proxy: `proxy.py`, its `Dockerfile`, `config.yml` (seed and rates) and `README.md`. Faults are written to `proxy/logs/faults.log` while you develop. |
-| `workbook.xlsx` | Agent A's input. Six sheets, required columns marked `*`, blank means unset. |
-| `inventory.csv` | Agent B's input. The first line names the entity it was taken in. |
-| `.env.example` | The names of the credentials. The values were sent to you separately. |
-
-## Start
-
-```
-cp .env.example .env            # paste the values you were sent
-docker compose up -d --build    # first start takes one to three minutes
-```
-
-`docker compose ps -a` will show two services that have exited with code 0,
-`glpi-configure` and `glpi-init`. That is expected: they are one-shot steps that
-write GLPI's database config and install your API tokens, and they run again
-harmlessly at every `up`.
-
-Then:
-
-- UI: http://localhost:8080 — sign in with the UI admin account from `.env`.
-- Legacy REST API: http://localhost:8080/apirest.php (App-Token plus a user token;
-  two API accounts exist, `onboarding.bot` and `inventory.bot`, one per role).
-- High-level API: http://localhost:8080/api.php
-- Proxy health: http://localhost:8080/_proxy/health
-
-Check the seed loaded: the UI's entity selector shows `Root entity > Acme > India`
-and `Root entity > Acme > Europe`, and Assets > Computers lists 40 machines in
-`India > Engineering`.
-
-## Reset to the seeded state
-
-```
-docker compose down -v && docker compose up -d --build
-```
-
-`down -v` deletes the database volume; the seed and your `.env` credentials are
-applied again on the next first start.
-
-## Rules
-
-- Do not modify, bypass or disable the proxy. You may change the proxy `seed` in
-  `proxy/config.yml` for your own testing. Leave the rates alone.
-- Do not modify GLPI or change its image tag. Reading GLPI's source is encouraged.
-- Point your browser and your code at the proxy, nothing else.
-- Never commit `.env`.
+| Test and golden output with counts | `test-output/` (`golden.txt`, `main-full-suite.txt`, `phase4-merged-offline.txt`, `live-checks.txt`) |
+| Agent reports and transcripts, including the killed-and-resumed Agent B run | `reports/`, `transcripts/` |
+| One recorded real agent turn against the server | `transcripts/agent-turn/` |
+| Interfaces and facts | `docs/contract.md`, `docs/findings.md`, `docs/phase-3-design.md` |
+| Claude Code sessions | `claude-code-transcripts/` |
