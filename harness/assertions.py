@@ -77,6 +77,8 @@ def transcript(ctx: Ctx, spec: dict[str, Any]) -> list[str]:
     if rid is None:
         return [f"transcript: no {agent} run '{spec.get('run', 'latest')}'"]
     fails: list[str] = []
+    if "event" not in spec and "interrupted" not in spec:
+        raise KeyError("event")  # a transcript assertion that asserts nothing must not pass; check() reports it
     if "interrupted" in spec:
         fails += _interrupted(ctx, agent, rid, spec["interrupted"])
     if "event" in spec:

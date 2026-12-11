@@ -102,7 +102,7 @@ def test_unmet_precondition_is_skipped_named_and_not_passed(world):
     pre = {"seed_computers": {"computers": 40, "rows": []}}
     mcp = lambda role, tool, args: (  # noqa: E731
         {"status": "ok", "result": {"computers": [{"id": 1, "name": "x", "serial": "s", "states_id": 1, "locations_id": 1, "users_id": 1}],
-                                    "states": {}, "locations": {}, "users": {}}}, 0)
+                                    "states": {"In use": 2}, "locations": {"Floor 3 Lab": 9}, "users": {}}}, 0)
     code, text = go(world, t, mcp=mcp, preconditions=pre)
     assert code == 1  # a skipped task makes the run non-green
     assert "[SKIP] 07 needs-seed" in text and "1 computers, expected 40" in text
@@ -115,7 +115,7 @@ def test_met_precondition_lets_the_task_run(world):
     pre = {"seed_computers": {"computers": 1, "states": ["In use"], "rows": [{"serial": "s", "name": "x", "state": "In use"}]}}
     mcp = lambda role, tool, args: (  # noqa: E731
         {"status": "ok", "result": {"computers": [{"id": 1, "name": "x", "serial": "s", "states_id": 2, "locations_id": 1, "users_id": 1}],
-                                    "states": {"In use": 2}, "locations": {}, "users": {}}}, 0)
+                                    "states": {"In use": 2}, "locations": {"Floor 3 Lab": 9}, "users": {}}}, 0)
     code, text = go(world, t, mcp=mcp, preconditions=pre)
     assert code == 0 and "[PASS] 07" in text
 
