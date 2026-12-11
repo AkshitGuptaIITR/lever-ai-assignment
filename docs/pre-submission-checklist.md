@@ -126,7 +126,7 @@ Nothing started. The cheapest is the **mutation test**: disable the subtree chec
 
 ### Optional
 
-- ☐ `requirements.txt` for pip users (`uv export --no-hashes > requirements.txt`). Not required, since the README uses uv.
+- ☑ `requirements.txt` for pip users: exported with `uv export --locked --no-hashes --no-emit-project -o requirements.txt` (42 pinned packages, includes `pytest`). Tested in a fresh venv with plain `pip` (no uv): 664 passed, 14 deselected, same as under uv (`test-output/pip-requirements-offline.txt`). The README has a short pip note. The live commands were not run end to end through pip; the agents start the server with `sys.executable`, so they should not need uv.
 - ◐ A second golden run under another proxy seed: goldens 08, 09 and 10 were run under another seed (1.4, `test-output/checklist-1.4/`) and the REPORT says so; the full suite was not. Not yet recorded in `WORKLOG.md`.
 
 ---

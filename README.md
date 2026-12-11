@@ -23,6 +23,8 @@ uv run python -m harness golden --out-file test-output/golden.txt     # the ten 
 
 The last line of `test-output/golden.txt` is `executed= passed= failed= skipped=`.
 
+**Without uv (pip):** `requirements.txt` is exported from `uv.lock` (42 pinned packages, including `pytest`). With Python 3.11 or newer: `python -m venv .venv`, activate it (`. .venv/Scripts/activate` on Windows Git Bash, `. .venv/bin/activate` elsewhere), `pip install -r requirements.txt`, then run the same commands as above with `python` in place of `uv run python`. The agents and the harness start the MCP server with the interpreter they run in, so they need no `uv`. Tested: a fresh venv and plain `pip` gave 664 passed, 14 deselected for the offline tests (`test-output/pip-requirements-offline.txt`). The live commands were not run end to end this way. Regenerate the file after a change to `uv.lock` with `uv export --locked --no-hashes --no-emit-project -o requirements.txt`.
+
 Notes:
 - The commands are written for Git Bash or any POSIX shell (they use `&&`). The proxy listens on http://localhost:8080 (UI and API). GLPI's own port is not published.
 - **The golden suite needs a fresh seed.** Task 01 expects Agent A's first run on seed data, and the tasks share state in order. To go back to seed: `docker compose down -v && docker compose up -d --build`. This deletes the database volumes.
