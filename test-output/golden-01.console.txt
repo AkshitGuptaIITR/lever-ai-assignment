@@ -1,0 +1,3 @@
+[PASS] 01 a-first-run (230.92s)
+
+executed=1 passed=1 failed=0 skipped=0
