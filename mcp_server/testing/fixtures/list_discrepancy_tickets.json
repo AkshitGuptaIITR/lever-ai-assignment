@@ -20,7 +20,8 @@
           ],
           "id": 16,
           "items_markers": [
-            "RECONITEMS-fedcba9876543210"
+            "RECONITEMS-fedcba9876543210",
+            "RECONITEMS-00112233445566aa"
           ],
           "kind": "duplicate_serial",
           "marker": "RECONKEY-0123456789abcdef",
