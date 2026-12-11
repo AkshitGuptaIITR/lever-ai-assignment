@@ -31,7 +31,7 @@ Every number below points to a file in `test-output/`, `reports/` or `WORKLOG.md
 
 - **Agent map.** A Lead on `main` and three teammates, one per area, each in its own worktree and session (`D:\wt\mcp`, `D:\wt\agent-a`, `D:\wt\agent-b`); changes staged by path; files owned by exactly one session. Messages between sessions (`KICKOFF`, `ACK`, `CR`, `HANDOFF`, `BUG`, `GLPI`) are in `WORKLOG.md` §3.
 - **Gates.** The Lead reran each handoff from a clean `git clone`, never from the teammate's worktree. Reruns changed what we believed: T6 overturned a Phase 2 assumption and the expected counts (26/14/14 became 23/14/17); an MCP teammate's "re-init verified in every run" was retracted; `git archive` exports broke the `/version` test, so clones are used.
-- **Subagents.** From the session files: `spec-auditor` 7 calls (Lead 5, Agent A 1, Agent B 1) and `glpi-explorer` 4 calls (Lead); `test-runner` was never called. Hooks block edits to the pack, `git add -A`, `| tail` and reading `.env`.
+- **Subagents.** From the saved subagent transcripts: `spec-auditor` 6 runs (Lead 4, Agent A 1, Agent B 1) and `glpi-explorer` 2 runs (Lead); `test-runner` was never called. Hooks block edits to the pack, `git add -A`, `| tail` and reading `.env`.
 - **Live GLPI** was a shared resource: slots, one approved reset before Phase 4 (`WORKLOG.md` §9).
 - **Where it went badly.** Audits never reached "merge": each returned fixes, each fix invalidated earlier live evidence, and the contract moved during review. Sessions dropped and were resumed twice, the MCP teammate hit a usage limit, and Claude Code killed a live run for low memory (it wrote nothing; evidence in `WORKLOG.md` §5). The audit exit rule is in §5; the entry in §8.
 
