@@ -18,7 +18,7 @@ cp .env.example .env                                                  # then ope
 docker compose up -d --build                                          # 1-3 minutes; glpi-configure and glpi-init exit 0, that is expected
 uv sync                                                               # builds .venv from uv.lock
 uv run python -m pytest tests -m "not live" -v -rA                    # unit and registration tests, no GLPI needed
-uv run python -m harness golden --out-file test-output/golden.txt     # the ten golden tasks, live, about 15 minutes
+uv run python -m harness golden --out-file test-output/golden.txt     # the ten golden tasks, live, 12 to 22 minutes (two clean clones took 13 and 22)
 ```
 
 The last line of `test-output/golden.txt` is `executed= passed= failed= skipped=`.

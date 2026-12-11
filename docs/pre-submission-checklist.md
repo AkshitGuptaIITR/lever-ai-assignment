@@ -60,32 +60,32 @@ Three new untracked files came from the Agent A run: `reports/agent-a/a-20261211
   - Not tested: the Agent B variant (a second computer reusing `5CG2307X13`). Add it only if you want that case rehearsed too; golden 04 counts would change.
   - Leftover: the `Root entity` `Pune Lab` is still in GLPI. Agent A cannot see it. Delete it in the UI if you want the seed's records back to normal (I cannot, and the scoped role would not be allowed to).
 
-### 1.5 Clean machine. Run 2026-12-11 on `4a842f9`: **FAILED, golden 06 fails on a clean clone (9 of 10)**
+### 1.5 Clean machine. Run 2026-12-11: first clone FAILED (9 of 10), fixed in `6489a37`, second clone **passes (10 of 10)**
 
-Setup: `docker compose down -v` in the working repo (you approved it), then `git clone` into `D:\clean-test\assignment-pack` (282 tracked files, same as the source), `.env` copied across as a file (never opened), and the README commands run in order. `docker-compose.yml` fixes the project name `assignment-pack`, so a clone shares the working repo's containers and volumes unless that stack is removed first.
+Setup, both times: `docker compose down -v` (you approved each), `git clone` into a new folder, `.env` copied across as a file (never opened), then the README commands in order. `docker-compose.yml` fixes the project name `assignment-pack`, so a clone shares the working repo's containers and volumes unless that stack is removed first.
 
-| Step | Result |
-|---|---|
-| `git clone` | 1 s, HEAD `4a842f9` |
-| `docker compose up -d --build` | 35 s; `glpi-configure` and `glpi-init` exited 0; proxy `4c388ec9`, `api_calls` 0 |
-| `uv sync` | 3 s (warm uv cache, so a cold machine takes longer), Python 3.11.8 |
-| `uv run python -m pytest tests -m "not live" -v -rA` | 39 s, **662 passed, 14 deselected**, same as the working repo |
-| `uv run python -m harness golden --out-file test-output/golden.txt` | 762 s, exit 1, **`executed=10 passed=9 failed=1 skipped=0`** |
+| Step | Clone 1 (`4a842f9`) | Clone 2 (`6489a37`, with the fix) |
+|---|---|---|
+| `git clone` | 1 s, 282 files | 1 s, 283 files |
+| `docker compose up -d --build` | 35 s, both init containers exited 0, proxy `4c388ec9`, `api_calls` 0 | 39 s, same |
+| `uv sync` | 3 s (warm uv cache, so a cold machine takes longer) | 2 s |
+| `uv run python -m pytest tests -m "not live" -v -rA` | 39 s, 662 passed, 14 deselected | 32 s, **664 passed, 14 deselected** (two new tests) |
+| `uv run python -m harness golden --out-file test-output/golden.txt` | 762 s, **`executed=10 passed=9 failed=1`** | 1291 s, **`executed=10 passed=10 failed=0 skipped=0`** |
 
-README command count: 6 (under ten).
+README command count: 6 (under ten). Golden 06 took 243 s in clone 1 and 769 s in clone 2 (the others were within a few seconds of each other), so I changed the README's "about 15 minutes" to "12 to 22 minutes". I did not look into why 06 was slow in clone 2; it passed.
 
-**The failure.** Golden 06 (`b-kill-resume`) fails with `server_log b-6e395e8e259b-2: logs\mcp\inventory-20261211T033219Z-30976.jsonl does not exist`. Tasks 01 to 05 and 07 to 10 pass.
+**What failed in clone 1: golden 06**, `server_log b-6e395e8e259b-2: logs\mcp\inventory-20261211T033219Z-30976.jsonl does not exist`. Cause, checked:
+1. Agent B's run id is `sha256(entity_id | sha256(inventory.csv bytes))`. The committed blob is LF, and `core.autocrlf=true` gave the clone CRLF endings (37 CRs, 2219 bytes) and the working repo a different mix (35 CRs, 2217 bytes). Hashes `5c91892cf6a8` against `8fd4bdd2b18a`, so the same committed file gave different run ids in different checkouts.
+2. The clone's id `b-6e395e8e259b-*` equalled the slot-3 evidence already committed, so the new run overwrote the committed reports and appended to the committed transcripts.
+3. Golden 06 required the server log of every `run_start` in the transcript, including the old slot-3 ones. Those logs are under `logs/`, which is gitignored, so they are absent in a clone.
 
-**Cause (checked, not guessed).**
-1. Agent B's run id is `sha256(entity_id | sha256(inventory.csv bytes))`. The committed blob of `inventory.csv` has LF line endings. `core.autocrlf=true` on this Windows machine gives the clone CRLF endings (37 CRs, 2219 bytes) and gives the working repo a different mix (35 CRs, 2217 bytes), so the two checkouts hash differently: `5c91892cf6a8` against `8fd4bdd2b18a`. The same committed file therefore gives different run ids in different checkouts.
-2. The clone's id, `b-6e395e8e259b-*`, is the same as the slot-3 evidence already committed in `reports/agent-b/` and `transcripts/agent-b/` (slot 3 ran in a CRLF worktree). The new run **overwrote the reports and appended to the committed transcripts** (`git status` in the clone shows them modified).
-3. Golden 06 checks the server log of every `run_start` in the transcript. The appended transcript still holds the old slot-3 `run_start` events, whose logs are under `logs/`, which is gitignored and so absent in a clone. That is the failing line.
+**Fix (`6489a37`).** `agents/agent_b/csvfile.py` hashes the CSV with line endings normalised (LF, CRLF, mixed and lone CR give one hash; a content change still changes it). `harness/assertions.py` reads only the latest lifetime of a run id (a lifetime starts at a `run_start` with `resumed: false`). Two new tests, each fails on the old code (one with the clone's own error). Offline: 664 passed, 14 deselected, 0 failed, 0 skipped (`test-output/phase5-lifetime-fix-offline.txt`).
 
-So a clean checkout fails whenever the committed evidence has the same run id as its new run. In the working repo, Phase 4 passed because its run id (`65ae417ba477`) was new and its `logs/` folder existed. This means "10 of 10 on a clean machine" is **not true** for the current commit, and `README.md` and `REPORT.md` both say 10 of 10. The result in the working repo (10 of 10 on 2026-12-11 03:46 UTC, `test-output/golden.txt`) is still correct for that environment.
+**Clone 2 evidence.** New run id `b-9211290b095f-{1,2,3}`, so no collision. In that clone `git status` shows only the regenerated `test-output/golden*.txt` files modified, no reports or transcripts. Golden 06 shows one interrupted `update_computer` (`upd-10`) and one interrupted ticket (`ticket-asset_name_mismatch`) as evidence of real kills.
 
-Other things seen on this run: the asyncio `ConnectionResetError` traceback and `Tool ensure_user not listed by server` appeared again in the golden console (the second is expected; the first is still untraced, and it did not fail anything).
+**Not covered.** The clone checkouts have CRLF endings (this Windows machine). A clone on a machine with LF endings was not tried; the hash fix means it would give the same run id, and the lifetime rule does not depend on line endings.
 
-Open decision: fix before packaging (the assertion should only require server logs from the step's own run, and the CSV hash should not depend on line endings) or disclose it in the README and REPORT. Until decided, the clone stack is still running on port 8080 and the working repo's stack is down.
+**Left on disk (yours to delete).** `D:\clean-test\assignment-pack` (clone 1, its reports and transcripts are modified, throwaway) and `D:\clean-test\run2` (clone 2). The stack now running on port 8080 belongs to clone 2 and holds the post-golden state. The working repo's own stack is down.
 
 ---
 
