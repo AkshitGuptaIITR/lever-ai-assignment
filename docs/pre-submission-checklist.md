@@ -98,27 +98,27 @@ Section references are to the PDF: 03 the work, 04 how you run Claude Code, 05 d
 | Status | Item | What is left |
 |---|---|---|
 | done | Repo with full history | Do not squash or rebase. Branches `feat/*` are merged into `main`. |
-| done | `README.md`, under ten commands | Test it on a clean machine (1.5). |
+| done | `README.md`, under ten commands | Clean-clone test passed after a fix (1.5). The evidence table now says which files are final and which Agent B run set is the golden-06 evidence. |
 | done | `docs/tool-catalog.md` | Skim once for rows that disagree with `REPORT.md`. |
-| done | `test-output/` with counts | Several early files are work-in-progress (`mcp-3.3-wip.txt`, `mcp-skeleton.txt`); leave them, or say in the README table which files are final: `golden.txt`, `main-full-suite.txt`, `phase4-merged-offline.txt`, `live-checks.txt`. |
-| done | `transcripts/` incl. killed-and-resumed Agent B run | Two sets of Agent B runs are there (`b-6e395e8e259b-*` from slot 3, `b-65ae417ba477-*` from the Phase 4 run). Say which one is the golden-06 evidence in `README.md`. |
-| ☐ | `WORKLOG.md` | See below. |
-| ☐ | `REPORT.md`, two pages at most | Render it and count pages. Check the claims: "two live runs lost to memory", "3 Technician users refused" (the workbook has 5 Technician rows), subagent counts (see below). |
+| done | `test-output/` with counts | The README table names the final files and says the rest are earlier work-in-progress. The hand-run checks (1.1 to 1.4) and the two clean clones are saved in `test-output/checklist-*` and `test-output/clean-clone-*`. |
+| done | `transcripts/` incl. killed-and-resumed Agent B run | The README says which set is which: `b-65ae417ba477-2` is the run in `golden.txt`, `b-6e395e8e259b-*` is the slot-3 run, and `test-output/checklist-1.3/` is the hand-run kill and resume. |
+| ◐ | `WORKLOG.md` | §1, §3, §4 and §6 filled (below). §10 (redactions) is filled at packaging. |
+| ☑ | `REPORT.md`, two pages at most | Rendered through Edge (A4, 18 mm margins): 2 pages at 10 pt and at 11 pt, 1073 words. Claims checked against their sources: the two memory kills are real (golden 01 in slot 2, golden 06 in slot 3); the workbook has 5 Technician rows, of which 3 are refused as ungrantable and 2 are skipped for other reasons, and the REPORT now says so; the clean-clone failure and its fix, the second-seed scope (08, 09, 10 only) and the two skipped reviews were added. The REPORT is not re-rendered if you edit it again. |
 | ☐ | `claude-code-transcripts/` | Part 3. |
 
 ### `WORKLOG.md` gaps (§04 evidence: agent map, ownership, communication, where the split failed)
 
-- ☐ **§4 subagent table is empty.** On disk the saved subagent transcripts are: `spec-auditor` 4 in the Lead folder, 1 in Agent A's, 1 in Agent B's; `glpi-explorer` 2 in the Lead folder; `test-runner` none. Fill the table from these.
-- ☐ **§6 transcript folders are stale.** The Lead folder `d--Software-Development-assignment-pack` holds 7 session files, not 1, and the three worktree folders each hold subagent folders. Record them all before any worktree is removed.
-- ☐ **§3 communication log stops at 2026-12-10 17:28.** Later messages (slot requests, audits, CRs, the scope-cut decision) are in prose paragraphs in §5. Add the rows, or say in §3 where they are.
+- ☑ **§4 subagent table.** Filled: 8 runs (6 `spec-auditor`, 2 `glpi-explorer`, no `test-runner`), from the saved subagent transcripts.
+- ☑ **§6 transcript folders.** Filled: all 7 Lead sessions and the three teammate sessions, with what each is.
+- ☑ **§3 communication log.** Rows added from 17:32 on 12-10 to 03:41 on 12-11, written from the `SendMessage` calls in the saved sessions (summaries, with a note on the source); 12 blank lines that broke the table were removed.
 - ☐ **§10 redactions** is empty. It must list every `[REDACTED]` replacement, with file and what was replaced.
-- ☐ §1 agent map: add the final session names and the fact that the four older sessions (`assignment-pack-df`, `-e8`, `-ea`, the CLAUDE.md fork) are in the Lead folder and will be packaged too.
+- ☑ §1 agent map: note added (final Lead session, teammates ended, the four older sessions are in the Lead folder and are packaged too). Which older file is which name was not recorded; §6 says what each file's first prompt shows.
 
 ### Claims check (§06: "anything claimed and found false costs more than anything left undone")
 
-- ☐ Run the `spec-to-code-compliance` skill on `REPORT.md` and `README.md`, and open every file path they name.
-- ☐ `REPORT.md` should also list the two reviews not done: `ponytail-review` was never run on the MCP diff, and the M2 fix pass was not re-audited.
-- ☐ No number anywhere without a file in `test-output/`.
+- ◐ **Not run:** the `spec-to-code-compliance` skill on `REPORT.md` and `README.md`. Done by hand instead: every file path they name was checked (all exist except `claude-code-transcripts/`, which is built at packaging), and the numbers and claims listed in the REPORT row above were checked against their sources. A skill run would check the rest.
+- ☑ `REPORT.md` lists the two reviews not done (a row in the "left out" table).
+- ◐ No number anywhere without a file in `test-output/`: the numbers in `REPORT.md` and `README.md` now point to files there; `WORKLOG.md` numbers were not all re-checked.
 
 ### Tier 3 (stretch, any one)
 
@@ -127,7 +127,7 @@ Nothing started. The cheapest is the **mutation test**: disable the subtree chec
 ### Optional
 
 - ☐ `requirements.txt` for pip users (`uv export --no-hashes > requirements.txt`). Not required, since the README uses uv.
-- ☐ A second golden run under another proxy seed (1.4), then record it in `WORKLOG.md`.
+- ◐ A second golden run under another proxy seed: goldens 08, 09 and 10 were run under another seed (1.4, `test-output/checklist-1.4/`) and the REPORT says so; the full suite was not. Not yet recorded in `WORKLOG.md`.
 
 ---
 
